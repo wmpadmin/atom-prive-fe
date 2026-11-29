@@ -14,6 +14,8 @@ import { Link } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { formatDate } from "../../lib/labels";
 import { deadlineSaid, standingLabels, standingTones } from "./clearance-labels";
+import { DeskChecklist } from "./desk-checklist";
+import { checksOf } from "./desk-checks";
 
 /**
  * What this reader's own desks still owe an answer on.
@@ -160,13 +162,18 @@ function AnswerDialog({ row, onClose }: { row: MyClearanceRow; onClose: () => vo
     row.standing === "AWAITED" ? null : (row.standing as SayClearanceRequestStanding),
   );
   const [comments, setComments] = useState(row.comments ?? "");
-  // Go ahead's tick that the desk has checked everything it holds on this client; asked for again on every Go ahead.
+  // Go ahead's tick that the desk has checked everything it holds on this client, for a desk without a list of its own;
+  // asked for again on every Go ahead.
   const [checked, setChecked] = useState(false);
+  // The lines ticked on the desk's own list (29 Nov 2026); Go ahead needs every one.
+  const checks = checksOf(row);
+  const [ticked, setTicked] = useState<string[]>([]);
   // Set by a Save with something missing; what is missing then shows red until it is put right.
   const [tried, setTried] = useState(false);
   // Blocked and Still pending both say what is open (24 Nov 2026).
   const missing = (standing === "BLOCKED" || standing === "PENDING") && !comments.trim();
-  const unticked = standing === "GO_AHEAD" && !checked;
+  const unticked = standing === "GO_AHEAD"
+    && (checks.length > 0 ? !checks.every((one) => ticked.includes(one.key)) : !checked);
   const say = useSayClearance<ApiError>({
     mutation: {
       onSuccess: () => {
@@ -194,7 +201,11 @@ function AnswerDialog({ row, onClose }: { row: MyClearanceRow; onClose: () => vo
           ))}
         </div>
         {tried && !standing && <p className="text-sm text-danger">Choose an answer.</p>}
-        {standing === "GO_AHEAD" && (
+        {standing === "GO_AHEAD" && checks.length > 0 && (
+          <DeskChecklist checks={checks} ticked={ticked} onChange={setTicked} roleSaid={row.roleSaid}
+            showMissing={tried && unticked} />
+        )}
+        {standing === "GO_AHEAD" && checks.length === 0 && (
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-canvas px-3 py-2.5">
             <input
               type="checkbox"
@@ -229,7 +240,14 @@ function AnswerDialog({ row, onClose }: { row: MyClearanceRow; onClose: () => vo
               }
               say.mutate({
                 customerId: row.customerId,
-                data: { standing, comments: comments.trim() || null, role: row.role, confirmed: standing === "GO_AHEAD" && checked },
+                data: {
+                  standing,
+                  comments: comments.trim() || null,
+                  role: row.role,
+                  confirmed: standing === "GO_AHEAD" && checked,
+                  // The ticked lines go with a Go ahead (read by cast until the API client is next generated).
+                  ...(standing === "GO_AHEAD" ? { ticked } : {}),
+                },
               });
             }}
           >

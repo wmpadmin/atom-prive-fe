@@ -9,6 +9,8 @@ import { Alert, Button, cn, Field, TextArea } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { standingLabels } from "./clearance-labels";
+import { DeskChecklist } from "./desk-checklist";
+import { checksOf, UNTICKED } from "./desk-checks";
 
 const TAKES = ["application/pdf", "image/jpeg", "image/png"];
 
@@ -51,8 +53,11 @@ export function SayClearancePanel({
   const mine = standing.roles.find((one) => one.mine);
   // Nothing chosen to start with (24 Nov 2026): a desk clears by choosing to, not by pressing send.
   const [answer, setAnswer] = useState<(typeof ANSWERS)[number]["id"] | null>(null);
-  // Go ahead's tick that the desk has checked everything it holds on this client. The server refuses Go ahead without it.
+  // Go ahead's tick that the desk has checked everything it holds on this client, for a desk without a list of its own.
   const [checked, setChecked] = useState(false);
+  // The lines ticked on the desk's own list (29 Nov 2026); Go ahead needs every one, on the server as well.
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [triedGoAhead, setTriedGoAhead] = useState(false);
   const [comments, setComments] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
@@ -61,6 +66,8 @@ export function SayClearancePanel({
   if (!mine || !standing.startedAt) {
     return null;
   }
+  const checks = checksOf(mine);
+  const allTicked = checks.every((one) => ticked.includes(one.key));
 
   function take(arriving: File | undefined) {
     if (!arriving) return;
@@ -96,16 +103,25 @@ export function SayClearancePanel({
       setProblem("Say what is still open, so Operations know what they are waiting for.");
       return;
     }
-    if (answer === "GO_AHEAD" && !checked) {
+    if (answer === "GO_AHEAD" && checks.length > 0 && !allTicked) {
+      setTriedGoAhead(true);
+      setProblem(UNTICKED);
+      return;
+    }
+    if (answer === "GO_AHEAD" && checks.length === 0 && !checked) {
       setProblem("Confirm you have checked everything your desk holds on this client.");
       return;
     }
     const confirmed = answer === "GO_AHEAD" && checked;
+    // The ticked lines go with a Go ahead (read by cast until the API client is next generated).
+    const lines = answer === "GO_AHEAD" ? { ticked } : {};
     const after = {
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: getReadClearanceQueryKey(customerId) });
         setAnswer(null);
         setChecked(false);
+        setTicked([]);
+        setTriedGoAhead(false);
         setComments("");
         setFile(null);
         if (fileRef.current) fileRef.current.value = "";
@@ -117,7 +133,7 @@ export function SayClearancePanel({
         {
           customerId,
           data: { file },
-          params: { standing: answer, comments: comments.trim() || undefined, role: mine?.role, confirmed },
+          params: { standing: answer, comments: comments.trim() || undefined, role: mine?.role, confirmed, ...lines },
         },
         after,
       );
@@ -129,7 +145,7 @@ export function SayClearancePanel({
           // Sent as null rather than left out: the field is nullable, and omitting it would leave a
           // previous comment standing beside an answer that no longer carries one.
           // The desk this box is for, so somebody holding several answers for the one shown.
-          data: { standing: answer, comments: comments.trim() || null, role: mine?.role ?? null, confirmed },
+          data: { standing: answer, comments: comments.trim() || null, role: mine?.role ?? null, confirmed, ...lines },
         },
         after,
       );
@@ -177,7 +193,11 @@ export function SayClearancePanel({
           ))}
         </fieldset>
 
-        {answer === "GO_AHEAD" && (
+        {answer === "GO_AHEAD" && checks.length > 0 && (
+          <DeskChecklist checks={checks} ticked={ticked} onChange={setTicked} roleSaid={mine.roleSaid}
+            showMissing={triedGoAhead} />
+        )}
+        {answer === "GO_AHEAD" && checks.length === 0 && (
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas px-4 py-3">
             <input
               type="checkbox"

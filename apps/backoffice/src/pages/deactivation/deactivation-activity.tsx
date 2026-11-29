@@ -4,8 +4,17 @@ import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { standingLabels, standingTones } from "./clearance-labels";
+import { tickedOf } from "./desk-checks";
 
-type Entry = { at: string; who?: string | null; what: ReactNode; note?: string | null; file?: string | null };
+type Entry = {
+  at: string;
+  who?: string | null;
+  what: ReactNode;
+  note?: string | null;
+  file?: string | null;
+  /** The lines a Go ahead rested on (29 Nov 2026). */
+  ticked?: string[];
+};
 
 /**
  * Everything that has happened on this request, oldest first.
@@ -36,6 +45,7 @@ export function DeactivationActivity({ standing }: { standing: RequestClearances
       ),
       note: answer.comments,
       file: answer.attachmentName,
+      ticked: tickedOf(answer),
     })),
   ].sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
 
@@ -58,6 +68,11 @@ export function DeactivationActivity({ standing }: { standing: RequestClearances
               </p>
               <p className="text-xs text-ink-muted">{formatDateTime(entry.at)}</p>
               {entry.note && <p className="mt-1 text-ink-soft">{entry.note}</p>}
+              {entry.ticked && entry.ticked.length > 0 && (
+                <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">
+                  {entry.ticked.map((line) => <li key={line}>✓ {line}</li>)}
+                </ul>
+              )}
               {entry.file && (
                 <p className="mt-1 inline-flex items-center gap-1 text-xs text-ink-muted">
                   <FileText aria-hidden="true" className="size-3.5" /> {entry.file}
