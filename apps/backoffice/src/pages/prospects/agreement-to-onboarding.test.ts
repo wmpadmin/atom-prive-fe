@@ -30,7 +30,8 @@ describe("copying the agreement into the onboarding forms", () => {
       { key: "t2", word: "Telephone", to: "entity.company.phone", as: "text" },
       { key: "t3", word: "Date of incorporation", to: "entity.dateOfIncorporation", as: "date" },
       { key: "t4", word: "Country of incorporation", to: "entity.countryOfIncorporation", as: "country" },
-      { key: "t5", word: "Legal form", to: "entity.company.form", as: "label", labels: "legalFormLabels" },
+      // Written in, as the paper's line is (29 Nov 2026).
+      { key: "t5", word: "Legal form", to: "entity.company.form", as: "text" },
       { key: "c1", word: "Business activity: Commercial", to: "entity.company.activities", as: "add", value: "COMMERCIAL" },
       { key: "c2", word: "Business activity: Holding", to: "entity.company.activities", as: "add", value: "HOLDING" },
       { key: "t6", word: "Owner 2 surname", to: "beneficialOwners[1].surname", as: "text" },
@@ -42,7 +43,7 @@ describe("copying the agreement into the onboarding forms", () => {
     expect(application.entity.company.phone).toBe("+971500000000");
     expect(application.entity.dateOfIncorporation).toBeNull();
     expect(application.entity.countryOfIncorporation).toBe("AE");
-    expect(application.entity.company.form).toBe("CORPORATE_PRIVATE");
+    expect(application.entity.company.form).toBe("Corporate-Private");
     expect(application.entity.company.activities).toEqual(["COMMERCIAL"]);
     expect(application.beneficialOwners).toHaveLength(2);
     expect(application.beneficialOwners[1]!.surname).toBe("Khan");

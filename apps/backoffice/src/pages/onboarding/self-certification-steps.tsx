@@ -1,7 +1,10 @@
 import { CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
-import { TITLES, type FormHolder, type HolderDetails } from "./application";
+import type { FormHolder, HolderDetails } from "./application";
 import { CertAddress, TaxTable } from "./entity-steps";
-import { daysFromToday, Fields, RadioPills } from "./onboarding-steps";
+import { daysFromToday, Fields } from "./onboarding-steps";
+
+// The wizard takes these steps from one object, holderCertSteps, so the file exports no component by name.
+/* oxlint-disable react/only-export-components */
 
 /**
  * The CRS / FATCA Self-Certification Form for an individual (v. Oct 2025), one for each account holder whose details
@@ -30,8 +33,8 @@ function HolderCertIdentification({ index, holder, onChange, field }: HolderCert
   return (
     <Fields>
       <Sub>A) Name of the Individual Account Holder</Sub>
-      <RadioPills name={`${at}details.title`} legend="Title" required columns="grid-cols-3 sm:grid-cols-5" className="sm:col-span-2" value={details.title}
-        onChange={(title) => setDetails({ title })} error={field(`${at}details.title`).error} choices={TITLES.map((title) => ({ value: title, label: title }))} />
+      {/* The paper's "Title:" is a line to write on, not a choice (29 Nov 2026). */}
+      <TextField id={`${at}details.title`} label="Title" value={details.title} onChange={(title) => setDetails({ title })} field={field} />
       <TextField id={`${at}surname`} label="Surname" value={holder.surname} onChange={(surname) => onChange({ surname })} field={field} />
       <TextField id={`${at}forenames`} label="First or Given Name" value={holder.forenames} onChange={(forenames) => onChange({ forenames })} field={field} />
       <TextField id={`${at}details.middleNames`} label="Middle Name(s)" value={details.middleNames} onChange={(middleNames) => setDetails({ middleNames })} field={field} optional />
@@ -47,13 +50,18 @@ function HolderCertIdentification({ index, holder, onChange, field }: HolderCert
   );
 }
 
-/** Part 2, Tax Residence Information. */
+/** Part 2, Tax Residence Information, and the note that Part 3 is signed on the printed form. */
 function HolderCertTax({ index, holder, onChange, field }: HolderCertProps) {
   const details = holder.details;
   return (
-    <TaxTable at={`holders[${index}].details.`} who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} field={field}
-      onRows={(taxResidences) => onChange({ details: { ...details, taxResidences } })}
-      onExplanation={(noTinExplanation) => onChange({ details: { ...details, noTinExplanation } })} />
+    <div className="space-y-4">
+      <TaxTable at={`holders[${index}].details.`} who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} field={field}
+        onRows={(taxResidences) => onChange({ details: { ...details, taxResidences } })}
+        onExplanation={(noTinExplanation) => onChange({ details: { ...details, noTinExplanation } })} />
+      <p className="rounded-xl border border-dashed border-line px-4 py-2.5 text-xs text-ink-muted">
+        Part 3 – Declaration and Signature: signed on the printed form; nothing to fill in here.
+      </p>
+    </div>
   );
 }
 

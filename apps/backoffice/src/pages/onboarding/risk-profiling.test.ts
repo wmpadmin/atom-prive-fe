@@ -56,7 +56,7 @@ describe("Schedule 6, the risk profiles (24 Nov 2026)", () => {
       ["Risk questionnaire 1", "Risk questionnaire 2", "Risk questionnaire 3"].flatMap((group) => Array<string>(5).fill(group)),
     );
     expect(Object.keys(problems).filter((field) => field.startsWith("riskProfiles"))).toEqual(["riskProfiles[2].preferredProfile"]);
-    expect(problems["riskProfiles[2].preferredProfile"]).toBe("Choose the risk profile the client prefers.");
+    expect(problems["riskProfiles[2].preferredProfile"]).toBe("Write the risk profile the client prefers.");
   });
 
   it("has no fourth answer to Retirement Coverage", () => {
@@ -109,7 +109,8 @@ describe("Schedule 6, the risk profiles (24 Nov 2026)", () => {
     };
     const form = toForm(saved as never);
     expect(form.riskProfiles.map((one) => one.filledInFor)).toEqual(["Asha Verma", "Vikram Verma", "Kiran Verma"]);
-    expect(form.riskProfiles[1]?.preferredProfile).toBe("CONSERVATIVE");
+    // Chosen from three before 29 Nov 2026, it reads as the name it stood for; written in since.
+    expect(form.riskProfiles[1]?.preferredProfile).toBe("Conservative");
     // Kiran's answers stay hers, under her name as it is now.
     expect(form.riskProfiles[2]?.education).toBe("DIPLOMA_OR_HIGHER");
   });

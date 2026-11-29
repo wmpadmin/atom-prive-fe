@@ -2912,18 +2912,6 @@ export interface AccountHolder {
   details: HolderDetails | null;
 }
 
-/**
- * @nullable
- */
-export type CompanyDetailsForm = typeof CompanyDetailsForm[keyof typeof CompanyDetailsForm] | null;
-
-
-export const CompanyDetailsForm = {
-  CORPORATE_PRIVATE: 'CORPORATE_PRIVATE',
-  CORPORATE_LISTED: 'CORPORATE_LISTED',
-  TRUST: 'TRUST',
-} as const;
-
 export type CompanyDetailsActivitiesItem = typeof CompanyDetailsActivitiesItem[keyof typeof CompanyDetailsActivitiesItem];
 
 
@@ -3075,8 +3063,12 @@ export interface Shareholder {
 }
 
 export interface CompanyDetails {
-  /** @nullable */
-  form: CompanyDetailsForm;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   * @nullable
+   */
+  form: string | null;
   /**
      * @minLength 0
      * @maxLength 300
@@ -3604,18 +3596,6 @@ export const RiskProfilingEducation = {
   DIPLOMA_OR_HIGHER: 'DIPLOMA_OR_HIGHER',
 } as const;
 
-/**
- * @nullable
- */
-export type RiskProfilingPreferredProfile = typeof RiskProfilingPreferredProfile[keyof typeof RiskProfilingPreferredProfile] | null;
-
-
-export const RiskProfilingPreferredProfile = {
-  CONSERVATIVE: 'CONSERVATIVE',
-  BALANCED: 'BALANCED',
-  AGGRESSIVE: 'AGGRESSIVE',
-} as const;
-
 export type RiskProfilingLeveragePurposesItem = typeof RiskProfilingLeveragePurposesItem[keyof typeof RiskProfilingLeveragePurposesItem];
 
 
@@ -3686,8 +3666,12 @@ export interface RiskProfiling {
   answers: RiskProfilingAnswers;
   /** @nullable */
   agrees: boolean | null;
-  /** @nullable */
-  preferredProfile: RiskProfilingPreferredProfile;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   * @nullable
+   */
+  preferredProfile: string | null;
   /**
      * @minItems 0
      * @maxItems 4

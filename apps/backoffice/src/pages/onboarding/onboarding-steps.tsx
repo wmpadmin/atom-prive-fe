@@ -12,9 +12,6 @@ import {
   genderLabels,
   holderName,
   maritalStatusLabels,
-  MAX_CITIZENSHIP,
-  MAX_NATIONALITIES,
-  MAX_WEALTH_COUNTRIES,
   activeForLabels,
   decisionLabels,
   incomeLabels,
@@ -50,10 +47,12 @@ import {
   type Gender,
   type HolderDetails,
   type MaritalStatus,
+  withFirstTaxCountry,
 } from "./application";
 import { CountriesField, CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
 import { useRelationshipTypes } from "../../lib/relationship-types";
 
+// oxlint-disable-next-line react/only-export-components -- the date limits every onboarding step file imports from here
 export function daysFromToday(days: number, years = 0) {
   const today = new Date();
   return new Date(today.getFullYear() + years, today.getMonth(), today.getDate() + days);
@@ -196,8 +195,11 @@ export function RadioPills<T extends string>({ name, legend, note, required, val
   );
 }
 
-/** "Tick all that apply" as square-boxed buttons (24 Nov 2026): the paper's questions where several answers fit. */
-export function CheckPills<T extends string>({ name, legend, note = "(tick all that apply)", required, value, onChange, choices, error, columns, className }: {
+/**
+ * "Tick all that apply" as square-boxed buttons (24 Nov 2026): the paper's questions where several answers fit. The
+ * square boxes say it; no note of our own is added under the question, as neither paper prints one (29 Nov 2026).
+ */
+export function CheckPills<T extends string>({ name, legend, note, required, value, onChange, choices, error, columns, className }: {
   name: string;
   legend: string;
   /** Said after the question in plain type. */
@@ -213,7 +215,8 @@ export function CheckPills<T extends string>({ name, legend, note = "(tick all t
   return (
     <fieldset aria-describedby={error ? `${name}-error` : undefined} aria-invalid={error ? true : undefined} className={cn("min-w-0", className)}>
       <legend className="mb-1.5 text-sm font-semibold text-ink">
-        {legend} <span className="font-normal text-ink-muted">{note}</span>
+        {legend}
+        {note && <span className="font-normal text-ink-muted"> {note}</span>}
         {required && <RequiredMark />}
       </legend>
       <div className={cn("grid gap-x-6 gap-y-2", columns)}>
@@ -258,9 +261,10 @@ export function BirthStep({ index, list = "holders", holder, onChange, field }: 
     <Fields>
       <RadioPills<Gender> name={`${at}details.gender`} legend="Gender" required columns="grid-cols-2" value={details.gender}
         onChange={(gender) => setDetails({ gender })} error={field(`${at}details.gender`).error} choices={choicesOf(genderLabels)} />
-      <DateField id={`${at}dateOfBirth`} label="Date of birth" value={holder.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} field={field} min={new Date(1900, 0, 1)} max={daysFromToday(-1)} />
-      <TextField id={`${at}details.placeOfBirth`} label="Place of birth" value={details.placeOfBirth} onChange={(placeOfBirth) => setDetails({ placeOfBirth })} field={field} />
-      <CountryField id={`${at}countryOfBirth`} label="Country of birth" value={holder.countryOfBirth} onChange={(countryOfBirth) => onChange({ countryOfBirth })} field={field} />
+      <DateField id={`${at}dateOfBirth`} label="Date of Birth" value={holder.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} field={field} min={new Date(1900, 0, 1)} max={daysFromToday(-1)} />
+      {/* "Place of Birth" and its "Country:", side by side as the paper's one line. */}
+      <TextField id={`${at}details.placeOfBirth`} label="Place of Birth" value={details.placeOfBirth} onChange={(placeOfBirth) => setDetails({ placeOfBirth })} field={field} />
+      <CountryField id={`${at}countryOfBirth`} label="Country" value={holder.countryOfBirth} onChange={(countryOfBirth) => onChange({ countryOfBirth })} field={field} />
       <RadioPills<MaritalStatus> name={`${at}details.maritalStatus`} legend="Marital status" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={details.maritalStatus} onChange={(maritalStatus) => setDetails({ maritalStatus })} error={field(`${at}details.maritalStatus`).error} choices={choicesOf(maritalStatusLabels)} />
       {/* On the paper always; written on only for someone married. */}
@@ -274,24 +278,35 @@ export function NationalityStep({ index, list = "holders", holder, onChange, fie
   const at = `${list}[${index}].`;
   const details = holder.details;
   const setDetails = changeDetails(holder, onChange);
-  // "Nationality (Nationalities)": one line of up to four on the paper; the first is the holder's nationality.
+  // "Nationality (Nationalities)": the paper's four boxes in one list; the first is the holder's nationality.
   const nationalities = [holder.nationality, ...details.otherNationalities].filter((code): code is string => Boolean(code));
   return (
     <Fields>
-      <CountriesField id={`${at}nationality`} label={`Nationality (Nationalities), up to ${MAX_NATIONALITIES}`} value={nationalities}
+      <CountriesField id={`${at}nationality`} label="Nationality (Nationalities)" value={nationalities}
         onChange={(codes) => onChange({ nationality: codes[0] ?? null, details: { ...details, otherNationalities: codes.slice(1) } })} field={field} className="sm:col-span-2" />
-      <CountriesField id={`${at}details.citizenship`} label={`Country of citizenship / residency, up to ${MAX_CITIZENSHIP}`} value={details.citizenship}
+      <CountriesField id={`${at}details.citizenship`} label="Country of Citizenship/Residency" value={details.citizenship}
         onChange={(citizenship) => setDetails({ citizenship })} field={field} className="sm:col-span-2" />
       <CountryField id={`${at}details.legalDomicile`} label="Country of legal domicile (only if different from above)" value={details.legalDomicile} onChange={(legalDomicile) => setDetails({ legalDomicile })} field={field} optional />
-      <CountryField id={`${at}details.fiscalResidence`} label="Country of fiscal residence (only if different from above)" value={details.fiscalResidence} onChange={(fiscalResidence) => setDetails({ fiscalResidence })} field={field} optional />
+      {/* The self-certification's first tax residence follows it (29 Nov 2026). */}
+      <CountryField id={`${at}details.fiscalResidence`} label="Country of fiscal residence (only if different from above)" value={details.fiscalResidence} field={field} optional
+        onChange={(fiscalResidence) => setDetails({ fiscalResidence, taxResidences: withFirstTaxCountry(details.taxResidences, details.fiscalResidence, fiscalResidence) })} />
     </Fields>
   );
 }
 
-/** The emirate of an address, which the paper asks "if applicable": open only for an address in the UAE. */
-export function EmirateField({ id, value, onChange, applies }: { id: string; value: string | null; onChange: (emirate: string | null) => void; applies: boolean }) {
+/**
+ * The emirate of an address, open only for an address in the UAE. Its label is the paper's: Schedule 2 and the
+ * beneficial owner's pages print "Emirate (if applicable)"; the entity's own addresses print just "Emirate".
+ */
+export function EmirateField({ id, value, onChange, applies, label = "Emirate (if applicable)" }: {
+  id: string;
+  value: string | null;
+  onChange: (emirate: string | null) => void;
+  applies: boolean;
+  label?: string;
+}) {
   return (
-    <Field id={id} label="Emirate (if applicable)">
+    <Field id={id} label={label}>
       <SelectInput id={id} value={applies ? value ?? "" : ""} onChange={(event) => onChange(event.target.value || null)} disabled={!applies}>
         <option value="">{applies ? "Not given" : "Not applicable"}</option>
         {EMIRATES.map((one) => (
@@ -324,7 +339,7 @@ function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirat
     <>
       <TextField id={`${at}line1`} label={label} value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} className="sm:col-span-2" />
       <div className="grid gap-x-6 gap-y-4 sm:col-span-2 sm:grid-cols-3">
-        <TextField id={`${at}postalCode`} label="Postal code / P.O. box" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
+        <TextField id={`${at}postalCode`} label="Postal Code/ P.O Box" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
         <CountryField id={`${at}country`} label="Country" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
         <EmirateField id={emirateId} value={emirate} onChange={onEmirate} applies={value.country === "AE"} />
       </div>
@@ -384,8 +399,8 @@ export function WorkStep({ index, list = "holders", holder, onChange, field }: H
     <Fields>
       <RadioPills<EmploymentStatus> name={`${at}details.employmentStatus`} legend="Status" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={details.employmentStatus} onChange={(employmentStatus) => setDetails({ employmentStatus })} error={field(`${at}details.employmentStatus`).error} choices={choicesOf(employmentStatusLabels)} />
-      <TextField id={`${at}employer.position`} autoComplete="organization-title" label="Job title / function" value={employer.position} onChange={(position) => onChange({ employer: { ...employer, position } })} field={field} disabled={!working} />
-      <TextField id={`${at}details.sector`} label="Sector / industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} disabled={!working} />
+      <TextField id={`${at}employer.position`} autoComplete="organization-title" label="Job title / Function" value={employer.position} onChange={(position) => onChange({ employer: { ...employer, position } })} field={field} disabled={!working} />
+      <TextField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} disabled={!working} />
       <TextField id={`${at}employer.companyName`} autoComplete="organization" label="Name of employer" value={employer.companyName} onChange={(companyName) => onChange({ employer: { ...employer, companyName } })} field={field} disabled={!working} />
       <CountryField id={`${at}employer.country`} label="Country of business" value={employer.country} onChange={(country) => onChange({ employer: { ...employer, country } })} field={field} disabled={!working} />
     </Fields>
@@ -405,7 +420,7 @@ export function PepStep({ index, list = "holders", holder, onChange, field }: Ho
   return (
     <Fields>
       <div className="sm:col-span-2">
-        <RadioPills<"NO" | "YES"> name={`${asked}pep`} legend="Are you / is a member of your family / a close associate a Politically Exposed Person?" required
+        <RadioPills<"NO" | "YES"> name={`${asked}pep`} legend="Are you /is a member of your family / a close associate a Politically Exposed Person?" required
           columns="grid-cols-2 sm:grid-cols-4" value={answer} onChange={(chosen) => setProfile({ pep: chosen === "YES" })} error={field(`${asked}pep`).error}
           choices={[{ value: "NO", label: "No" }, { value: "YES", label: "Yes" }]} />
         <p className="mt-2 text-xs text-ink-muted">{PEP_NOTE}</p>
@@ -435,7 +450,7 @@ export function BusinessStep({ index, list = "holders", holder, onChange, field 
       <CheckPills<Service> name={`${asked}services`} legend="What are the services or products you are interested in?" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
         value={profile.services} onChange={(services) => setProfile({ services })} error={field(`${asked}services`).error} choices={choicesOf(serviceLabels)} />
       <OtherLine id={`${asked}servicesOther`} value={profile.servicesOther} onChange={(servicesOther) => setProfile({ servicesOther })} field={field} />
-      <RadioPills<Turnover> name={`${asked}turnover`} legend="What is the expected annual in/out flow turnover of assets?" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
+      <RadioPills<Turnover> name={`${asked}turnover`} legend="What is the expected annual in/out flow turnover of assets" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
         value={profile.turnover} onChange={(turnover) => setProfile({ turnover })} error={field(`${asked}turnover`).error} choices={choicesOf(turnoverLabels)} />
     </Fields>
   );
@@ -454,14 +469,14 @@ export function WealthStep({ index, list = "holders", holder, onChange, field }:
       <CheckPills<WealthSource> name={`${asked}wealthSources`} legend="How have you built up your global net wealth?" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
         value={profile.wealthSources} onChange={(wealthSources) => setProfile({ wealthSources })} error={field(`${asked}wealthSources`).error} choices={choicesOf(wealthSourceLabels)} />
       <OtherLine id={`${asked}wealthSourcesOther`} value={profile.wealthSourcesOther} onChange={(wealthSourcesOther) => setProfile({ wealthSourcesOther })} field={field} />
-      <CountriesField id={`${asked}wealthCountries`} label={`In which countries do you have or built up your wealth? Up to ${MAX_WEALTH_COUNTRIES}`} value={profile.wealthCountries}
+      <CountriesField id={`${asked}wealthCountries`} label="In which countries do you have or built up your wealth" value={profile.wealthCountries}
         onChange={(wealthCountries) => setProfile({ wealthCountries })} field={field} className="sm:col-span-2" />
       <RadioPills<Income> name={`${asked}income`} legend="How much is your annual regular income?" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
         value={profile.income} onChange={(income) => setProfile({ income })} error={field(`${asked}income`).error} choices={choicesOf(incomeLabels)} />
       <CheckPills<IncomeSource> name={`${asked}incomeSources`} legend="How do you earn your regular income?" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={profile.incomeSources} onChange={(incomeSources) => setProfile({ incomeSources })} error={field(`${asked}incomeSources`).error} choices={choicesOf(incomeSourceLabels)} />
       <OtherLine id={`${asked}incomeSourcesOther`} value={profile.incomeSourcesOther} onChange={(incomeSourcesOther) => setProfile({ incomeSourcesOther })} field={field} />
-      <CountriesField id={`${asked}incomeCountries`} label={`In which countries do you earn your regular income? Up to ${MAX_WEALTH_COUNTRIES}`} value={profile.incomeCountries}
+      <CountriesField id={`${asked}incomeCountries`} label="In which countries do you earn your regular income?" value={profile.incomeCountries}
         onChange={(incomeCountries) => setProfile({ incomeCountries })} field={field} className="sm:col-span-2" />
     </Fields>
   );

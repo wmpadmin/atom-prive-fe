@@ -17,10 +17,8 @@ import {
   companyProductLabels,
   companyWealthSourceLabels,
   controllerTypeGroups,
-  legalFormLabels,
   namedControllers,
   noTinReasonText,
-  TITLES,
   type FormControllingPerson,
   type Classification,
   type ControllerType,
@@ -44,8 +42,14 @@ import {
 } from "./application";
 import "./onboarding-print.css";
 import {
+  ANNEX_NOTE,
   CLIENT_DECLARATION,
   CLIENT_DETAILS_NOTE,
+  COMPANY_PEP_NOTE,
+  CONTROLLER_CERT_WARNING,
+  CONTROLLER_TYPE_ASK,
+  CONTROLLING_PERSONS_ASK,
+  CONTROLLING_PERSONS_NAMES,
   DOCUMENT_TITLE,
   DATA_PROTECTION_STATEMENT,
   ENTITY_DECLARATION,
@@ -57,8 +61,10 @@ import {
   RISK_DECLARATION,
   RISK_INTRODUCTION,
   SELF_CERT_DECLARATION,
+  SELF_CERT_HOLDER_HEADING,
   SELF_CERT_INTRODUCTION,
   SELF_CERT_NOTE,
+  SELF_CERT_REFER,
   SELF_CERT_TITLE,
   SELF_CERT_WARNING,
   SELF_CERT_WHO,
@@ -380,7 +386,7 @@ export type CertEditing = { application: FormApplication; change: (edit: (draft:
 const CertEdit = createContext<CertEditing | null>(null);
 export const CertEditProvider = CertEdit.Provider;
 
-type EditKind = "text" | "date" | "country" | "title" | "legalForm" | "long";
+type EditKind = "text" | "date" | "country" | "long";
 
 /** A line as written, or, while the self-certification is being typed into, a box holding what is on it. */
 function EV({ shown, value, write, kind = "text", label }: {
@@ -406,22 +412,6 @@ function EV({ shown, value, write, kind = "text", label }: {
       <select {...common} onChange={(event) => set(event.target.value)}>
         <option value="">—</option>
         {countries.map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
-      </select>
-    );
-  }
-  if (kind === "title") {
-    return (
-      <select {...common} onChange={(event) => set(event.target.value)}>
-        <option value="">—</option>
-        {[...new Set([...TITLES, ...(kept ? [kept] : [])])].map((one) => <option key={one} value={one}>{one}</option>)}
-      </select>
-    );
-  }
-  if (kind === "legalForm") {
-    return (
-      <select {...common} onChange={(event) => set(event.target.value)}>
-        <option value="">—</option>
-        {Object.entries(legalFormLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
     );
   }
@@ -545,8 +535,7 @@ function ClientDetails({ holder, index, first, owner }: { holder: FormHolder; in
         <Bar title={owner ? "Beneficial Owner" : "Individual Client"} color="var(--op-navy)" />
         <tbody>
           <Row label={<>Are you /is a member of your family / a close associate a Politically Exposed Person?<p className="op-hint" style={{ margin: "6px 0 0" }}>{PEP_NOTE}</p></>}>
-            <Box label="Yes" on={profile.pep === true} /><Box label="No" on={profile.pep === false} />
-            <p className="op-hint" style={{ margin: "8px 0 4px" }}>If yes, please specify:</p>
+            <Box label="No" on={profile.pep === false} /><Box label="Yes" on={profile.pep === true} />
             {[0, 1].map((at) => {
               const person = profile.pep ? profile.pepPeople[at] : undefined;
               return <div key={at} className="op-two" style={{ marginTop: 4 }}><Labelled label="Name" value={person?.name} /><Labelled label="Function" value={person?.function} /></div>;
@@ -626,7 +615,8 @@ function Questionnaire({ profile, number, owners }: { profile: FormRiskProfile; 
   const entity = owners !== undefined;
   const scores = riskScores(profile);
   const worked = scores.profile;
-  const assigned = profile.agrees === false ? profile.preferredProfile : worked;
+  // After a No, the profile they wrote in, as they wrote it (29 Nov 2026).
+  const assigned = profile.agrees === false ? profile.preferredProfile?.trim() ?? "" : worked ? profileNames[worked] : "";
   const name = profile.filledInFor?.trim() ?? "";
   const matrixAbility = ["Low (10 - 14)", "Moderate (15 - 24)", "Medium (25 - 34)", "Enhanced (35 - 44)", "High (45 - 50)"];
   const matrixTolerance = ["Low (5 - 7)", "Moderate (8 - 12)", "Medium (13 - 17)", "Enhanced (18 - 22)", "High (23 - 25)"];
@@ -635,7 +625,6 @@ function Questionnaire({ profile, number, owners }: { profile: FormRiskProfile; 
       <div className="op-hero">
         <div className="op-kicker">{entity ? "RISK PROFILING" : "SCHEDULE 6"}</div>
         <h1>Risk Profiling Questionnaire/ Suitability Assessment {entity ? <span className="op-pill">Entity</span> : number !== null && <span className="op-pill">{number}</span>}</h1>
-        <p>Filled in for <b>{name}</b></p>
       </div>
       {!entity && <div className="op-sec" style={{ background: "var(--op-navy)" }}>Knowledge and Experience</div>}
       {!entity && RISK_INTRODUCTION.map((paragraph) => <p key={paragraph} className="op-t">{paragraph}</p>)}
@@ -755,12 +744,12 @@ function Questionnaire({ profile, number, owners }: { profile: FormRiskProfile; 
         <div><Box label="Yes" on={profile.agrees === true} /></div>
         <div>
           <Box label="No. Please specify your preferred Risk Profile" on={profile.agrees === false} />
-          <div style={{ marginTop: 6 }}><V>{profile.agrees === false && profile.preferredProfile ? profileNames[profile.preferredProfile] : ""}</V></div>
+          <div style={{ marginTop: 6 }}><V>{profile.agrees === false ? profile.preferredProfile : ""}</V></div>
         </div>
       </div>
       <p className="op-t">{(entity ? ENTITY_RISK_DECLARATION : RISK_DECLARATION).confirm}</p>
       <p className="op-t">
-        {(entity ? ENTITY_RISK_DECLARATION : RISK_DECLARATION).assignedBefore} <span className="op-ins">{assigned ? profileNames[assigned] : " "}</span>{" "}
+        {(entity ? ENTITY_RISK_DECLARATION : RISK_DECLARATION).assignedBefore} <span className="op-ins">{assigned || " "}</span>{" "}
         <span className="op-hint">(insert risk profile)</span> {(entity ? ENTITY_RISK_DECLARATION : RISK_DECLARATION).assignedAfter}
       </p>
       {(entity ? ENTITY_RISK_DECLARATION : RISK_DECLARATION).rest.map((paragraph) => <p key={paragraph} className="op-t">{paragraph}</p>)}
@@ -805,12 +794,15 @@ function CompanyAddressRows({ label, value, emirate, hint }: { label: string; va
   );
 }
 
-/** A numbered list the paper prints a set number of lines for, such as its directors. */
-function Numbered({ heading, color, columns, rows }: { heading: string; color: string; columns: string[]; rows: string[][] }) {
+/**
+ * A numbered list the paper prints a set number of lines for, such as its directors; without a heading where the paper
+ * runs it straight on from the section above, as its shareholders are.
+ */
+function Numbered({ heading, color, columns, rows }: { heading?: string; color: string; columns: string[]; rows: string[][] }) {
   return (
     <table className="op-grid">
       <thead>
-        <tr><th colSpan={columns.length + 1} style={{ background: color, textAlign: "left" }}>{heading}</th></tr>
+        {heading && <tr><th colSpan={columns.length + 1} style={{ background: color, textAlign: "left" }}>{heading}</th></tr>}
         <tr><th style={{ background: color }}>No</th>{columns.map((one) => <th key={one} style={{ background: color, textAlign: "left" }}>{one}</th>)}</tr>
       </thead>
       <tbody>
@@ -841,7 +833,7 @@ function EntityDetails({ application }: { application: FormApplication }) {
         <Bar title="Identification Details of your Company/Legal Entity/Corporate Structure" color="var(--op-navy)" />
         <tbody>
           <Row label="Registered name"><V>{name}</V></Row>
-          <Row label={<>Legal form<p className="op-hint" style={{ margin: "2px 0 0" }}>(Corporate-Private/Corporate-Listed /Trust)</p></>}><Options labels={legalFormLabels} chosen={company.form} /></Row>
+          <Row label={<>Legal form<p className="op-hint" style={{ margin: "2px 0 0" }}>(Corporate-Private/Corporate-Listed /Trust)</p></>}><V>{company.form}</V></Row>
           <Row label="Other used trading name(s)"><V>{company.tradingNames}</V></Row>
           <Row label="Date of incorporation"><V>{paperDate(entity.dateOfIncorporation)}</V></Row>
           <Row label="Place/Emirate of incorporation"><V>{company.placeOfIncorporation}</V></Row>
@@ -863,7 +855,7 @@ function EntityDetails({ application }: { application: FormApplication }) {
           <Row label="Is the company supervised by a Financial Services Regulator?">{yes(entity.regulated)}</Row>
           <Row label="If yes, Name of Regulator" right><Labelled label="By:" value={entity.regulated ? entity.regulatorName : ""} /></Row>
           <Row label="Name of External Auditor"><V>{company.externalAuditor}</V></Row>
-          <Row label={<>Are any of the directors /signatories /shareholders or a member of their family / a close associate, a Politically Exposed Person?<p className="op-hint" style={{ margin: "6px 0 0" }}>{PEP_NOTE}</p></>}>
+          <Row label={<>Are any of the directors /signatories /shareholders or a member of their family / a close associate, a Politically Exposed Person?<p className="op-hint" style={{ margin: "6px 0 0" }}>{COMPANY_PEP_NOTE}</p></>}>
             <Box label="No" on={company.pep === false} /><Box label="Yes" on={company.pep === true} />
             <div className="op-two" style={{ marginTop: 6 }}><Labelled label="Name" value={company.pep ? company.pepPerson.name : ""} /><Labelled label="Function" value={company.pep ? company.pepPerson.function : ""} /></div>
           </Row>
@@ -872,7 +864,8 @@ function EntityDetails({ application }: { application: FormApplication }) {
 
       <Numbered heading="List of Directors / Partners of the Company" color="var(--op-teal)" columns={["Name of Director/ Partner", "Position"]}
         rows={company.directors.slice(0, 8).map((one) => [one.name ?? "", one.position ?? ""])} />
-      <table className="op-form">
+      {/* The shareholders' lines run straight on from the listing questions, under the one heading, as the paper's do. */}
+      <table className="op-form" style={{ marginBottom: 0 }}>
         <Bar title="List of Shareholders of the Company" color="var(--op-indigo)" />
         <tbody>
           <Row label="Is the Company publicly listed?">{yes(company.listed)}</Row>
@@ -880,7 +873,7 @@ function EntityDetails({ application }: { application: FormApplication }) {
           <Row label="Ticker/Code" right><V>{company.listed ? company.ticker : ""}</V></Row>
         </tbody>
       </table>
-      <Numbered heading="Shareholders" color="var(--op-indigo)" columns={["Name of Shareholder(s)", "% Shares", "Name of individual(s) controlling the Shareholder"]}
+      <Numbered color="var(--op-indigo)" columns={["Name of Shareholder(s)", "% Shares", "Name of individual(s) controlling the Shareholder"]}
         rows={company.shareholders.slice(0, 6).map((one) => [one.name ?? "", one.sharePercent === null ? "" : `${one.sharePercent}`, one.controllers ?? ""])} />
       <Numbered heading="Please list the names of the persons who will interact with us" color="var(--op-brown)" columns={["Name of Authorised Signatory", "Position"]}
         rows={company.signatories.slice(0, 8).map((one) => [one.name ?? "", one.position ?? ""])} />
@@ -1027,8 +1020,9 @@ function CertDeclaration({ part, kind, name }: { part: string; kind: keyof typeo
         <div><span>Capacity</span><V /></div>
         <p className="op-hint" style={{ margin: "0 0 6px" }}>{words.capacity}</p>
         <div><span>Date</span><V>{name ? signedAt : ""}</V></div>
+        <p className="op-hint" style={{ margin: 0 }}>DD-MMM-YYYY</p>
       </div>
-      <div className="op-warn">{SELF_CERT_WARNING}</div>
+      <div className="op-warn">{kind === "controller" ? CONTROLLER_CERT_WARNING : SELF_CERT_WARNING}</div>
     </div>
   );
 }
@@ -1126,11 +1120,13 @@ function HolderCertification({ holder, index }: { holder: FormHolder; index: num
   return (
     <section className="op-break">
       <CertOpening kind="individual" />
-      <div className="op-sec op-break" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
+      <h2 className="op-guide-title op-break">{SELF_CERT_HOLDER_HEADING}</h2>
+      <p className="op-t op-hint">{SELF_CERT_REFER.individual}</p>
+      <div className="op-sec" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
       <table className="op-form">
         <tbody>
           <Row label={<b>A) Name of the Individual Account Holder</b>}> </Row>
-          <Row label="Title" right><EV label="Title" kind="title" shown={details.title} write={(draft, next) => { mine(draft).details.title = next; }} /></Row>
+          <Row label="Title" right><EV label="Title" shown={details.title} write={(draft, next) => { mine(draft).details.title = next; }} /></Row>
           <Row label="Surname" right><EV label="Surname" shown={holder.surname} write={(draft, next) => { mine(draft).surname = next; }} /></Row>
           <Row label="First or Given Name" right><EV label="First or Given Name" shown={holder.forenames} write={(draft, next) => { mine(draft).forenames = next; }} /></Row>
           <Row label="Middle Name(s)" right><EV label="Middle Name(s)" shown={details.middleNames} write={(draft, next) => { mine(draft).details.middleNames = next; }} /></Row>
@@ -1186,14 +1182,15 @@ function EntityCertification({ application }: { application: FormApplication }) 
     <>
       <section className="op-break">
         <CertOpening kind="entity" />
-        <div className="op-sec op-break" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
+        <h2 className="op-guide-title op-break">{SELF_CERT_HOLDER_HEADING}</h2>
+        <p className="op-t op-hint">{SELF_CERT_REFER.entity}</p>
+        <div className="op-sec" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
         <table className="op-form">
           <tbody>
             <Row label={<b>A) Name of the Company/Legal Entity/Corporate Structure</b>}> </Row>
             <Row label="Registered Name" right><EV label="Registered Name" shown={entity.legalName} write={(draft, next) => { draft.entity.legalName = next; }} /></Row>
             <Row label="Legal Form (Corporate-Private/Corporate-Listed/Trust)" right>
-              <EV label="Legal Form" kind="legalForm" shown={company.form ? legalFormLabels[company.form] : ""} value={company.form}
-                write={(draft, next) => { draft.entity.company.form = next as typeof company.form; }} />
+              <EV label="Legal Form" shown={company.form} write={(draft, next) => { draft.entity.company.form = next; }} />
             </Row>
             <Row label="Other Trading Name(s)" right><EV label="Other Trading Name(s)" shown={company.tradingNames} write={(draft, next) => { draft.entity.company.tradingNames = next; }} /></Row>
             <Row label={<b>B) Date of Incorporation</b>}>
@@ -1241,41 +1238,54 @@ function EntityCertification({ application }: { application: FormApplication }) 
         </table>
         {classes(["PASSIVE_NFE"])}
         <div className="op-sec" style={{ background: "var(--op-brown)" }}>Controlling Person(s) of Company/Legal Entity/Corporate Structure</div>
-        <p className="op-t">Please indicate below the Full Name of the Controlling Person(s) of the Company/Legal Entity/Corporate Structure, and complete the Annex – Controlling Person(s) for each Controlling Person.</p>
-        {edit ? (
-          <div className="op-two">
-            {form.controllingPersons.slice(0, 4).map((one, place) => (
-              <EV key={place} label={`Controlling person ${place + 1}`} shown={one.fullName}
-                write={(draft, next) => { cert(draft).controllingPersons[place]!.fullName = next; }} />
-            ))}
-          </div>
-        ) : (
-          <Lines values={form.controllingPersons.slice(0, 4).map((one) => (named.length > 0 ? one.fullName : ""))} count={4} />
-        )}
+        <p className="op-t">{CONTROLLING_PERSONS_ASK}</p>
+        <p className="op-t"><b>{CONTROLLING_PERSONS_NAMES.label}</b> <span className="op-hint">{CONTROLLING_PERSONS_NAMES.note}</span></p>
+        {/* The paper's four lines, (1) to (4), two to a row. */}
+        <div className="op-two">
+          {Array.from({ length: 4 }, (_, place) => {
+            const one = form.controllingPersons[place];
+            return (
+              <div key={place}>
+                <span className="op-hint">({place + 1})</span>
+                {edit && one ? (
+                  <EV label={`Controlling person ${place + 1}`} shown={one.fullName}
+                    write={(draft, next) => { cert(draft).controllingPersons[place]!.fullName = next; }} />
+                ) : (
+                  <V>{named.length > 0 ? one?.fullName : ""}</V>
+                )}
+              </div>
+            );
+          })}
+        </div>
         <CertDeclaration part="Part 4  Declaration and Signature" kind="entity" name="" />
       </section>
       {named.map((place, at) => {
         const person = form.controllingPersons[place]!;
         const theirs = (draft: FormApplication): FormControllingPerson => cert(draft).controllingPersons[place]!;
-        const type = (key: ControllerType) => (
-          <EBox key={key} label={controllerTypeGroups.flatMap((group) => Object.entries(group.types)).find(([one]) => one === key)![1]}
-            on={person.type === key} pick={(draft) => { theirs(draft).type = theirs(draft).type === key ? null : key; }} />
-        );
+        const writtenIn = (key: ControllerType) => key === "TRUST_OTHER" || key === "OTHER_EQUIVALENT";
+        const type = (key: ControllerType) => {
+          const label = controllerTypeGroups.flatMap((group) => Object.entries(group.types)).find(([one]) => one === key)![1];
+          // "Other (please specify):", with the paper's colon before its line.
+          return <EBox key={key} label={writtenIn(key) ? `${label}:` : label}
+            on={person.type === key} pick={(draft) => { theirs(draft).type = theirs(draft).type === key ? null : key; }} />;
+        };
         const text = (label: string, shown: string | null, write: (one: FormControllingPerson, next: string | null) => void, kind: EditKind = "text") => (
           <EV label={`${person.fullName}: ${label}`} kind={kind} shown={shown} write={(draft, next) => write(theirs(draft), next)} />
         );
         return (
           <section key={place} className="op-break">
+            {/* The person's name is on the Print Name line under Part 4, where the paper has it. */}
             <div className="op-hero">
               <div className="op-kicker">ANNEX {at + 1} OF {named.length}</div>
               <h1>Annex – Controlling Person(s)</h1>
-              <p>This section must be completed for each Controlling Person. · {person.fullName}</p>
+              <p>{ANNEX_NOTE}</p>
             </div>
+            <p className="op-t op-hint">{SELF_CERT_REFER.controller}</p>
             <div className="op-sec" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Controlling Person</div>
             <table className="op-form">
               <tbody>
                 <Row label={<b>A) Name of Controlling Person</b>}> </Row>
-                <Row label="Title" right>{text("Title", person.title, (one, next) => { one.title = next; }, "title")}</Row>
+                <Row label="Title" right>{text("Title", person.title, (one, next) => { one.title = next; })}</Row>
                 <Row label="Surname(s)" right>{text("Surname(s)", person.surname, (one, next) => { one.surname = next; })}</Row>
                 <Row label="First or Given Name" right>{text("First or Given Name", person.firstName, (one, next) => { one.firstName = next; })}</Row>
                 <Row label="Middle Name(s)" right>{text("Middle Name(s)", person.middleNames, (one, next) => { one.middleNames = next; })}</Row>
@@ -1296,17 +1306,23 @@ function EntityCertification({ application }: { application: FormApplication }) 
             </table>
             <CertTax who="Controlling Person" rows={person.taxResidences} explanation={person.noTinExplanation} at={theirs} />
             <div className="op-sec op-break" style={{ background: "var(--op-indigo)" }}>Part 3 &nbsp;Type of Controlling Person</div>
-            <p className="op-t">Please provide the Controlling Person's status by ticking the appropriate box.</p>
-            {controllerTypeGroups.map((group) => (
-              <div key={group.group} className="op-keep">
-                <h3 className="op-stmt">{group.group}</h3>
-                <div className="op-opts">{(Object.keys(group.types) as ControllerType[]).map(type)}</div>
-              </div>
-            ))}
-            <div className="op-other"><span>Other (please specify):</span>
-              {text("Other type", edit || person.type === "TRUST_OTHER" || person.type === "OTHER_EQUIVALENT" ? person.typeOther : "",
-                (one, next) => { one.typeOther = next; })}
-            </div>
+            <p className="op-t">{CONTROLLER_TYPE_ASK}</p>
+            {controllerTypeGroups.map((group) => {
+              const keys = Object.keys(group.types) as ControllerType[];
+              const other = keys.find(writtenIn);
+              return (
+                <div key={group.group} className="op-keep">
+                  <h3 className="op-stmt">{group.group}</h3>
+                  <div className="op-opts">{keys.map(type)}</div>
+                  {/* The line under this group's "Other" box: the words written in go on the line of the box ticked. */}
+                  {other && (
+                    <div className="op-other">
+                      {person.type === other ? text("Other type", person.typeOther, (one, next) => { one.typeOther = next; }) : <V />}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             <CertDeclaration part="Part 4  Declaration and Signature of Controlling Person" kind="controller" name={person.fullName?.trim() ?? ""} />
           </section>
         );

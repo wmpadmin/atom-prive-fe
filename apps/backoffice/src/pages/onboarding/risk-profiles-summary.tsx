@@ -57,7 +57,7 @@ export function RiskProfilesSummary({ profiles, complete, onEdit }: RiskProfiles
                   <td className="py-2.5 pr-6">
                     {profile.agrees === null ? <span className="text-ink-muted">—</span>
                       : profile.agrees ? "Yes"
-                        : `No${profile.preferredProfile ? ` — prefers ${profileNames[profile.preferredProfile]}` : ""}`}
+                        : `No${profile.preferredProfile ? ` — prefers ${profile.preferredProfile}` : ""}`}
                   </td>
                   <td className="w-px py-2.5 whitespace-nowrap">
                     <div className="flex items-center justify-end gap-2">

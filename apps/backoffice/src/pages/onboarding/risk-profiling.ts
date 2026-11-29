@@ -26,8 +26,8 @@ export interface FormRiskProfile {
   answers: Record<string, string>;
   /** VI. Whether the client agrees with the profile the questionnaire gives. */
   agrees: boolean | null;
-  /** VI. The one they prefer, after a No. */
-  preferredProfile: ThreeProfile | null;
+  /** VI. The one they prefer, after a No: written in, as the paper's line is (29 Nov 2026). */
+  preferredProfile: string | null;
   /** VII. None where the client won't leverage. */
   leveragePurposes: LeveragePurpose[];
   leverageOther: string | null;
@@ -77,7 +77,11 @@ export function riskProfileOf(saved: Partial<Record<keyof FormRiskProfile, unkno
     knowledge: record<Level>(saved.knowledge),
     answers: record<string>(saved.answers),
     agrees: typeof saved.agrees === "boolean" ? saved.agrees : null,
-    preferredProfile: (text(saved.preferredProfile) as ThreeProfile | null) ?? null,
+    // Chosen from three before 29 Nov 2026: a saved choice reads as its name.
+    preferredProfile: (() => {
+      const said = text(saved.preferredProfile);
+      return said ? (profileNames[said as ThreeProfile] ?? said) : null;
+    })(),
     leveragePurposes: Array.isArray(saved.leveragePurposes) ? (saved.leveragePurposes as LeveragePurpose[]) : [],
     leverageOther: text(saved.leverageOther),
     owners: Array.isArray(saved.owners)
@@ -103,7 +107,7 @@ export function tidyRiskProfile(profile: FormRiskProfile): FormRiskProfile {
     ...profile,
     knowledge: keep(profile.knowledge, allProductClasses.map((one) => one.key)),
     answers: keep(profile.answers, riskQuestions.map((one) => one.id)),
-    preferredProfile: profile.agrees === false ? profile.preferredProfile : null,
+    preferredProfile: profile.agrees === false ? profile.preferredProfile?.trim() || null : null,
   };
 }
 
@@ -508,7 +512,7 @@ export function reviewRiskProfiles(profiles: FormRiskProfile[], step: Check, pro
     step(`risk-${index}-tolerance`, group, tolerance, answered(toleranceQuestions));
     step(`risk-${index}-result`, group, result, () => {
       if (profile.agrees === null) problem(`${at}agrees`, "Say whether the client agrees with this risk profile.");
-      else if (!profile.agrees && !profile.preferredProfile) problem(`${at}preferredProfile`, "Choose the risk profile the client prefers.");
+      else if (!profile.agrees && !profile.preferredProfile?.trim()) problem(`${at}preferredProfile`, "Write the risk profile the client prefers.");
     });
     step(`risk-${index}-leverage`, group, leverage, () => {});
   });
@@ -558,7 +562,7 @@ export function reviewEntityRisk(profile: FormRiskProfile, owners: number, step:
   step("risk-0-exclusions", ENTITY_RISK_GROUP, label("exclusions"), () => {});
   step("risk-0-declaration", ENTITY_RISK_GROUP, label("declaration"), () => {
     if (profile.agrees === null) problem(`${at}agrees`, "Say whether the client agrees with this risk profile.");
-    else if (!profile.agrees && !profile.preferredProfile) problem(`${at}preferredProfile`, "Choose the risk profile the client prefers.");
+    else if (!profile.agrees && !profile.preferredProfile?.trim()) problem(`${at}preferredProfile`, "Write the risk profile the client prefers.");
   });
   step("risk-0-leverage", ENTITY_RISK_GROUP, label("leverage"), () => {});
 }
