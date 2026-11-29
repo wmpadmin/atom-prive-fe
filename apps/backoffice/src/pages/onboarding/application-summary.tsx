@@ -40,7 +40,6 @@ import {
   controllerGroup,
   controllerTypeGroups,
   holderCertGroup,
-  legalFormLabels,
   listedAsLabels,
   namedControllers,
   ownerGroup,
@@ -234,7 +233,7 @@ export function ApplicationSummary({ application, managers, onEdit }: SummaryPro
         title: "Company · Identification details",
         rows: [
           ["Registered name", entity.legalName],
-          ["Legal form", company.form && legalFormLabels[company.form]],
+          ["Legal form", company.form],
           ["Other used trading name(s)", company.tradingNames],
           ["Date of incorporation", date(entity.dateOfIncorporation)],
           ["Place/Emirate of incorporation", company.placeOfIncorporation],

@@ -1,7 +1,7 @@
 import type { Address } from "@atomprive/api-client/backoffice";
-import { cn, describedBy, Field, TextArea, TextInput } from "@atomprive/ui";
-import type { ReactNode } from "react";
-import { CountriesField, CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
+import { cn, describedBy, Field, RequiredMark, TextArea, TextInput } from "@atomprive/ui";
+import { Fragment, type ReactNode } from "react";
+import { CountriesField, CountryField, DateField, TextField, type FieldFor, type FieldState } from "../../components/form-fields";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import {
   activityLabels,
@@ -15,13 +15,9 @@ import {
   companyWealthSourceLabels,
   controllerTypeGroups,
   emptyControllingPerson,
-  legalFormLabels,
-  listedAsLabels,
-  MAX_OPERATION_COUNTRIES,
   netWealthLabels,
   noTinReasonText,
   serviceLabels,
-  TITLES,
   turnoverLabels,
   type Activity,
   type ActiveFor,
@@ -35,7 +31,6 @@ import {
   type FormEntity,
   type FormHolder,
   type FormSelfCertification,
-  type LegalForm,
   type ListedAs,
   type ManagedBy,
   type NamedLine,
@@ -45,10 +40,11 @@ import {
   type ShareholderLine,
   type TaxLine,
   type Turnover,
+  withFirstTaxCountry,
 } from "./application";
 import { choicesOf } from "./choices";
-import { CheckPills, daysFromToday, EmirateField, Fields, OtherLine, RadioPills } from "./onboarding-steps";
-import { PEP_NOTE } from "./print-wording";
+import { CheckPills, daysFromToday, EmirateField, Fields, Mark, OtherLine, RadioPills } from "./onboarding-steps";
+import { COMPANY_PEP_NOTE } from "./print-wording";
 
 /**
  * The firm's Client Details form for an entity, Schedule 2(A) (25 Nov 2026, the user's approved mockup), a section at
@@ -78,6 +74,63 @@ function Sub({ children }: { children: ReactNode }) {
   return <p className="border-t border-line pt-4 text-xs font-semibold tracking-wider text-ink-muted uppercase sm:col-span-2">{children}</p>;
 }
 
+/**
+ * A line with its label as the paper prints it, or, where the paper leaves the line unlabelled (`hidden`), a label
+ * only a screen reader hears. `beside` keeps an unlabelled line level with the labelled one next to it.
+ */
+function PaperField({ id, label, hidden, beside, required, error, className, children }: {
+  id: string;
+  label: ReactNode;
+  hidden?: boolean;
+  beside?: boolean;
+  required: boolean;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      {hidden && beside && <span aria-hidden="true" className="hidden text-2xs font-semibold tracking-wider uppercase sm:block">{" "}</span>}
+      <label htmlFor={id} className={hidden ? "sr-only" : "block text-2xs font-semibold tracking-wider text-ink-muted uppercase"}>
+        {label}
+        {required && !hidden && <RequiredMark />}
+      </label>
+      {children}
+      {error && <p id={`${id}-error`} className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/** A write-in line in a PaperField: a text box, or two rows for `multiline`. */
+function WriteIn({ id, label, hidden, beside, value, onChange, field, optional, disabled, multiline, type = "text", placeholder, className }: {
+  id: string;
+  label: ReactNode;
+  hidden?: boolean;
+  beside?: boolean;
+  value: string | null;
+  onChange: (value: string) => void;
+  field: FieldFor;
+  optional?: boolean;
+  disabled?: boolean;
+  multiline?: boolean;
+  type?: "text" | "email";
+  placeholder?: string;
+  className?: string;
+}) {
+  const { error, onBlur } = field(id);
+  const asked = !optional && !disabled;
+  const control = { ...describedBy(id, error), value: value ?? "", onBlur, placeholder, autoComplete: "off", required: asked, disabled };
+  return (
+    <PaperField id={id} label={label} hidden={hidden} beside={beside} required={asked} error={error} className={className}>
+      {multiline ? (
+        <TextArea {...control} rows={2} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <TextInput {...control} type={type} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </PaperField>
+  );
+}
+
 /** "Identification Details of your Company/Legal Entity/Corporate Structure", the first lines. */
 function Identification({ entity, onChange, field }: EntityStepProps) {
   const company = entity.company;
@@ -85,8 +138,8 @@ function Identification({ entity, onChange, field }: EntityStepProps) {
   return (
     <Fields>
       <TextField id="entity.legalName" autoComplete="organization" label="Registered name" value={entity.legalName} onChange={(legalName) => onChange({ legalName })} field={field} className="sm:col-span-2" />
-      <RadioPills<LegalForm> name={`${asked}form`} legend="Legal form" note="(Corporate-Private/Corporate-Listed/Trust)" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
-        value={company.form} onChange={(form) => set({ form })} error={field(`${asked}form`).error} choices={choicesOf(legalFormLabels)} />
+      {/* A write-in line on the paper, not boxes (29 Nov 2026). */}
+      <TextField id={`${asked}form`} label="Legal form (Corporate-Private/Corporate-Listed/Trust)" value={company.form} onChange={(form) => set({ form })} field={field} className="sm:col-span-2" />
       <TextField id={`${asked}tradingNames`} label="Other used trading name(s)" value={company.tradingNames} onChange={(tradingNames) => set({ tradingNames })} field={field} optional className="sm:col-span-2" />
       <DateField id="entity.dateOfIncorporation" label="Date of incorporation" value={entity.dateOfIncorporation} onChange={(dateOfIncorporation) => onChange({ dateOfIncorporation })} field={field} min={new Date(1800, 0, 1)} max={daysFromToday(-1)} />
       <TextField id={`${asked}placeOfIncorporation`} label="Place/Emirate of incorporation" value={company.placeOfIncorporation} onChange={(placeOfIncorporation) => set({ placeOfIncorporation })} field={field} />
@@ -110,11 +163,12 @@ function CompanyAddress({ at, value, onChange, emirateId, emirate, onEmirate, fi
   return (
     <>
       <TextField id={`${at}line1`} label="Building name" value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} />
-      <TextField id={`${at}line2`} label="Address" value={value.line2} onChange={(line2) => set({ line2 })} field={field} optional={optional} />
+      {/* The paper leaves the line under the building name unlabelled. */}
+      <WriteIn id={`${at}line2`} label="Address, second line" hidden beside value={value.line2} onChange={(line2) => set({ line2 })} field={field} optional={optional} />
       <div className="grid gap-x-6 gap-y-4 sm:col-span-2 sm:grid-cols-3">
         <TextField id={`${at}postalCode`} label="Postal Code" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
         <CountryField id={`${at}country`} label="Country" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
-        <EmirateField id={emirateId} value={emirate} onChange={onEmirate} applies={value.country === "AE"} />
+        <EmirateField id={emirateId} value={emirate} onChange={onEmirate} applies={value.country === "AE"} label="Emirate" />
       </div>
     </>
   );
@@ -133,7 +187,7 @@ function Addresses({ entity, onChange, field }: EntityStepProps) {
       <CompanyAddress at={`${asked}tradingAddress.`} value={company.tradingAddress} onChange={(tradingAddress) => set({ tradingAddress })} optional={!companyAddressGiven(company.tradingAddress)}
         emirateId={`${asked}tradingEmirate`} emirate={company.tradingEmirate} onEmirate={(tradingEmirate) => set({ tradingEmirate })} field={field} />
       <Sub>Other countries of operations / business</Sub>
-      <CountriesField id="entity.countriesOfBusiness" label={`Other countries of operations / business, up to ${MAX_OPERATION_COUNTRIES}`} value={entity.countriesOfBusiness}
+      <CountriesField id="entity.countriesOfBusiness" label="Other countries of operations / business" value={entity.countriesOfBusiness}
         onChange={(countriesOfBusiness) => onChange({ countriesOfBusiness })} field={field} optional className="sm:col-span-2" />
       <Sub>Mailing address (if different from Registered address)</Sub>
       <CompanyAddress at={`${asked}mailingAddress.`} value={company.mailingAddress} onChange={(mailingAddress) => set({ mailingAddress })} optional={!companyAddressGiven(company.mailingAddress)}
@@ -154,15 +208,24 @@ function Contact({ entity, onChange, field }: EntityStepProps) {
       <Field id={`${asked}phone`} label="Telephone" required error={phone.error}>
         <MobileNumberInput {...describedBy(`${asked}phone`, phone.error)} value={company.phone ?? ""} onChange={(value) => set({ phone: value || null })} onBlur={phone.onBlur} />
       </Field>
-      <Field id={`${asked}secondPhone`} label="Second telephone" error={secondPhone.error}>
+      {/* The second telephone, fax and email lines are unlabelled on the paper. */}
+      <PaperField id={`${asked}secondPhone`} label="Second telephone" hidden beside required={false} error={secondPhone.error}>
         <MobileNumberInput {...describedBy(`${asked}secondPhone`, secondPhone.error)} value={company.secondPhone ?? ""} onChange={(value) => set({ secondPhone: value || null })} onBlur={secondPhone.onBlur} />
-      </Field>
+      </PaperField>
       <TextField id={`${asked}fax`} label="Fax" value={company.fax} onChange={(fax) => set({ fax })} field={field} optional />
-      <TextField id={`${asked}secondFax`} label="Second fax" value={company.secondFax} onChange={(secondFax) => set({ secondFax })} field={field} optional />
+      <WriteIn id={`${asked}secondFax`} label="Second fax" hidden beside value={company.secondFax} onChange={(secondFax) => set({ secondFax })} field={field} optional />
       <TextField id={`${asked}email`} label="Email" type="email" value={company.email} onChange={(email) => set({ email })} field={field} placeholder="name@company.com" />
-      <TextField id={`${asked}secondEmail`} label="Second email" type="email" value={company.secondEmail} onChange={(secondEmail) => set({ secondEmail })} field={field} optional placeholder="name@company.com" />
+      <WriteIn id={`${asked}secondEmail`} label="Second email" hidden beside type="email" value={company.secondEmail} onChange={(secondEmail) => set({ secondEmail })} field={field} optional placeholder="name@company.com" />
       <TextField id={`${asked}website`} label="Website" value={company.website} onChange={(website) => set({ website })} field={field} optional />
-      <CountryField id="entity.taxResidency" label="Country of fiscal residence" value={entity.taxResidency} onChange={(taxResidency) => onChange({ taxResidency })} field={field} />
+      {/* The same answer as the self-certification's first tax residence, which follows it (29 Nov 2026). */}
+      <CountryField id="entity.taxResidency" label="Country of fiscal residence" value={entity.taxResidency} field={field}
+        onChange={(taxResidency) => onChange({
+          taxResidency,
+          selfCertification: {
+            ...entity.selfCertification,
+            taxResidences: withFirstTaxCountry(entity.selfCertification.taxResidences, entity.taxResidency, taxResidency),
+          },
+        })} />
     </Fields>
   );
 }
@@ -175,7 +238,8 @@ function Activity({ entity, onChange, field }: EntityStepProps) {
     <Fields>
       <CheckPills<Activity> name={`${asked}activities`} legend="Business activity(ies)" required columns="grid-cols-1 sm:grid-cols-2" className="sm:col-span-2"
         value={company.activities} onChange={(activities) => set({ activities })} error={field(`${asked}activities`).error} choices={choicesOf(activityLabels)} />
-      <TextField id={`${asked}activitiesDetail`} label="Business activity(ies) – the lines under the boxes" value={company.activitiesDetail} onChange={(activitiesDetail) => set({ activitiesDetail })} field={field} optional multiline className="sm:col-span-2" />
+      <WriteIn id={`${asked}activitiesDetail`} label="Business activity(ies), the lines under the boxes" hidden value={company.activitiesDetail} onChange={(activitiesDetail) => set({ activitiesDetail })}
+        field={field} optional multiline className="sm:col-span-2" />
       <RadioPills name={`${asked}partOfGroup`} legend="Is the Company part of a Group?" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={yesNo(company.partOfGroup)} onChange={(answer) => set({ partOfGroup: answer === "YES" })} error={field(`${asked}partOfGroup`).error} choices={YES_NO} />
       <TextField id={`${asked}groupName`} label="Group Name" value={company.groupName} onChange={(groupName) => set({ groupName })} field={field} disabled={!company.partOfGroup} />
@@ -198,7 +262,7 @@ function Regulation({ entity, onChange, field }: EntityStepProps) {
         <RadioPills name={`${asked}pep`} legend="Are any of the directors / signatories / shareholders or a member of their family / a close associate, a Politically Exposed Person?" required
           columns="grid-cols-2 sm:grid-cols-4" value={yesNo(company.pep)} onChange={(answer) => set({ pep: answer === "YES" })} error={field(`${asked}pep`).error}
           choices={[YES_NO[1]!, YES_NO[0]!]} />
-        <p className="mt-2 text-xs text-ink-muted">{PEP_NOTE}</p>
+        <p className="mt-2 text-xs text-ink-muted">{COMPANY_PEP_NOTE}</p>
       </div>
       <TextField id={`${asked}pepPerson.name`} label="Name" value={company.pepPerson.name} onChange={(name) => set({ pepPerson: { ...company.pepPerson, name } })} field={field} disabled={!company.pep} />
       <TextField id={`${asked}pepPerson.function`} label="Function" value={company.pepPerson.function} onChange={(fn) => set({ pepPerson: { ...company.pepPerson, function: fn } })} field={field} disabled={!company.pep} />
@@ -220,7 +284,7 @@ function Lines<T>({ id, legend, rows, columns, onChange, field }: {
   return (
     <div className="sm:col-span-2">
       <p className="mb-1.5 text-sm font-semibold text-ink">
-        {legend} <span className="font-normal text-ink-muted">({rows.length} lines on the paper; at least the first one)</span>
+        {legend}
         <span className="text-red-600"> *</span>
       </p>
       <div className="overflow-x-auto rounded-xl border border-line" aria-invalid={whole.error ? true : undefined} aria-describedby={whole.error ? `${id}-error` : undefined}>
@@ -243,7 +307,7 @@ function Lines<T>({ id, legend, rows, columns, onChange, field }: {
                   return (
                     <td key={column.key} className={cn("px-2 py-2", column.kind === "percent" && "w-28")}>
                       {column.kind === "lines" ? (
-                        <TextArea aria-label={label} rows={2} value={(value as string | null) ?? ""} placeholder="One name a line"
+                        <TextArea aria-label={label} rows={2} value={(value as string | null) ?? ""}
                           onChange={(event) => set(place, column.key, event.target.value || null)} />
                       ) : (
                         <TextInput aria-label={label} aria-invalid={error ? true : undefined} type={column.kind === "percent" ? "number" : "text"} min={0} max={100} step="any"
@@ -395,8 +459,7 @@ function CertIdentification({ entity, onChange, field }: EntityStepProps) {
     <Fields>
       <Sub>A) Name of the Company/Legal Entity/Corporate Structure</Sub>
       <TextField id="entity.legalName" label="Registered Name" value={entity.legalName} onChange={(legalName) => onChange({ legalName })} field={field} className="sm:col-span-2" />
-      <RadioPills<LegalForm> name={`${asked}form`} legend="Legal Form" note="(Corporate-Private/Corporate-Listed/Trust)" required columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
-        value={company.form} onChange={(form) => setCo({ form })} error={field(`${asked}form`).error} choices={choicesOf(legalFormLabels)} />
+      <TextField id={`${asked}form`} label="Legal Form (Corporate-Private/Corporate-Listed/Trust)" value={company.form} onChange={(form) => setCo({ form })} field={field} className="sm:col-span-2" />
       <TextField id={`${asked}tradingNames`} label="Other Trading Name(s)" value={company.tradingNames} onChange={(tradingNames) => setCo({ tradingNames })} field={field} optional className="sm:col-span-2" />
       <Sub>B) Date of Incorporation · C) Place of Incorporation</Sub>
       <DateField id="entity.dateOfIncorporation" label="B) Date of Incorporation" value={entity.dateOfIncorporation} onChange={(dateOfIncorporation) => onChange({ dateOfIncorporation })} field={field} min={new Date(1800, 0, 1)} max={daysFromToday(-1)} />
@@ -419,10 +482,16 @@ function CertIdentification({ entity, onChange, field }: EntityStepProps) {
   );
 }
 
-/** Part 2 of the form or of an Annex: up to three countries of tax residence, each with its TIN or Reason A, B or C. */
-export function TaxTable({ at, who, rows, explanation, onRows, onExplanation, field }: {
+/**
+ * Part 2 of a self-certification or of an Annex: up to three countries of tax residence, each with its TIN or Reason
+ * A, B or C, in each paper's own words. `who` is whom the reasons and the explanation speak of ("Account Holder",
+ * "Controlling Person"); `subject` is whom the opening sentences speak of, where the paper names them otherwise: the
+ * entity's paper says "Company/Legal Entity/Corporate Structure" there. The individual's paper says `who` throughout.
+ */
+export function TaxTable({ at, who, subject = who, rows, explanation, onRows, onExplanation, field }: {
   at: string;
   who: string;
+  subject?: string;
   rows: TaxLine[];
   explanation: string | null;
   onRows: (rows: TaxLine[]) => void;
@@ -434,10 +503,14 @@ export function TaxTable({ at, who, rows, explanation, onRows, onExplanation, fi
   const whole = field(`${at}taxResidences`);
   return (
     <Fields>
-      <p className="text-sm text-ink-muted sm:col-span-2">
-        Please complete the following table indicating the country(ies)/jurisdiction(s) where the {who} is resident for tax purposes and the {who}'s Taxpayer
-        Identification Number or functional equivalent ('TIN') for each country/jurisdiction indicated. If no TIN is available, please indicate Reason A, B or C.
-      </p>
+      <div className="space-y-2 text-sm text-ink-muted sm:col-span-2">
+        <p>
+          Please complete the following table indicating the country(ies)/jurisdiction(s) where the {subject} is resident for tax purposes and the {subject}'s Taxpayer
+          Identification Number or functional equivalent (hereafter referred to as 'TIN') for each country/jurisdiction indicated.
+        </p>
+        <p>If the {subject} is a resident for tax purposes in more than three countries, please use a separate sheet.</p>
+        <p>If no TIN is available, please indicate Reason A, B or C as appropriate:</p>
+      </div>
       <div className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-ink-soft sm:col-span-2">
         {(Object.keys(noTinReasonText) as NoTinReason[]).map((reason) => <p key={reason}>{noTinReasonText[reason].replaceAll("{who}", who)}</p>)}
       </div>
@@ -445,11 +518,12 @@ export function TaxTable({ at, who, rows, explanation, onRows, onExplanation, fi
         {rows.map((row, place) => {
           const line = `${at}taxResidences[${place}].`;
           return (
-            <div key={place} className="grid gap-x-4 gap-y-3 rounded-xl border border-line px-4 py-3 sm:grid-cols-[2rem_1fr_1fr_auto] sm:items-start">
+            <div key={place} className="grid gap-x-4 gap-y-3 rounded-xl border border-line px-4 py-3 sm:grid-cols-[2rem_1fr_1fr_16rem] sm:items-start">
               <p className="pt-8 font-semibold text-ink-muted max-sm:pt-0">{place + 1}</p>
               <CountryField id={`${line}country`} label="Country/Jurisdiction of tax residence" value={row.country} onChange={(country) => set(place, { country })} field={field} optional={place > 0} />
               <TextField id={`${line}tin`} label="TIN" value={row.tin} onChange={(tin) => set(place, { tin, reason: tin.trim() ? null : row.reason })} field={field} optional={place > 0} />
-              <RadioPills<NoTinReason> name={`${line}reason`} legend="If no TIN, Reason" columns="grid-cols-3" value={row.tin?.trim() ? null : row.reason}
+              <RadioPills<NoTinReason> name={`${line}reason`} legend="If no TIN is available, please indicate Reason A, B or C" columns="grid-cols-3" value={row.tin?.trim() ? null : row.reason}
+                legendClassName="text-2xs tracking-wider text-ink-muted uppercase"
                 disabled={Boolean(row.tin?.trim())} onChange={(reason) => set(place, { reason })} choices={[{ value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }]} />
             </div>
           );
@@ -466,7 +540,7 @@ function CertTax({ entity, onChange, field }: EntityStepProps) {
   const form = entity.selfCertification;
   const set = setCertification(entity, onChange);
   return (
-    <TaxTable at={certified} who="Account Holder" rows={form.taxResidences} explanation={form.noTinExplanation} field={field}
+    <TaxTable at={certified} who="Account Holder" subject="Company/Legal Entity/Corporate Structure" rows={form.taxResidences} explanation={form.noTinExplanation} field={field}
       onRows={(taxResidences) => set({ taxResidences })} onExplanation={(noTinExplanation) => set({ noTinExplanation })} />
   );
 }
@@ -513,36 +587,93 @@ function CertClassification({ entity, onChange, field, owners = [] }: EntityStep
   const asking = asksControllingPersons(form);
   const setName = (place: number, fullName: string) =>
     set({ controllingPersons: form.controllingPersons.map((one, at) => (at === place ? { ...one, fullName } : one)) });
+
+  // The two boxes under "Active NFE – A corporation that is publicly traded…", each the paper's sentence with its
+  // lines inside it. Both sentences have a line for the securities market; they hold the one answer, and only the
+  // ticked box's lines open (and carry the field's id, so its error lands there).
+  const listedError = field(`${certified}listedAs`).error;
+  const market = field(`${certified}securitiesMarket`);
+  const related = field(`${certified}relatedEntity`);
+  const marketId = (value: ListedAs) =>
+    value === (form.listedAs === "RELATED_ENTITY" ? "RELATED_ENTITY" : "TRADED") ? `${certified}securitiesMarket` : `${certified}securitiesMarket-${value}`;
+  const blank = (id: string, label: string, open: boolean, value: string | null, state: FieldState, onText: (text: string) => void) => (
+    <TextInput {...describedBy(id, open ? state.error : undefined)} aria-label={label} required={open} disabled={!open} value={open ? value ?? "" : ""} autoComplete="off"
+      onBlur={state.onBlur} onChange={(event) => onText(event.target.value)} className="mx-1 inline-block h-8 w-48 max-w-full align-middle" />
+  );
+  const lineError = (id: string, open: boolean, state: FieldState) => open && state.error && <p id={`${id}-error`} className="text-xs text-red-600">{state.error}</p>;
+  const subBox = (value: ListedAs, sentence: (open: boolean, words: (text: string) => ReactNode) => ReactNode, errors: (open: boolean) => ReactNode) => {
+    const open = listed && form.listedAs === value;
+    const id = `${certified}listedAs-${value}`;
+    const words = (text: string) => <label htmlFor={id} className={listed ? "cursor-pointer" : "cursor-not-allowed"}>{text}</label>;
+    return (
+      <div key={value} className={cn("flex items-start gap-3 rounded-xl border px-4 py-1.5 text-sm", open ? "border-primary-600/40 bg-primary-50" : "border-line bg-white", !listed && "opacity-50")}>
+        <label htmlFor={id} className={cn("mt-2 block shrink-0 rounded-full has-focus-visible:ring-2 has-focus-visible:ring-primary-600/30", listed ? "cursor-pointer" : "cursor-not-allowed")}>
+          <input type="radio" id={id} name={`${certified}listedAs`} className="sr-only" checked={open} disabled={!listed} onChange={() => set({ listedAs: value })}
+            aria-labelledby={`${id}-sentence`} aria-invalid={listedError ? true : undefined} aria-describedby={listedError ? `${certified}listedAs-error` : undefined} />
+          <Mark checked={open} />
+        </label>
+        <div className="min-w-0 pb-1.5">
+          <p id={`${id}-sentence`} className="leading-9">{sentence(open, words)}</p>
+          {errors(open)}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Fields>
       <fieldset className="space-y-2 sm:col-span-2" aria-invalid={error ? true : undefined}>
-        <legend className="mb-1.5 text-sm font-semibold text-ink">Please tick the appropriate box to declare the Company/Legal Entity/Corporate Structure's CRS Classification.<span className="text-red-600"> *</span></legend>
+        <legend className="mb-1.5 text-sm font-semibold text-ink">
+          Please tick the appropriate box to declare the Company/Legal Entity/Corporate Structure's CRS Classification. Please refer to the Definitions section for more details.
+          <span className="text-red-600"> *</span>
+        </legend>
         <p className="pt-1 text-xs font-semibold tracking-wider text-primary-600 uppercase">Financial Institution (FI)</p>
         {box("INVESTMENT_ENTITY_NON_PARTICIPATING", "(Complete the Controlling Person(s) section below if this box is ticked)")}
         {box("OTHER_FINANCIAL_INSTITUTION")}
         <p className="pt-2 text-xs font-semibold tracking-wider text-primary-600 uppercase">Non-Financial Entity (NFE)</p>
         {box("ACTIVE_NFE_LISTED", "(Please indicate which of the following applies)")}
+        <div className="space-y-2 pl-8">
+          {subBox("TRADED", (open, words) => (
+            <>
+              {words("The Account Holder is a corporation, the shares of which are regularly traded on ")}
+              {blank(marketId("TRADED"), "The established securities market the shares are regularly traded on", open, form.securitiesMarket, market, (securitiesMarket) => set({ securitiesMarket }))}
+              {words(", which is an established securities market.")}
+            </>
+          ), (open) => lineError(marketId("TRADED"), open, market))}
+          {subBox("RELATED_ENTITY", (open, words) => (
+            <>
+              {words("The Account Holder is a Related Entity of ")}
+              {blank(`${certified}relatedEntity`, "The corporation the Account Holder is a Related Entity of", open, form.relatedEntity, related, (relatedEntity) => set({ relatedEntity }))}
+              {words(", a corporation, the shares of which are regularly traded on ")}
+              {blank(marketId("RELATED_ENTITY"), "The established securities market the shares are regularly traded on", open, form.securitiesMarket, market, (securitiesMarket) => set({ securitiesMarket }))}
+              {words(", which is an established securities market.")}
+            </>
+          ), (open) => (
+            <>
+              {lineError(`${certified}relatedEntity`, open, related)}
+              {lineError(marketId("RELATED_ENTITY"), open, market)}
+            </>
+          ))}
+          {listedError && <p id={`${certified}listedAs-error`} className="text-xs text-red-600">{listedError}</p>}
+        </div>
         {box("ACTIVE_NFE_GOVERNMENT")}
         {box("ACTIVE_NFE_OTHER", "(Please refer to the Definitions section and state below which category the Account Holder falls under)")}
+        <WriteIn id={`${certified}activeCategory`} label="Active NFE – Other: the category the Account Holder falls under" hidden value={form.activeCategory}
+          onChange={(activeCategory) => set({ activeCategory })} field={field} disabled={form.classification !== "ACTIVE_NFE_OTHER"} className="pl-8" />
         {box("PASSIVE_NFE", "(Complete the Controlling Person(s) section below if this box is ticked)")}
         {error && <p className="text-xs text-red-600">{error}</p>}
       </fieldset>
-      <RadioPills<ListedAs> name={`${certified}listedAs`} legend="Which of the following applies" required columns="grid-cols-1" className="sm:col-span-2" disabled={!listed}
-        value={listed ? form.listedAs : null} onChange={(listedAs) => set({ listedAs })} error={field(`${certified}listedAs`).error} choices={choicesOf(listedAsLabels)} />
-      <TextField id={`${certified}relatedEntity`} label="Related Entity of (the corporation)" value={form.relatedEntity} onChange={(relatedEntity) => set({ relatedEntity })} field={field}
-        disabled={!listed || form.listedAs !== "RELATED_ENTITY"} />
-      <TextField id={`${certified}securitiesMarket`} label="Established securities market the shares are regularly traded on" value={form.securitiesMarket}
-        onChange={(securitiesMarket) => set({ securitiesMarket })} field={field} disabled={!listed} />
-      <TextField id={`${certified}activeCategory`} label="Active NFE – Other: the category the Account Holder falls under" value={form.activeCategory}
-        onChange={(activeCategory) => set({ activeCategory })} field={field} disabled={form.classification !== "ACTIVE_NFE_OTHER"} className="sm:col-span-2" />
       <Sub>Controlling Person(s) of Company/Legal Entity/Corporate Structure</Sub>
       <p className="text-sm text-ink-muted sm:col-span-2">
-        Please indicate below the Full Name of the Controlling Person(s); an Annex – Controlling Person(s) follows for each. Asked only for a Passive NFE or an Investment Entity in a
-        Non-Participating Jurisdiction.
+        Please indicate below the Full Name of the Controlling Person(s) of the Company/Legal Entity/Corporate Structure, and complete the Annex – Controlling Person(s) for each
+        Controlling Person. Please refer to the definition of Controlling Persons in the Definitions section.
+      </p>
+      <p className="text-sm font-semibold text-ink sm:col-span-2">
+        Names of the Controlling Person(s) (if there are more than four (4) Controlling Persons, please use a separate sheet)
       </p>
       {form.controllingPersons.slice(0, 4).map((one, place) => (
-        <TextField key={place} id={`${certified}controllingPersons[${place}].fullName`} label={`(${place + 1}) Name of the Controlling Person`} value={one.fullName}
-          onChange={(fullName) => setName(place, fullName)} field={field} optional={place > 0} disabled={!asking} />
+        <WriteIn key={place} id={`${certified}controllingPersons[${place}].fullName`} label={<><span className="sr-only">Name of the Controlling Person </span>({place + 1})</>}
+          value={one.fullName} onChange={(fullName) => setName(place, fullName)} field={field} optional={place > 0} disabled={!asking} />
       ))}
       {cpError && <p className="text-xs text-red-600 sm:col-span-2">{cpError}</p>}
       <p className="rounded-xl border border-dashed border-line px-4 py-2.5 text-xs text-ink-muted sm:col-span-2">
@@ -591,13 +722,18 @@ function AnnexIdentification({ entity, onChange, field, place }: AnnexProps) {
   const at = `${certified}controllingPersons[${place}].`;
   return (
     <Fields>
-      <RadioPills name={`${at}title`} legend="A) Title" required columns="grid-cols-3 sm:grid-cols-5" className="sm:col-span-2" value={person.title}
-        onChange={(title) => set({ title })} error={field(`${at}title`).error} choices={TITLES.map((title) => ({ value: title, label: title }))} />
+      <p className="text-sm text-ink-muted sm:col-span-2">
+        This section must be completed for each Controlling Person. Please use a separate annex for each Controlling Person – additional sheets are attached at the back if required.
+      </p>
+      <Sub>A) Name of Controlling Person</Sub>
+      {/* "Title:" is a write-in line on the paper, not boxes (29 Nov 2026). */}
+      <TextField id={`${at}title`} label="Title" value={person.title} onChange={(title) => set({ title })} field={field} />
       <TextField id={`${at}surname`} label="Surname(s)" value={person.surname} onChange={(surname) => set({ surname })} field={field} />
       <TextField id={`${at}firstName`} label="First or Given Name" value={person.firstName} onChange={(firstName) => set({ firstName })} field={field} />
       <TextField id={`${at}middleNames`} label="Middle Name(s)" value={person.middleNames} onChange={(middleNames) => set({ middleNames })} field={field} optional />
       <DateField id={`${at}dateOfBirth`} label="B) Date of Birth" value={person.dateOfBirth} onChange={(dateOfBirth) => set({ dateOfBirth })} field={field} min={new Date(1900, 0, 1)} max={daysFromToday(-1)} />
-      <TextField id={`${at}townOfBirth`} label="C) Town or City of Birth" value={person.townOfBirth} onChange={(townOfBirth) => set({ townOfBirth })} field={field} />
+      <Sub>C) Place of Birth</Sub>
+      <TextField id={`${at}townOfBirth`} label="Town or City of Birth" value={person.townOfBirth} onChange={(townOfBirth) => set({ townOfBirth })} field={field} />
       <CountryField id={`${at}countryOfBirth`} label="Country/Jurisdiction of Birth" value={person.countryOfBirth} onChange={(countryOfBirth) => set({ countryOfBirth })} field={field} />
       <Sub>D) Current Residence Address</Sub>
       <CertAddress at={`${at}residenceAddress.`} value={person.residenceAddress} onChange={(residenceAddress) => set({ residenceAddress })} field={field} />
@@ -622,17 +758,33 @@ function AnnexType({ entity, onChange, field, place }: AnnexProps) {
   const set = setPerson(entity, onChange, place);
   const at = `${certified}controllingPersons[${place}].`;
   const error = field(`${at}type`).error;
-  const other = person.type === "TRUST_OTHER" || person.type === "OTHER_EQUIVALENT";
+  // The paper has a line under the trust's "Other" box and one under "Other-equivalent". Both hold the one answer;
+  // only the ticked box's line opens, and it carries the field's id so its error lands there.
+  const others = ["TRUST_OTHER", "OTHER_EQUIVALENT"] as const;
+  const otherId = (type: (typeof others)[number]) =>
+    type === (person.type === "OTHER_EQUIVALENT" ? "OTHER_EQUIVALENT" : "TRUST_OTHER") ? `${at}typeOther` : `${at}typeOther-${type}`;
   return (
     <Fields>
-      <p className="text-sm text-ink-muted sm:col-span-2">Please provide the Controlling Person's status by ticking the appropriate box.<span className="text-red-600"> *</span></p>
-      {controllerTypeGroups.map((group) => (
-        <RadioPills<ControllerType> key={group.group} name={`${at}type`} legend={group.group} columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
-          value={Object.keys(group.types).includes(person.type ?? "") ? person.type : null} onChange={(type) => set({ type })}
-          choices={Object.entries(group.types).map(([value, label]) => ({ value: value as ControllerType, label }))} />
-      ))}
+      <p className="text-sm text-ink-muted sm:col-span-2">
+        Please provide the Controlling Person's status by ticking the appropriate box. Please refer to the Definitions section for more details.<span className="text-red-600"> *</span>
+      </p>
+      {controllerTypeGroups.map((group) => {
+        const types: Record<string, string> = group.types;
+        const other = others.find((type) => type in types);
+        const open = other !== undefined && person.type === other;
+        return (
+          <Fragment key={group.group}>
+            <RadioPills<ControllerType> name={`${at}type`} legend={group.group} columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
+              value={Object.keys(group.types).includes(person.type ?? "") ? person.type : null} onChange={(type) => set({ type })}
+              choices={Object.entries(group.types).map(([value, label]) => ({ value: value as ControllerType, label }))} />
+            {other && (
+              <WriteIn id={otherId(other)} label={`${group.group}: ${types[other]}`} hidden value={open ? person.typeOther : null} onChange={(typeOther) => set({ typeOther })}
+                field={field} disabled={!open} className="sm:col-span-2" />
+            )}
+          </Fragment>
+        );
+      })}
       {error && <p className="text-xs text-red-600 sm:col-span-2">{error}</p>}
-      <TextField id={`${at}typeOther`} label="Other (please specify)" value={person.typeOther} onChange={(typeOther) => set({ typeOther })} field={field} disabled={!other} className="sm:col-span-2" />
       <p className="rounded-xl border border-dashed border-line px-4 py-2.5 text-xs text-ink-muted sm:col-span-2">
         Part 4 – Declaration and Signature of Controlling Person: signed on the printed form; nothing to fill in here.
       </p>

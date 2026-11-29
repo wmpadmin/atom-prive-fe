@@ -109,8 +109,6 @@ export const employmentStatusLabels: Record<EmploymentStatus, string> = {
   NOT_EMPLOYED: "Not Employed",
 };
 
-/** The titles the self-certification is filled in with. */
-export const TITLES = ["Mr", "Mrs", "Ms", "Miss", "Dr"];
 
 /** The seven emirates, for an address in the UAE: the paper asks for one "if applicable". */
 export const EMIRATES = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
@@ -288,7 +286,8 @@ export interface ShareholderLine {
 
 /** Schedule 2(A) beyond the entity's own lines (25 Nov 2026), as the API's CompanyDetails holds it. */
 export interface FormCompany {
-  form: LegalForm | null;
+  /** "Legal form (Corporate-Private/Corporate-Listed/Trust)", written in as on the paper (29 Nov 2026). */
+  form: string | null;
   tradingNames: string | null;
   placeOfIncorporation: string | null;
   registeredEmirate: string | null;
@@ -372,6 +371,8 @@ function companyOf(saved: unknown): FormCompany {
     tradingAddress: { ...emptyAddress(), ...(answered.tradingAddress as Partial<Address> | null) },
     mailingAddress: { ...emptyAddress(), ...(answered.mailingAddress as Partial<Address> | null) },
     pepPerson: { name: null, function: null, ...(answered.pepPerson as Partial<PepLine> | null) },
+    // Chosen from three before 29 Nov 2026: a saved choice reads as the words it stood for.
+    form: typeof answered.form === "string" ? (legalFormLabels[answered.form as LegalForm] ?? answered.form) : null,
     directors: lines(DIRECTOR_LINES, emptyNamed, answered.directors),
     shareholders: lines(SHAREHOLDER_LINES, emptyShareholder, answered.shareholders),
     signatories: lines(SIGNATORY_LINES, emptyNamed, answered.signatories),
@@ -411,9 +412,9 @@ function tidyCompany(company: FormCompany, registered: Address): FormCompany {
 export type NoTinReason = "A" | "B" | "C";
 export const noTinReasonLabels: Record<NoTinReason, string> = { A: "A", B: "B", C: "C" };
 export const noTinReasonText: Record<NoTinReason, string> = {
-  A: "Reason A – The Country/Jurisdiction where the {who} is resident does not issue TINs to its residents.",
-  B: "Reason B – The Country/Jurisdiction where the {who} is resident issues TINs, but the {who} is unable or not required to obtain a TIN (please explain below why the {who} is unable or not required to obtain a TIN).",
-  C: "Reason C – Other reason(s) (please explain below).",
+  A: "Reason A: The Country/Jurisdiction where the {who} is resident does not issue TINs to its residents.",
+  B: "Reason B: The Country/Jurisdiction where the {who} is resident issues TINs, but the {who} is unable or not required to obtain a TIN (please explain below why the {who} is unable or not required to obtain a TIN).",
+  C: "Reason C: Other reason(s) (please explain below).",
 };
 export const classificationLabels = {
   INVESTMENT_ENTITY_NON_PARTICIPATING: "Investment Entity located in a Non-Participating Jurisdiction and managed by another Financial Institution",
@@ -492,6 +493,17 @@ export function emptySelfCertification(): FormSelfCertification {
     placeOfOperations: null, taxResidences: lines(TAX_LINES, emptyTaxLine, []), noTinExplanation: null, classification: null, listedAs: null,
     relatedEntity: null, securitiesMarket: null, activeCategory: null, controllingPersons: lines(CONTROLLING_LINES, emptyControllingPerson, []),
   };
+}
+
+/**
+ * The first tax residence on a self-certification, taken from the fiscal residence already given on the client details
+ * form (29 Nov 2026): it is the same answer. Filled only while that row's country is empty or still says what the
+ * fiscal residence said before, so a country chosen there by hand is left alone; nothing is filled without one.
+ */
+export function withFirstTaxCountry(rows: TaxLine[], was: string | null, now: string | null): TaxLine[] {
+  const first = rows[0];
+  if (!first || (first.country && first.country !== was) || (first.country ?? null) === now) return rows;
+  return [{ ...first, country: now }, ...rows.slice(1)];
 }
 
 /** A saved self-certification read loosely: an entity saved before 25 Nov 2026 has none. */
@@ -831,7 +843,8 @@ export function toForm(saved: OnboardingApplication): FormApplication {
         citizenship: answered.citizenship ?? [],
         skipped: answered.skipped === true,
         profile: profileOf((answered as { profile?: Partial<Record<keyof FormProfile, unknown>> | null }).profile),
-        taxResidences: lines(TAX_LINES, emptyTaxLine, answered.taxResidences),
+        taxResidences: withFirstTaxCountry(lines(TAX_LINES, emptyTaxLine, answered.taxResidences), null,
+          (answered as { fiscalResidence?: string | null }).fiscalResidence ?? null),
       },
     };
   };
@@ -848,7 +861,10 @@ export function toForm(saved: OnboardingApplication): FormApplication {
       countriesOfBusiness: saved.entity?.countriesOfBusiness ?? [],
       registeredAddress: { ...emptyAddress(), ...saved.entity?.registeredAddress },
       company: companyOf(saved.entity?.company),
-      selfCertification: selfCertificationOf(saved.entity?.selfCertification),
+      selfCertification: (() => {
+        const certified = selfCertificationOf(saved.entity?.selfCertification);
+        return { ...certified, taxResidences: withFirstTaxCountry(certified.taxResidences, null, saved.entity?.taxResidency ?? null) };
+      })(),
     },
     signingAuthority: { ...emptySigningAuthority(), ...saved.signingAuthority },
     riskProfiles: riskProfilesOf((saved as { riskProfiles?: unknown }).riskProfiles),
@@ -1282,7 +1298,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
     // Schedule 2(A) (25 Nov 2026), as the server reads it: every line except those the paper leaves optional.
     companyStep("identification", () => {
       required(entity.legalName, "entity.legalName", "Enter the company's registered name.");
-      if (!company.form) problem(`${asked}form`, "Choose the legal form.");
+      if (!company.form?.trim()) problem(`${asked}form`, "Enter the legal form.");
       pastDate(entity.dateOfIncorporation, "entity.dateOfIncorporation", "Choose the date of incorporation.", "Date of incorporation must be in the past.");
       required(company.placeOfIncorporation, `${asked}placeOfIncorporation`, "Enter the place or emirate of incorporation.");
       required(entity.registrationNumber, "entity.registrationNumber", "Enter the company's license number.");
@@ -1404,7 +1420,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
         country(value.country, `${prefix}country`, "Choose the country or jurisdiction.");
       };
       step(`cp-${place}-identification`, group, annex("identification"), () => {
-        required(person.title, `${at}title`, "Choose their title.");
+        required(person.title, `${at}title`, "Enter their title.");
         required(person.surname, `${at}surname`, "Enter their surname.");
         required(person.firstName, `${at}firstName`, "Enter their first or given name.");
         pastDate(person.dateOfBirth, `${at}dateOfBirth`, "Choose their date of birth.", "Date of birth must be in the past.");
@@ -1473,7 +1489,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
     const at = `holders[${index}].`;
     const group = holderCertGroup(index);
     step(`holdercert-${index}-identification`, group, HOLDER_CERT_STEPS[0]![1], () => {
-      required(holder.details.title, `${at}details.title`, "Choose their title.");
+      required(holder.details.title, `${at}details.title`, "Enter their title.");
       required(holder.surname, `${at}surname`, "Enter their surname.");
       required(holder.forenames, `${at}forenames`, "Enter their first or given name.");
       required(holder.residentialAddress.city, `${at}residentialAddress.city`, "Enter the city or town.");

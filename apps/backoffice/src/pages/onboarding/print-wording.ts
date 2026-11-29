@@ -8,6 +8,14 @@ export const DOCUMENT_TITLE = "Client Details & Risk Profiling Questionnaire";
 
 export const CLIENT_DETAILS_NOTE = "Note: The form needs to be completed by each individual client separately.";
 
+/**
+ * The company page's own note (Client Details – Entity, p2, 29 Nov 2026), word for word: it differs from the person
+ * pages' note above in its capitals, in "an important political party official" and in having no full stop.
+ */
+export const COMPANY_PEP_NOTE = "A Politically exposed person is a person with prominent public function e.g. head of state or of government, "
+  + "senior politician, senior government, judicial or military official, ambassador, senior executive of a state-owned "
+  + "entity or an important political party official";
+
 export const PEP_NOTE = "A Politically Exposed Person is a person with prominent public function e.g. head of state or of government, "
   + "senior politician, senior government, judicial or military official, ambassador, senior executive of a state-owned "
   + "entity or an important or senior political party official.";
@@ -197,3 +205,34 @@ export const SELF_CERT_DECLARATION = {
 
 export const SELF_CERT_WARNING = "Please note that in providing this Self-Certification, a statement that is false, misleading or incorrect may be "
   + "regarded as an offence and therefore may be subject to penalties under relevant law or regulation.";
+
+/** The Annex's own warning under its Part 4 (29 Nov 2026), word for word: "the certification", not "this Self-Certification". */
+export const CONTROLLER_CERT_WARNING = "Please note that in providing the certification, a statement that is false, misleading or incorrect may be "
+  + "regarded as an offence and therefore may be subject to penalties under relevant law or regulation.";
+
+/** Over Part 1 of each form (29 Nov 2026), word for word: the heading, and where that form's instructions and definitions are. */
+export const SELF_CERT_HOLDER_HEADING = "Self-Certification – Account Holder";
+
+export const SELF_CERT_REFER = {
+  individual: "Please refer to the Instructions on how to complete this form on Page 5 and the Definitions on Page 6.",
+  entity: "Please refer to the Instructions on how to complete this form on Page 10 and the Definitions on Pages 12-14.",
+  controller: "Please refer to the Instructions on how to complete this form on Page 11 and the Definitions on Pages 12-14.",
+};
+
+/** The Annex banner's line (29 Nov 2026), word for word. */
+export const ANNEX_NOTE = "This section must be completed for each Controlling Person. Please use a separate annex for each Controlling "
+  + "Person – additional sheets are attached at the back if required.";
+
+/** Under "Controlling Person(s) of Company/Legal Entity/Corporate Structure" in the entity form's Part 3 (29 Nov 2026). */
+export const CONTROLLING_PERSONS_ASK = "Please indicate below the Full Name of the Controlling Person(s) of the Company/Legal Entity/Corporate "
+  + "Structure, and complete the Annex – Controlling Person(s) for each Controlling Person. Please refer to the definition of Controlling "
+  + "Persons in the Definitions section.";
+
+export const CONTROLLING_PERSONS_NAMES = {
+  label: "Names of the Controlling Person(s)",
+  note: "(if there are more than four (4) Controlling Persons, please use a separate sheet)",
+};
+
+/** The Annex's Part 3 (29 Nov 2026), word for word. */
+export const CONTROLLER_TYPE_ASK = "Please provide the Controlling Person's status by ticking the appropriate box. Please refer to the "
+  + "Definitions section for more details.";

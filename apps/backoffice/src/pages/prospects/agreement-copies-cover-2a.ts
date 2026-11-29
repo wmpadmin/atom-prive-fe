@@ -8,7 +8,7 @@ export const ENTITY_COVER_2A: Copy[] = [
   { key: "t11", word: "Notices, CLIENT: Fax", to: "entity.company.fax", as: "text" },
   { key: "t12", word: "Notices, CLIENT: Email", to: "entity.company.email", as: "text" },
   { key: "t14", word: "Schedule 2(A) Registered name", to: "entity.legalName", as: "text" },
-  { key: "t15", word: "Schedule 2(A) Legal form (Corporate-Private/Corporate-Listed /Trust)", to: "entity.company.form", as: "label", labels: "legalFormLabels" },
+  { key: "t15", word: "Schedule 2(A) Legal form (Corporate-Private/Corporate-Listed /Trust)", to: "entity.company.form", as: "text" },
   { key: "t16", word: "Schedule 2(A) Other used trading name(s)", to: "entity.company.tradingNames", as: "text" },
   { key: "t17", word: "Schedule 2(A) Date of incorporation", to: "entity.dateOfIncorporation", as: "date" },
   { key: "t18", word: "Schedule 2(A) Place/Emirate of incorporation", to: "entity.company.placeOfIncorporation", as: "text" },

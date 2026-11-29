@@ -1,5 +1,4 @@
 import { cn, RequiredMark } from "@atomprive/ui";
-import { Fragment } from "react";
 import { TextField, type FieldFor } from "../../components/form-fields";
 import { choicesOf, pillClasses } from "./choices";
 import { CheckPills, Fields, Mark, RadioPills } from "./onboarding-steps";
@@ -44,7 +43,6 @@ import {
   type LeveragePurpose,
   type OwnerEducation,
   type RiskQuestion,
-  type ThreeProfile,
 } from "./risk-profiling";
 
 interface RiskStepProps {
@@ -64,25 +62,34 @@ export function RiskKnowledgeStep({ index, profile, onChange, field, owners }: R
     const setOwner = (place: number, patch: Partial<OwnerEducation>) => onChange({
       owners: owners.map((name, i) => ({ ...(profile.owners[i] ?? { education: null, qualification: null }), owner: name, ...(i === place ? patch : {}) })),
     });
+    // The paper's two questions, each for owners I, II (if any) and III (if any), always printed; the rows of an owner
+    // not entered stay greyed (29 Nov 2026).
+    const letter = (place: number) => String.fromCharCode(97 + place);
     return (
       <Fields>
-        <div className="sm:col-span-2">
-          <p className="text-xs font-semibold tracking-wider text-primary-600 uppercase">Part A <span className="font-normal tracking-normal normal-case text-ink-muted">(to be filled by the Beneficial Owner(s) of the Client)</span></p>
-          <p className="mt-1 text-sm text-ink-muted">
-            1. What is the highest level of education of the Beneficial Owner(s) of the Client? · 2. Please provide details if the Beneficial Owner(s) hold a qualification related to financial markets.
-          </p>
-        </div>
-        {owners.map((name, place) => (
-          <Fragment key={place}>
-            <p className="border-t border-dashed border-line pt-3 text-sm font-semibold text-primary-700 sm:col-span-2">
-              {String.fromCharCode(97 + place)}) Beneficial Owner {OWNER_NUMERALS[place]}{place > 0 && " (if any)"} · {name}
-            </p>
-            <RadioPills<Education> name={`${at}owners[${place}].education`} legend="1. Highest level of education" required
-              columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2" value={profile.owners[place]?.education ?? null}
-              onChange={(education) => setOwner(place, { education })} error={field(`${at}owners[${place}].education`).error} choices={choicesOf(educationLabels)} />
-            <TextField id={`${at}owners[${place}].qualification`} label="2. Qualification related to financial markets (if any)"
-              value={profile.owners[place]?.qualification ?? null} onChange={(qualification) => setOwner(place, { qualification })} field={field} optional className="sm:col-span-2" />
-          </Fragment>
+        <p className="text-xs font-semibold tracking-wider text-primary-600 uppercase sm:col-span-2">
+          Part A <span className="font-normal tracking-normal normal-case text-ink-muted">(to be filled by the Beneficial Owner(s) of the Client)</span>
+        </p>
+        <p className="text-sm font-semibold text-ink sm:col-span-2">
+          1. What is the highest level of education of the Beneficial Owner(s) of the Client? Please pick one that applies:
+        </p>
+        {OWNER_NUMERALS.map((numeral, place) => {
+          const name = owners[place];
+          return (
+            <RadioPills<Education> key={numeral} name={`${at}owners[${place}].education`}
+              legend={`${letter(place)}) Beneficial Owner ${numeral}${place > 0 ? " (if any)" : ""}`} note={name && `· ${name}`} required
+              disabled={name === undefined} columns="grid-cols-1 sm:grid-cols-3" className="sm:col-span-2"
+              value={name === undefined ? null : profile.owners[place]?.education ?? null} onChange={(education) => setOwner(place, { education })}
+              error={field(`${at}owners[${place}].education`).error} choices={choicesOf(educationLabels)} />
+          );
+        })}
+        <p className="border-t border-line pt-3 text-sm font-semibold text-ink sm:col-span-2">
+          2. Please provide details if the Beneficial Owner(s) hold a qualification related to financial markets:
+        </p>
+        {OWNER_NUMERALS.map((numeral, place) => (
+          <TextField key={numeral} id={`${at}owners[${place}].qualification`} label={`${letter(place)}) Beneficial Owner ${numeral} (if any)`}
+            value={owners[place] === undefined ? null : profile.owners[place]?.qualification ?? null} onChange={(qualification) => setOwner(place, { qualification })}
+            field={field} optional disabled={owners[place] === undefined} className="sm:col-span-2" />
         ))}
         <p className="border-t border-line pt-3 text-xs font-semibold tracking-wider text-primary-600 uppercase sm:col-span-2">
           Part B <span className="font-normal tracking-normal normal-case text-ink-muted">(to be filled on behalf of the Client/ entity)</span>
@@ -110,7 +117,7 @@ function ProductTable({ index, profile, onChange, field }: RiskStepProps) {
   return (
     <div className="sm:col-span-2">
       <p className="mb-1.5 text-sm font-semibold text-ink">
-        Product classes <span className="font-normal text-ink-muted">(one answer a row)</span>
+        Product classes
         <RequiredMark />
       </p>
       <div className="mb-2 grid gap-x-6 gap-y-1 rounded-xl bg-slate-50 px-4 py-2.5 text-xs text-ink-soft sm:grid-cols-2">
@@ -207,6 +214,9 @@ function ScoredQuestions({ index, profile, onChange, field, intro, questions, pa
   );
 }
 
+/** Both papers' Risk Tolerance part says "scores" where Risk Ability's says "score". */
+const toleranceTotalLine = "Add up the values of all responses to calculate your total scores:";
+
 /** The paper's "add up the values" line, worked out, with the five bands and the one the total lands in. */
 function TotalScore({ part, total, band, besideLast }: { part: "ability" | "tolerance"; total: number; band: Band | null; besideLast: boolean }) {
   const ranges = part === "ability" ? abilityRanges : toleranceRanges;
@@ -215,7 +225,7 @@ function TotalScore({ part, total, band, besideLast }: { part: "ability" | "tole
     <div className={cn("flex flex-col justify-between gap-3 rounded-2xl border border-primary-600/40 bg-primary-50/60 px-5 py-4", besideLast ? "h-full" : "sm:col-span-2")}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-sm text-ink-soft">
-          {totalLine} <span className="ml-1 text-xl font-bold text-ink tabular-nums">{total}</span>
+          {part === "ability" ? totalLine : toleranceTotalLine} <span className="ml-1 text-xl font-bold text-ink tabular-nums">{total}</span>
         </p>
         <p className="text-sm font-semibold text-ink">
           {title}: <span className="text-primary-700">{band ? bandNames[band] : "answer every question"}</span>
@@ -230,7 +240,6 @@ function TotalScore({ part, total, band, besideLast }: { part: "ability" | "tole
           </div>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">Worked out from the answers above; it changes as they change.</p>
     </div>
   );
   // Beside the last question, the card runs from its first answer to its last, the same size as the answers beside it.
@@ -253,6 +262,7 @@ export function RiskToleranceStep(props: RiskStepProps) {
 
 const matrixAbility = ["Low (10 - 14)", "Moderate (15 - 24)", "Medium (25 - 34)", "Enhanced (35 - 44)", "High (45 - 50)"];
 const matrixTolerance = ["Low (5 - 7)", "Moderate (8 - 12)", "Medium (13 - 17)", "Enhanced (18 - 22)", "High (23 - 25)"];
+const matrixSentence = "Please use the following matrix to map Risk Ability against Risk Tolerance, to obtain the client's risk profile.";
 
 /**
  * The two totals, the matrix with the profile they land on, what it means, and VI. Client Declaration. The entity's
@@ -277,14 +287,16 @@ export function RiskResultStep({ index, profile, onChange, field, withDeclaratio
         </p>
       )}
       <div className="sm:col-span-2">
-        <p className="mb-1.5 text-sm font-semibold text-ink">
-          Risk Profile Definitions <span className="font-normal text-ink-muted">— the matrix maps Risk Ability against Risk Tolerance</span>
-        </p>
+        <p className="text-sm font-semibold text-ink">Risk Profile Definitions</p>
+        <p className="mt-0.5 mb-1.5 text-xs text-ink-muted">{matrixSentence}</p>
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full min-w-[40rem] border-collapse text-xs">
             <thead className="bg-slate-50">
               <tr>
-                <th scope="col" className="px-2 py-2 text-left font-semibold text-ink-soft">Ability → / Tolerance ↓</th>
+                <th scope="col" className="px-2 py-2 font-semibold text-ink-soft">
+                  <span className="block text-right">Ability →</span>
+                  <span className="block text-left">Tolerance ↓</span>
+                </th>
                 {BAND_ORDER.map((band, column) => (
                   <th key={band} scope="col" className={cn("px-2 py-2 font-semibold", band === scores.abilityBand ? "text-primary-700" : "text-ink-soft")}>
                     {matrixAbility[column]}
@@ -313,19 +325,36 @@ export function RiskResultStep({ index, profile, onChange, field, withDeclaratio
           </table>
         </div>
       </div>
-      {worked && (
-        <div className="rounded-xl bg-slate-50 px-4 py-3 sm:col-span-2">
-          <p className="mb-1.5 text-xs font-semibold tracking-wider text-ink-muted uppercase">{profileNames[worked]}</p>
-          <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[11rem_1fr]">
+      {/* The paper's Risk Profile table, all three columns; the one the matrix gives is ticked (29 Nov 2026). */}
+      <div className="overflow-x-auto rounded-xl border border-line sm:col-span-2">
+        <table className="w-full min-w-[44rem] border-collapse text-xs">
+          <thead className="bg-slate-50">
+            <tr>
+              <th scope="col" className="w-36 px-3 py-2 text-left font-semibold text-ink-soft">Risk Profile</th>
+              {PROFILE_ORDER.map((one) => (
+                <th key={one} scope="col" className={cn("px-3 py-2 text-left font-semibold", one === worked ? "bg-primary-50 text-primary-700" : "text-ink-soft")}>
+                  <span className="flex items-center gap-2">
+                    <Mark checked={one === worked} square />
+                    {profileNames[one]}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
             {profileDefinitions.map((definition) => (
-              <Fragment key={definition.row}>
-                <dt className="font-semibold text-ink">{definition.row}</dt>
-                <dd className="text-ink-soft">{definition.text[worked]}</dd>
-              </Fragment>
+              <tr key={definition.row}>
+                <th scope="row" className="border-t border-line px-3 py-2 text-left align-top font-semibold text-ink">{definition.row}</th>
+                {PROFILE_ORDER.map((one) => (
+                  <td key={one} className={cn("border-t border-line px-3 py-2 align-top", one === worked ? "bg-primary-50 text-ink" : "text-ink-soft")}>
+                    {definition.text[one]}
+                  </td>
+                ))}
+              </tr>
             ))}
-          </dl>
-        </div>
-      )}
+          </tbody>
+        </table>
+      </div>
       {withDeclaration && <Declaration index={index} profile={profile} onChange={onChange} field={field} heading={declarationHeading} />}
     </Fields>
   );
@@ -339,13 +368,12 @@ function Declaration({ index, profile, onChange, field, heading, entity }: RiskS
     <>
       <div aria-hidden="true" className="border-t border-line sm:col-span-2" />
       <p className="text-xs font-semibold tracking-wider text-primary-600 uppercase sm:col-span-2">{heading}</p>
-      <RadioPills name={`${at}agrees`} legend={agreeQuestion} required columns="grid-cols-2" legendClassName="sm:min-h-10"
+      {/* Yes and No side by side, as the paper's two boxes, with its write-in line under No (29 Nov 2026). */}
+      <RadioPills name={`${at}agrees`} legend={agreeQuestion} required columns="grid-cols-2" className="sm:col-span-2"
         value={agrees} onChange={(answer) => onChange({ agrees: answer === "yes" })} error={field(`${at}agrees`).error}
         choices={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
-      <RadioPills<ThreeProfile> name={`${at}preferredProfile`} legend={preferredQuestion} note="(asked only after a No)" required
-        columns="grid-cols-3" legendClassName="sm:min-h-10" disabled={profile.agrees !== false}
-        value={profile.agrees === false ? profile.preferredProfile : null} onChange={(preferredProfile) => onChange({ preferredProfile })}
-        error={field(`${at}preferredProfile`).error} choices={PROFILE_ORDER.map((value) => ({ value, label: profileNames[value] }))} />
+      <TextField id={`${at}preferredProfile`} label={preferredQuestion} value={profile.agrees === false ? profile.preferredProfile : null}
+        onChange={(preferredProfile) => onChange({ preferredProfile })} field={field} disabled={profile.agrees !== false} className="sm:col-start-2" />
       <p className="rounded-xl border border-dashed border-line px-4 py-2.5 text-xs text-ink-muted sm:col-span-2">
         {entity
           ? "The declaration (\"I/We, hereby confirm, that the information furnished in the above questionnaire is materially correct and is a true reflection of the risk attitude of the legal entity that I/we represent…\") and the two signatures are on the printed form; nothing to fill in here."
@@ -409,8 +437,7 @@ export function RiskLeverageStep({ index, profile, onChange, field, entity }: Ri
         <p className="mb-1 font-semibold text-ink">{entity ? entityLeverageHeading : leverageHeading}</p>
         {(entity ? entityLeverageNotice : leverageNotice).map((line) => <p key={line} className="mt-1">{line}</p>)}
       </div>
-      <CheckPills<LeveragePurpose> name={`${at}leveragePurposes`} legend={leverageQuestion}
-        note="(tick all that apply — leave empty if the client won't leverage)" columns="grid-cols-1 sm:grid-cols-2" className="sm:col-span-2"
+      <CheckPills<LeveragePurpose> name={`${at}leveragePurposes`} legend={leverageQuestion} columns="grid-cols-1 sm:grid-cols-2" className="sm:col-span-2"
         value={profile.leveragePurposes} onChange={(leveragePurposes) => onChange({ leveragePurposes })}
         error={field(`${at}leveragePurposes`).error} choices={choicesOf(leveragePurposeLabels)} />
       <TextField id={`${at}leverageOther`} label={leverageOtherLabel} value={profile.leverageOther}
