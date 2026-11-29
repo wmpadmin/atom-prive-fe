@@ -751,6 +751,8 @@ export interface FormApplication extends Omit<OnboardingApplication, "entity" | 
   signingAuthority: SigningAuthority;
   /** Schedule 6, as many times as the account needs it (24 Nov 2026); there is always at least one to fill in. */
   riskProfiles: FormRiskProfile[];
+  /** The client's other relationship managers beside relationshipManagerId, in order (29 Nov 2026). */
+  otherRelationshipManagers: string[];
 }
 
 export function emptySigningAuthority(): SigningAuthority {
@@ -815,6 +817,7 @@ export function newApplication(): FormApplication {
   return {
     clientType: "INDIVIDUAL",
     relationshipManagerId: null,
+    otherRelationshipManagers: [],
     holders: [emptyHolder()],
     entity: emptyEntity(),
     signingAuthority: emptySigningAuthority(),
@@ -854,6 +857,7 @@ export function toForm(saved: OnboardingApplication): FormApplication {
   const form: FormApplication = {
     clientType: saved.clientType ?? "INDIVIDUAL",
     relationshipManagerId: saved.relationshipManagerId,
+    otherRelationshipManagers: (saved.otherRelationshipManagers ?? []).filter((one) => one !== saved.relationshipManagerId),
     holders: holders.length > 0 ? holders : [emptyHolder()],
     entity: {
       ...entity,
