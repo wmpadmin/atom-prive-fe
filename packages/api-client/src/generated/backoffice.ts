@@ -3735,6 +3735,11 @@ export interface OnboardingApplication {
      * @nullable
      */
   beneficialOwners: AccountHolder[] | null;
+  /**
+   * @maxItems 10
+   * @nullable
+   */
+  otherRelationshipManagers: string[] | null;
 }
 
 export type CaseSummaryClientType = typeof CaseSummaryClientType[keyof typeof CaseSummaryClientType];
@@ -3818,6 +3823,7 @@ export interface CaseDetail {
   /** @nullable */
   submittedAt: string | null;
   clients: ClientBrief[];
+  relationshipManagers: StaffMember[];
 }
 
 export type JsonNodeNodeType = typeof JsonNodeNodeType[keyof typeof JsonNodeNodeType];

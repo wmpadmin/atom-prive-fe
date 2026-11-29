@@ -52,12 +52,15 @@ export function OnboardingCasePage() {
   // submit, so the list holds whoever they are actually allowed to name.
   const namesAnyone = hasAnyAuthority(user, ...NAMES_ANY_RELATIONSHIP_MANAGER);
   const choosable = useMemo(() => {
-    if (namesAnyone) return managers.data;
+    // The case's own relationship managers are always named (29 Nov 2026), even to a reader who can't list them all.
+    const onCase = detail?.relationshipManagers ?? [];
+    const withCase = (list: StaffMember[]) => [...list, ...onCase.filter((one) => !list.some((person) => person.id === one.id))];
+    if (namesAnyone) return managers.data && withCase(managers.data);
     if (!managers.data) return undefined;
     const them = managers.data.find((person) => person.id === user.id);
     // The signed-in user standing in for themselves, with their own face on it.
-    return [them ?? { id: user.id, fullName: user.fullName, photo: user.photo }];
-  }, [namesAnyone, managers.data, user.id, user.fullName, user.photo]);
+    return withCase([them ?? { id: user.id, fullName: user.fullName, photo: user.photo }]);
+  }, [namesAnyone, managers.data, user.id, user.fullName, user.photo, detail?.relationshipManagers]);
   const initial = useMemo(() => {
     if (detail) return toForm(detail.application);
     const fresh = newApplication();
@@ -280,7 +283,8 @@ function CaseOverview({
             {summary.submitted ? "The details as submitted. They can't be changed." : "The details entered so far."}
           </p>
         </div>
-        <ApplicationSummary application={toForm(detail.application)} managers={manager ? [manager] : []} />
+        <ApplicationSummary application={toForm(detail.application)}
+          managers={detail.relationshipManagers.length > 0 ? detail.relationshipManagers : manager ? [manager] : []} />
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { Address, StaffMember } from "@atomprive/api-client/backoffice";
 import { cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
+import { StaffPicker } from "../clients/staff-picker";
 import { Building2, Check, User } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { ChoiceCards } from "../../components/choice-cards";
@@ -84,30 +85,24 @@ export function ClientTypeStep({
           { value: "ENTITY", label: "Entity", description: "A company, trust or foundation", icon: <Building2 /> },
         ]}
       />
+      {/* Several relationship managers (29 Nov 2026), the first one ticked first: the form's own, then the others. */}
       <Field
         id="relationshipManagerId"
-        label="Relationship manager"
+        label="Relationship managers"
         required
         error={manager.error}
-        hint={managers?.length === 0 ? "There are no relationship managers yet. An Admin can add staff with the Relationship manager role." : "The relationship manager who will look after this client."}
+        hint={managers?.length === 0 ? "There are no relationship managers yet. An Admin can add staff with the Relationship manager role." : "The relationship managers who will look after this client."}
         className="sm:max-w-sm"
       >
-        <SelectInput
-          {...describedBy("relationshipManagerId", manager.error)}
-          value={application.relationshipManagerId ?? ""}
-          onChange={(event) => onChange({ relationshipManagerId: event.target.value })}
-          onBlur={manager.onBlur}
-          required
-        >
-          <option value="" disabled>
-            {managers ? "Choose a relationship manager" : "Loading relationship managers…"}
-          </option>
-          {(managers ?? []).map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.fullName}
-            </option>
-          ))}
-        </SelectInput>
+        <StaffPicker
+          id="relationshipManagerId"
+          label="Relationship managers"
+          people={managers ?? []}
+          loading={managers ? null : "Loading relationship managers…"}
+          none="There are no relationship managers yet."
+          value={[application.relationshipManagerId, ...application.otherRelationshipManagers].filter((one): one is string => Boolean(one))}
+          onChange={(chosen) => onChange({ relationshipManagerId: chosen[0] ?? null, otherRelationshipManagers: chosen.slice(1) })}
+        />
       </Field>
     </div>
   );

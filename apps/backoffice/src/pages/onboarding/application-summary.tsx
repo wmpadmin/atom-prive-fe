@@ -97,7 +97,11 @@ function signingTag(signs: boolean | null) {
 export function ApplicationSummary({ application, managers, onEdit }: SummaryProps) {
   const { steps } = reviewApplication(application, managers);
   const complete = (id: string) => steps.find((step) => step.id === id)?.complete ?? false;
-  const managerName = managers?.find((person) => person.id === application.relationshipManagerId)?.fullName ?? null;
+  // Every relationship manager on the form (29 Nov 2026), the first one first.
+  const managerName = [application.relationshipManagerId, ...application.otherRelationshipManagers]
+    .map((one) => managers?.find((person) => person.id === one)?.fullName)
+    .filter(Boolean)
+    .join(", ") || null;
 
   let signingSection: { id: string; title: string; rows: Row[] } | null = null;
   // The self-certification (25 Nov 2026), shown after the questionnaires, where the form asks it.
@@ -108,7 +112,7 @@ export function ApplicationSummary({ application, managers, onEdit }: SummaryPro
       title: "Client type",
       rows: [
         ["Client type", application.clientType === "ENTITY" ? "Entity" : "Individual"],
-        ["Relationship manager", managerName],
+        [application.otherRelationshipManagers.length > 0 ? "Relationship managers" : "Relationship manager", managerName],
       ],
     },
   ];
