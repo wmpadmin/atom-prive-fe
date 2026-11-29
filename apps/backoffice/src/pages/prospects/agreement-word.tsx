@@ -1,5 +1,7 @@
 import { ApiError, http } from "@atomprive/api-client";
 import {
+  getGetOnboardingCaseQueryKey,
+  saveOnboardingDraft,
   useGetOnboardingCase,
   useGetProspect,
   type CaseDetail,
@@ -10,10 +12,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { renderAsync } from "docx-preview";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useStaffUser } from "../../auth/session";
 import { formatDateTime } from "../../lib/labels";
-import { holderName, namedControllers, toForm } from "../onboarding/application";
-import { OnboardingPdf, SelfCertificationPages } from "../onboarding/onboarding-print";
-import { editable, filled, numbered, prepared, withoutEmptyPages, type AgreementValues } from "./agreement-docx";
+import { hasAnyAuthority } from "../../lib/permissions";
+import { holderName, namedControllers, toForm, type FormApplication } from "../onboarding/application";
+import { CertEditProvider, OnboardingPdf, SelfCertificationPages } from "../onboarding/onboarding-print";
+import { bannered, editable, filled, numbered, prepared, withoutEmptyPages, type AgreementValues } from "./agreement-docx";
 import entityFile from "./agreement-files/Investment_Advisory_Agreement_Entity.docx?url";
 import individualFile from "./agreement-files/Investment_Advisory_Agreement_Individual.docx?url";
 // Word's own drawing of the Schedule 6 risk-profile matrix, an EMF in the file that no browser can show (25 Nov 2026).
@@ -35,6 +39,7 @@ type AgreementFieldsView = {
 };
 
 const fieldsKey = (prospectId: string, kind: string) => ["prospect-agreement-fields", prospectId, kind] as const;
+
 
 /** How long typing pauses before what was typed is kept; a tick is kept at once. */
 const TYPING_PAUSE = 700;
@@ -123,6 +128,7 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
         });
         if (cancelled) return;
         numbered(root, ready.labels);
+        bannered(root);
         withoutEmptyPages(root);
         setCount(editable(root, ready.start, values.current, mayChange, (key, value) => keep.current(key, value)));
         setDrawing("ready");
@@ -192,14 +198,72 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
  * for an individual or joint prospect. The chips go to each form.
  */
 export function AgreementSelfCertification({ prospectId, entity }: { prospectId: string; entity: boolean }) {
+  const user = useStaffUser();
+  const queryClient = useQueryClient();
   const prospect = useGetProspect<ProspectDetail, ApiError>(prospectId);
   const caseId = prospect.data?.onboardingCaseId ?? null;
   const name = prospect.data?.prospect.fullName ?? "client";
   const onboarding = useGetOnboardingCase<CaseDetail, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId) } });
-  const application = useMemo(() => (onboarding.data ? toForm(onboarding.data.application) : null), [onboarding.data]);
   const pages = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(0);
   const [downloading, setDownloading] = useState(false);
+
+  // The form as it is being typed into (27 Nov 2026): taken once from the onboarding details, then each change made to
+  // this copy and kept into the onboarding details once typing pauses, so the onboarding forms read the same.
+  const [draft, setDraft] = useState<FormApplication | null>(null);
+  const [draftFor, setDraftFor] = useState<string | null>(null);
+  if (onboarding.data && caseId && draftFor !== caseId) {
+    setDraftFor(caseId);
+    setDraft(toForm(onboarding.data.application));
+  }
+  const application = draft;
+  const current = useRef<FormApplication | null>(null);
+  useEffect(() => {
+    current.current = draft;
+  }, [draft]);
+  const mayEdit = Boolean(onboarding.data && !onboarding.data.submittedAt)
+    && (user.activeRole === "ADVISOR" || user.activeRole === "OPERATIONS" || user.activeRole === "ADMIN")
+    && hasAnyAuthority(user, "ONBOARD_CLIENTS:CHANGE", "ONBOARD_CLIENTS:OWN_CLIENTS");
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [problem, setProblem] = useState<string>();
+  const waiting = useRef<number | null>(null);
+  const keep = useRef(() => {});
+  useEffect(() => {
+    keep.current = () => {
+      waiting.current = null;
+      const now = current.current;
+      if (!now || !caseId) return;
+      setSaving(true);
+      saveOnboardingDraft(caseId, now)
+        .then((detail) => {
+          queryClient.setQueryData(getGetOnboardingCaseQueryKey(caseId), detail);
+          setSavedAt(new Date());
+          setProblem(undefined);
+        })
+        .catch((caught: unknown) => setProblem(caught instanceof ApiError ? caught.message : "That couldn't be saved."))
+        .finally(() => setSaving(false));
+    };
+  }, [caseId, queryClient]);
+  // A change still waiting is kept when the tab is left.
+  useEffect(() => () => {
+    if (waiting.current !== null) {
+      window.clearTimeout(waiting.current);
+      keep.current();
+    }
+  }, []);
+  const editing = useMemo(() => (mayEdit && draft ? {
+    application: draft,
+    change: (edit: (one: FormApplication) => void) => {
+      if (!current.current) return;
+      const next = structuredClone(current.current);
+      edit(next);
+      current.current = next;
+      setDraft(next);
+      if (waiting.current !== null) window.clearTimeout(waiting.current);
+      waiting.current = window.setTimeout(() => keep.current(), TYPING_PAUSE);
+    },
+  } : null), [mayEdit, draft]);
 
   const chips = useMemo(() => {
     if (!application) return [];
@@ -224,7 +288,19 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold tracking-widest text-primary-700 uppercase">2 · Self-certification</p>
           <h2 id="agreement-self-cert" className="text-lg font-bold">Self-Certification Form – {entity ? "Entity" : "Individual"}</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">As filled in at onboarding: the same pages as the self-certification in its Download document, read-only here.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            {mayEdit
+              ? "The client's onboarding details: what is typed here is kept into the onboarding forms, until they are submitted."
+              : "As filled in at onboarding: the same pages as the self-certification in its Download document, read-only here."}
+          </p>
+          {mayEdit && (
+            <p className="mt-1 text-xs font-semibold" aria-live="polite">
+              {problem ? <span className="text-red-700">{problem}</span>
+                : saving ? <span className="text-ink-muted">Saving…</span>
+                : savedAt ? <span className="text-emerald-700">✓ Saved into the onboarding forms · {formatDateTime(savedAt.toISOString())}</span>
+                : null}
+            </p>
+          )}
         </div>
         <Button variant="secondary" size="sm" disabled={!application || downloading} onClick={() => setDownloading(true)}>
           <Download aria-hidden="true" className="size-4" />{downloading ? "Preparing…" : "Download PDF"}
@@ -250,7 +326,9 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
             </div>
           )}
           <div ref={pages} className="agreement-cert mt-4">
-            <div className="op-doc"><SelfCertificationPages application={application} /></div>
+            <div className="op-doc">
+              <CertEditProvider value={editing}><SelfCertificationPages application={application} /></CertEditProvider>
+            </div>
           </div>
           {downloading && (
             <OnboardingPdf application={application} fileName={`Self-Certification Form - ${name}.pdf`} selfCertificationOnly

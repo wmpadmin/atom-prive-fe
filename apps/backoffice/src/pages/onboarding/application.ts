@@ -1368,7 +1368,12 @@ export function reviewApplication(application: FormApplication, managers: StaffM
     step("sc-identification", SELF_CERT_GROUP, certLabel("identification"), () => {
       country(entity.countryOfIncorporation, "entity.countryOfIncorporation", "Choose the country or jurisdiction of incorporation.");
       required(entity.registeredAddress.city, "entity.registeredAddress.city", "Enter the city or town.");
-      if (companyAddressGiven(company.mailingAddress)) required(company.mailingAddress.city, "entity.company.mailingAddress.city", "Enter the city or town.");
+      // The province or state is asked of every address on the self-certification (29 Nov 2026).
+      required(entity.registeredAddress.state, "entity.registeredAddress.state", "Enter the province, state or county.");
+      if (companyAddressGiven(company.mailingAddress)) {
+        required(company.mailingAddress.city, "entity.company.mailingAddress.city", "Enter the city or town.");
+        required(company.mailingAddress.state, "entity.company.mailingAddress.state", "Enter the province, state or county.");
+      }
       country(form.placeOfOperations, `${certified}placeOfOperations`, "Choose the country or jurisdiction of operations.");
     });
     step("sc-tax", SELF_CERT_GROUP, certLabel("tax"), () => taxLines(form.taxResidences, form.noTinExplanation, certified));
@@ -1394,6 +1399,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
       const annexAddress = (value: Address, prefix: string) => {
         required(value.line1, `${prefix}line1`, "Enter the first line of the address.");
         required(value.city, `${prefix}city`, "Enter the city or town.");
+        required(value.state, `${prefix}state`, "Enter the province, state or county.");
         required(value.postalCode, `${prefix}postalCode`, "Enter the postal code or ZIP code.");
         country(value.country, `${prefix}country`, "Choose the country or jurisdiction.");
       };
@@ -1471,7 +1477,11 @@ export function reviewApplication(application: FormApplication, managers: StaffM
       required(holder.surname, `${at}surname`, "Enter their surname.");
       required(holder.forenames, `${at}forenames`, "Enter their first or given name.");
       required(holder.residentialAddress.city, `${at}residentialAddress.city`, "Enter the city or town.");
-      if (addressGiven(holder.mailingAddress)) required(holder.mailingAddress.city, `${at}mailingAddress.city`, "Enter the city or town.");
+      required(holder.residentialAddress.state, `${at}residentialAddress.state`, "Enter the province, state or county.");
+      if (addressGiven(holder.mailingAddress)) {
+        required(holder.mailingAddress.city, `${at}mailingAddress.city`, "Enter the city or town.");
+        required(holder.mailingAddress.state, `${at}mailingAddress.state`, "Enter the province, state or county.");
+      }
     });
     step(`holdercert-${index}-tax`, group, HOLDER_CERT_STEPS[1]![1], () => taxLines(holder.details.taxResidences, holder.details.noTinExplanation, `${at}details.`));
   });
@@ -1537,7 +1547,7 @@ export function stepOfField(field: string, entity = false) {
   if (annex) return `cp-${annex[1]}-${annex[2] === "taxResidences" || annex[2] === "noTinExplanation" ? "tax" : annex[2] === "type" || annex[2] === "typeOther" ? "type" : "identification"}`;
   const certified = /^entity\.selfCertification\.(\w+)/.exec(field)?.[1];
   if (certified) return certified === "placeOfOperations" ? "sc-identification" : certified === "taxResidences" || certified === "noTinExplanation" ? "sc-tax" : "sc-classification";
-  if (field === "entity.countryOfIncorporation" || field === "entity.registeredAddress.city" || field === "entity.company.mailingAddress.city") return "sc-identification";
+  if (field === "entity.countryOfIncorporation" || /^entity\.(registeredAddress|company\.mailingAddress)\.(city|state)$/.test(field)) return "sc-identification";
   const named = /^entity\.(?:company\.)?(\w+)/.exec(field)?.[1];
   if (named) return `entity-${companySections[named] ?? "identification"}`;
   return "client";

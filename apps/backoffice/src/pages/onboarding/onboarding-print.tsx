@@ -2,7 +2,7 @@ import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { countryName } from "../../lib/countries";
+import { countries, countryName } from "../../lib/countries";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
 import type { Address } from "@atomprive/api-client/backoffice";
 import {
@@ -20,6 +20,8 @@ import {
   legalFormLabels,
   namedControllers,
   noTinReasonText,
+  TITLES,
+  type FormControllingPerson,
   type Classification,
   type ControllerType,
   type NoTinReason,
@@ -231,7 +233,7 @@ export function PaperDocument({ application, signedAt = "" }: { application: For
           {clients.map(({ holder, index }, n) => <ClientDetails key={index} holder={holder} index={index} first={n === 0} />)}
           {questionnaires.map((profile, n) => <Questionnaire key={n} profile={profile} number={questionnaires.length > 1 ? n + 1 : null} />)}
           {/* Each holder's self-certification after the questionnaires, as the form asks it (25 Nov 2026). */}
-          {clients.map(({ holder, index }) => <HolderCertification key={`cert-${index}`} holder={holder} />)}
+          {clients.map(({ holder, index }) => <HolderCertification key={`cert-${index}`} holder={holder} index={index} />)}
           {/* The paper's instructions and definitions once, after the last holder's form. */}
           <CertGuide pages={INDIVIDUAL_CERT_GUIDE} definitions={INDIVIDUAL_CERT_DEFINITIONS} />
         </>
@@ -369,6 +371,80 @@ const WithHint = ({ value, hint }: { value: string | null | undefined; hint: str
 const Labelled = ({ label, value }: { label: string; value: string | null | undefined }) => (
   <div className="op-fl"><span className="op-hint">{label}</span><V>{value}</V></div>
 );
+/**
+ * The self-certification typed into in place on a prospect's Agreement tab (27 Nov 2026): set, each line is a box to
+ * type into and each tick box takes a click, every change made to the client's onboarding details through `change`.
+ * Unset (the Download document, the printed pages), the lines are drawn as written.
+ */
+export type CertEditing = { application: FormApplication; change: (edit: (draft: FormApplication) => void) => void };
+const CertEdit = createContext<CertEditing | null>(null);
+export const CertEditProvider = CertEdit.Provider;
+
+type EditKind = "text" | "date" | "country" | "title" | "legalForm" | "long";
+
+/** A line as written, or, while the self-certification is being typed into, a box holding what is on it. */
+function EV({ shown, value, write, kind = "text", label }: {
+  /** What the paper shows: the country's name, the date as DD-MMM-YYYY. */
+  shown: string | null | undefined;
+  /** What is kept: the country's code, the date as YYYY-MM-DD. */
+  value?: string | null;
+  write?: (draft: FormApplication, value: string | null) => void;
+  kind?: EditKind;
+  label?: string;
+}) {
+  const edit = useContext(CertEdit);
+  if (!edit || !write) {
+    return kind === "long"
+      ? <span className="op-v" style={{ whiteSpace: "pre-line", minHeight: 30 }}>{shown || " "}</span>
+      : <V>{shown}</V>;
+  }
+  const kept = value === undefined ? shown ?? "" : value ?? "";
+  const set = (next: string) => edit.change((draft) => write(draft, next.trim() === "" ? null : next));
+  const common = { className: "op-v op-edit", "aria-label": label, value: kept };
+  if (kind === "country") {
+    return (
+      <select {...common} onChange={(event) => set(event.target.value)}>
+        <option value="">—</option>
+        {countries.map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
+      </select>
+    );
+  }
+  if (kind === "title") {
+    return (
+      <select {...common} onChange={(event) => set(event.target.value)}>
+        <option value="">—</option>
+        {[...new Set([...TITLES, ...(kept ? [kept] : [])])].map((one) => <option key={one} value={one}>{one}</option>)}
+      </select>
+    );
+  }
+  if (kind === "legalForm") {
+    return (
+      <select {...common} onChange={(event) => set(event.target.value)}>
+        <option value="">—</option>
+        {Object.entries(legalFormLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+    );
+  }
+  if (kind === "long") return <textarea {...common} rows={2} onChange={(event) => set(event.target.value)} />;
+  return <input {...common} type={kind === "date" ? "date" : "text"} onChange={(event) => set(event.target.value)} />;
+}
+
+/** A tick box on the paper, which while it is being typed into takes a click. */
+function EBox({ label, on, pick }: { label: string; on: boolean; pick?: (draft: FormApplication) => void }) {
+  const edit = useContext(CertEdit);
+  if (!edit || !pick) return <Box label={label} on={on} />;
+  return (
+    <button type="button" className="op-box op-pick" aria-pressed={on} onClick={() => edit.change(pick)}>
+      <Cb on={on} />{label}
+    </button>
+  );
+}
+
+/** The current draft while it is being typed into, so a line reads what was just typed rather than what was saved. */
+function useEditing() {
+  return useContext(CertEdit);
+}
+
 function Lines({ values, count }: { values: (string | null | undefined)[]; count: number }) {
   return <div className="op-two">{Array.from({ length: count }, (_, at) => <V key={at}>{values[at]}</V>)}</div>;
 }
@@ -846,23 +922,44 @@ function EntityDetails({ application }: { application: FormApplication }) {
 }
 
 /** The self-certification's own address lines: two lines, the city, the province, the postal code, the country. */
-function CertAddressRows({ heading, value, hint }: { heading: string; value: Address | null; hint?: string }) {
+function CertAddressRows({ heading, value, hint, at }: {
+  heading: string;
+  value: Address | null;
+  hint?: string;
+  /** Where the address is kept, for typing into it. */
+  at?: (draft: FormApplication) => Address;
+}) {
+  const edit = useEditing();
+  const shown = edit && at ? at(edit.application) : value;
+  const line = (key: keyof Address, label: string) => (
+    <Row label={label} right>
+      <EV label={`${heading}: ${label}`} shown={key === "country" ? country(shown?.country) : shown?.[key]} value={shown?.[key] ?? null}
+        kind={key === "country" ? "country" : "text"} write={at && ((draft, next) => { at(draft)[key] = next; })} />
+    </Row>
+  );
   return (
     <>
       <Row label={<b>{heading}</b>}>{hint ? <span className="op-hint">{hint}</span> : null}</Row>
-      <Row label="Address Line 1" right><V>{value?.line1}</V></Row>
-      <Row label="Address Line 2" right><V>{value?.line2}</V></Row>
-      <Row label="City/Town" right><V>{value?.city}</V></Row>
-      <Row label="Province/State/County" right><V>{value?.state}</V></Row>
-      <Row label="Postal Code/ZIP Code" right><V>{value?.postalCode}</V></Row>
-      <Row label="Country/Jurisdiction" right><V>{country(value?.country)}</V></Row>
+      {line("line1", "Address Line 1")}
+      {line("line2", "Address Line 2")}
+      {line("city", "City/Town")}
+      {line("state", "Province/State/County")}
+      {line("postalCode", "Postal Code/ZIP Code")}
+      {line("country", "Country/Jurisdiction")}
     </>
   );
 }
 
 /** Part 2 of a self-certification: three lines of tax residence, each with its TIN or Reason A, B or C. */
-function CertTax({ who, rows, explanation }: { who: string; rows: TaxLine[]; explanation: string | null }) {
+function CertTax({ who, rows, explanation, at }: {
+  who: string;
+  rows: TaxLine[];
+  explanation: string | null;
+  /** Where the tax lines and the explanation are kept, for typing into them. */
+  at?: (draft: FormApplication) => { taxResidences: TaxLine[]; noTinExplanation: string | null };
+}) {
   const shown = Array.from({ length: 3 }, (_, at) => rows[at]);
+  const line = (draft: FormApplication, place: number) => at!(draft).taxResidences[place]!;
   return (
     <>
       {/* Every part on a page of its own, as the paper turns over. */}
@@ -882,20 +979,34 @@ function CertTax({ who, rows, explanation }: { who: string; rows: TaxLine[]; exp
       <table className="op-grid">
         <thead><tr><th>No.</th><th style={{ textAlign: "left" }}>Country/Jurisdiction of tax residence</th><th style={{ textAlign: "left" }}>TIN</th><th>If no TIN is available, please indicate Reason A, B or C</th></tr></thead>
         <tbody>
-          {shown.map((row, at) => (
-            <tr key={at}>
-              <td className="op-c"><b>{at + 1}</b></td>
-              <td>{country(row?.country)}</td>
-              <td>{row?.tin}</td>
-              <td className="op-c">{(["A", "B", "C"] as NoTinReason[]).map((reason) => <Box key={reason} label={reason} on={!row?.tin?.trim() && row?.reason === reason} />)}</td>
+          {shown.map((row, place) => (
+            <tr key={place}>
+              <td className="op-c"><b>{place + 1}</b></td>
+              <td><TaxCell label={`Tax residence ${place + 1}: country`} shown={country(row?.country)} value={row?.country ?? null} kind="country"
+                write={at && ((draft, next) => { line(draft, place).country = next; })} /></td>
+              <td><TaxCell label={`Tax residence ${place + 1}: TIN`} shown={row?.tin} value={row?.tin ?? null}
+                write={at && ((draft, next) => { line(draft, place).tin = next; })} /></td>
+              <td className="op-c">{(["A", "B", "C"] as NoTinReason[]).map((reason) => (
+                <EBox key={reason} label={reason} on={!row?.tin?.trim() && row?.reason === reason}
+                  pick={at && ((draft) => { const one = line(draft, place); one.reason = one.reason === reason ? null : reason; })} />
+              ))}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="op-t">If Reason B or C is selected, please explain below the reason(s) the {who} is unable or not required to obtain a TIN, or the reason(s) a TIN is not available.</p>
-      <Row2 label="" value={explanation} />
+      <table className="op-form">
+        <tbody><tr><td><EV label="Why no TIN" kind="long" shown={explanation}
+          write={at && ((draft, next) => { at(draft).noTinExplanation = next; })} /></td></tr></tbody>
+      </table>
     </>
   );
+}
+
+/** A tax table's cell: plain on the paper, a box while it is being typed into. */
+function TaxCell(props: Parameters<typeof EV>[0]) {
+  const edit = useEditing();
+  return edit && props.write ? <EV {...props} /> : <>{props.shown}</>;
 }
 
 /** A self-certification's declaration and its one signature, name and capacity. */
@@ -1008,9 +1119,10 @@ function CertGuide({ pages, definitions }: { pages: GuidePage[]; definitions: Gl
 }
 
 /** An account holder's self-certification (25 Nov 2026): Part 1 their identification, Part 2, Part 3 signed. */
-function HolderCertification({ holder }: { holder: FormHolder }) {
+function HolderCertification({ holder, index }: { holder: FormHolder; index: number }) {
   const { details } = holder;
   const mailing = addressGiven(holder.mailingAddress) ? holder.mailingAddress : null;
+  const mine = (draft: FormApplication) => draft.holders[index]!;
   return (
     <section className="op-break">
       <CertOpening kind="individual" />
@@ -1018,19 +1130,23 @@ function HolderCertification({ holder }: { holder: FormHolder }) {
       <table className="op-form">
         <tbody>
           <Row label={<b>A) Name of the Individual Account Holder</b>}> </Row>
-          <Row label="Title" right><V>{details.title}</V></Row>
-          <Row label="Surname" right><V>{holder.surname}</V></Row>
-          <Row label="First or Given Name" right><V>{holder.forenames}</V></Row>
-          <Row label="Middle Name(s)" right><V>{details.middleNames}</V></Row>
-          <Row label={<b>B) Date of Birth</b>}><WithHint value={paperDate(holder.dateOfBirth)} hint="(DD-MMM-YYYY)" /></Row>
+          <Row label="Title" right><EV label="Title" kind="title" shown={details.title} write={(draft, next) => { mine(draft).details.title = next; }} /></Row>
+          <Row label="Surname" right><EV label="Surname" shown={holder.surname} write={(draft, next) => { mine(draft).surname = next; }} /></Row>
+          <Row label="First or Given Name" right><EV label="First or Given Name" shown={holder.forenames} write={(draft, next) => { mine(draft).forenames = next; }} /></Row>
+          <Row label="Middle Name(s)" right><EV label="Middle Name(s)" shown={details.middleNames} write={(draft, next) => { mine(draft).details.middleNames = next; }} /></Row>
+          <Row label={<b>B) Date of Birth</b>}>
+            <div className="op-fl"><EV label="Date of Birth" kind="date" shown={paperDate(holder.dateOfBirth)} value={holder.dateOfBirth}
+              write={(draft, next) => { mine(draft).dateOfBirth = next; }} /><span className="op-hint">(DD-MMM-YYYY)</span></div>
+          </Row>
           <Row label={<b>C) Place of Birth</b>}> </Row>
-          <Row label="Town or City of Birth" right><V>{details.placeOfBirth}</V></Row>
-          <Row label="Country/Jurisdiction of Birth" right><V>{country(holder.countryOfBirth)}</V></Row>
-          <CertAddressRows heading="D) Current Residence Address" value={holder.residentialAddress} />
-          <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)" />
+          <Row label="Town or City of Birth" right><EV label="Town or City of Birth" shown={details.placeOfBirth} write={(draft, next) => { mine(draft).details.placeOfBirth = next; }} /></Row>
+          <Row label="Country/Jurisdiction of Birth" right><EV label="Country/Jurisdiction of Birth" kind="country" shown={country(holder.countryOfBirth)} value={holder.countryOfBirth}
+            write={(draft, next) => { mine(draft).countryOfBirth = next; }} /></Row>
+          <CertAddressRows heading="D) Current Residence Address" value={holder.residentialAddress} at={(draft) => mine(draft).residentialAddress} />
+          <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)" at={(draft) => mine(draft).mailingAddress} />
         </tbody>
       </table>
-      <CertTax who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} />
+      <CertTax who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} at={(draft) => mine(draft).details} />
       <CertDeclaration part="Part 3  Declaration and Signature" kind="individual" name={holder.fullName?.trim() ?? ""} />
     </section>
   );
@@ -1038,15 +1154,34 @@ function HolderCertification({ holder }: { holder: FormHolder }) {
 
 /** The entity's self-certification (25 Nov 2026): Parts 1 to 4, then an Annex for each controlling person. */
 function EntityCertification({ application }: { application: FormApplication }) {
+  const edit = useEditing();
   const { entity } = application;
   const company = entity.company;
   const form = entity.selfCertification;
   const mailing = companyAddressGiven(company.mailingAddress) ? company.mailingAddress : null;
+  const cert = (draft: FormApplication) => draft.entity.selfCertification;
   const classes = (keys: Classification[]) => keys.map((key) => (
-    <div key={key} style={{ marginBottom: 6 }}><Box label={classificationLabels[key]} on={form.classification === key} /></div>
+    <div key={key} style={{ marginBottom: 6 }}>
+      <EBox label={classificationLabels[key]} on={form.classification === key}
+        pick={(draft) => { cert(draft).classification = cert(draft).classification === key ? null : key; }} />
+    </div>
   ));
   const listed = form.classification === "ACTIVE_NFE_LISTED";
   const named = namedControllers(form);
+  const listedAs = (as: "TRADED" | "RELATED_ENTITY") => (
+    <ECb on={listed && form.listedAs === as} pick={(draft) => {
+      cert(draft).classification = "ACTIVE_NFE_LISTED";
+      cert(draft).listedAs = cert(draft).listedAs === as ? null : as;
+    }} />
+  );
+  const inserted = (shown: string | null, label: string, write: (draft: FormApplication, next: string | null) => void) => (
+    edit
+      ? <input className="op-ins op-edit" aria-label={label} value={shown ?? ""}
+          onChange={(event) => edit.change((draft) => write(draft, event.target.value.trim() === "" ? null : event.target.value))} />
+      : <span className="op-ins">{shown || " "}</span>
+  );
+  const market = (as: "TRADED" | "RELATED_ENTITY") => inserted(edit || (listed && form.listedAs === as) ? form.securitiesMarket : null, "Securities market",
+    (draft, next) => { cert(draft).securitiesMarket = next; });
   return (
     <>
       <section className="op-break">
@@ -1055,23 +1190,39 @@ function EntityCertification({ application }: { application: FormApplication }) 
         <table className="op-form">
           <tbody>
             <Row label={<b>A) Name of the Company/Legal Entity/Corporate Structure</b>}> </Row>
-            <Row label="Registered Name" right><V>{entity.legalName}</V></Row>
-            <Row label="Legal Form (Corporate-Private/Corporate-Listed/Trust)" right><V>{company.form ? legalFormLabels[company.form] : ""}</V></Row>
-            <Row label="Other Trading Name(s)" right><V>{company.tradingNames}</V></Row>
-            <Row label={<b>B) Date of Incorporation</b>}><WithHint value={paperDate(entity.dateOfIncorporation)} hint="(DD-MMM-YYYY)" /></Row>
-            <Row label={<b>C) Place of Incorporation</b>}><Labelled label="Country/Jurisdiction:" value={country(entity.countryOfIncorporation)} /></Row>
-            <CertAddressRows heading="D) Registered Address" value={entity.registeredAddress} />
-            <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)" />
+            <Row label="Registered Name" right><EV label="Registered Name" shown={entity.legalName} write={(draft, next) => { draft.entity.legalName = next; }} /></Row>
+            <Row label="Legal Form (Corporate-Private/Corporate-Listed/Trust)" right>
+              <EV label="Legal Form" kind="legalForm" shown={company.form ? legalFormLabels[company.form] : ""} value={company.form}
+                write={(draft, next) => { draft.entity.company.form = next as typeof company.form; }} />
+            </Row>
+            <Row label="Other Trading Name(s)" right><EV label="Other Trading Name(s)" shown={company.tradingNames} write={(draft, next) => { draft.entity.company.tradingNames = next; }} /></Row>
+            <Row label={<b>B) Date of Incorporation</b>}>
+              <div className="op-fl"><EV label="Date of Incorporation" kind="date" shown={paperDate(entity.dateOfIncorporation)} value={entity.dateOfIncorporation}
+                write={(draft, next) => { draft.entity.dateOfIncorporation = next; }} /><span className="op-hint">(DD-MMM-YYYY)</span></div>
+            </Row>
+            <Row label={<b>C) Place of Incorporation</b>}>
+              <div className="op-fl"><span className="op-hint">Country/Jurisdiction:</span><EV label="Place of Incorporation" kind="country"
+                shown={country(entity.countryOfIncorporation)} value={entity.countryOfIncorporation}
+                write={(draft, next) => { draft.entity.countryOfIncorporation = next; }} /></div>
+            </Row>
+            <CertAddressRows heading="D) Registered Address" value={entity.registeredAddress} at={(draft) => draft.entity.registeredAddress} />
+            <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)"
+              at={(draft) => draft.entity.company.mailingAddress} />
             <Row label={<b>F) Contact Details</b>}> </Row>
-            <Row label="Telephone" right><V>{company.phone}</V></Row>
-            <Row label="Fax" right><V>{company.fax}</V></Row>
-            <Row label="Email" right><V>{company.email}</V></Row>
-            <Row label="Website" right><V>{company.website}</V></Row>
-            <Row label={<b>G) Place of Operations</b>}><Labelled label="Country/Jurisdiction:" value={country(form.placeOfOperations)} /></Row>
-            <Row label={<b>H) Company Registration Number</b>}><V>{entity.registrationNumber}</V></Row>
+            <Row label="Telephone" right><EV label="Telephone" shown={company.phone} write={(draft, next) => { draft.entity.company.phone = next; }} /></Row>
+            <Row label="Fax" right><EV label="Fax" shown={company.fax} write={(draft, next) => { draft.entity.company.fax = next; }} /></Row>
+            <Row label="Email" right><EV label="Email" shown={company.email} write={(draft, next) => { draft.entity.company.email = next; }} /></Row>
+            <Row label="Website" right><EV label="Website" shown={company.website} write={(draft, next) => { draft.entity.company.website = next; }} /></Row>
+            <Row label={<b>G) Place of Operations</b>}>
+              <div className="op-fl"><span className="op-hint">Country/Jurisdiction:</span><EV label="Place of Operations" kind="country"
+                shown={country(form.placeOfOperations)} value={form.placeOfOperations}
+                write={(draft, next) => { cert(draft).placeOfOperations = next; }} /></div>
+            </Row>
+            <Row label={<b>H) Company Registration Number</b>}><EV label="Company Registration Number" shown={entity.registrationNumber}
+              write={(draft, next) => { draft.entity.registrationNumber = next; }} /></Row>
           </tbody>
         </table>
-        <CertTax who="Account Holder" rows={form.taxResidences} explanation={form.noTinExplanation} />
+        <CertTax who="Account Holder" rows={form.taxResidences} explanation={form.noTinExplanation} at={cert} />
         <div className="op-sec op-break" style={{ background: "var(--op-indigo)" }}>Part 3 &nbsp;Entity Classification</div>
         <p className="op-t">Please tick the appropriate box to declare the Company/Legal Entity/Corporate Structure's CRS Classification. Please refer to the Definitions section for more details.</p>
         <h3 className="op-stmt">Financial Institution (FI)</h3>
@@ -1079,20 +1230,40 @@ function EntityCertification({ application }: { application: FormApplication }) 
         <h3 className="op-stmt">Non-Financial Entity (NFE)</h3>
         {classes(["ACTIVE_NFE_LISTED"])}
         <div style={{ marginLeft: 22 }}>
-          <p className="op-t"><Cb on={listed && form.listedAs === "TRADED"} /> The Account Holder is a corporation, the shares of which are regularly traded on <span className="op-ins">{listed && form.listedAs === "TRADED" ? form.securitiesMarket : " "}</span>, which is an established securities market.</p>
-          <p className="op-t"><Cb on={listed && form.listedAs === "RELATED_ENTITY"} /> The Account Holder is a Related Entity of <span className="op-ins">{listed && form.listedAs === "RELATED_ENTITY" ? form.relatedEntity : " "}</span>, a corporation, the shares of which are regularly traded on <span className="op-ins">{listed && form.listedAs === "RELATED_ENTITY" ? form.securitiesMarket : " "}</span>, which is an established securities market.</p>
+          <p className="op-t">{listedAs("TRADED")} The Account Holder is a corporation, the shares of which are regularly traded on {market("TRADED")}, which is an established securities market.</p>
+          <p className="op-t">{listedAs("RELATED_ENTITY")} The Account Holder is a Related Entity of {inserted(edit || (listed && form.listedAs === "RELATED_ENTITY") ? form.relatedEntity : null,
+            "Related entity", (draft, next) => { cert(draft).relatedEntity = next; })}, a corporation, the shares of which are regularly traded on {market("RELATED_ENTITY")}, which is an established securities market.</p>
         </div>
         {classes(["ACTIVE_NFE_GOVERNMENT", "ACTIVE_NFE_OTHER"])}
-        <Row2 label="" value={form.classification === "ACTIVE_NFE_OTHER" ? form.activeCategory : ""} />
+        <table className="op-form">
+          <tbody><tr><td><EV label="Active NFE: other" kind="long" shown={edit || form.classification === "ACTIVE_NFE_OTHER" ? form.activeCategory : ""}
+            write={(draft, next) => { cert(draft).activeCategory = next; }} /></td></tr></tbody>
+        </table>
         {classes(["PASSIVE_NFE"])}
         <div className="op-sec" style={{ background: "var(--op-brown)" }}>Controlling Person(s) of Company/Legal Entity/Corporate Structure</div>
         <p className="op-t">Please indicate below the Full Name of the Controlling Person(s) of the Company/Legal Entity/Corporate Structure, and complete the Annex – Controlling Person(s) for each Controlling Person.</p>
-        <Lines values={form.controllingPersons.slice(0, 4).map((one) => (named.length > 0 ? one.fullName : ""))} count={4} />
+        {edit ? (
+          <div className="op-two">
+            {form.controllingPersons.slice(0, 4).map((one, place) => (
+              <EV key={place} label={`Controlling person ${place + 1}`} shown={one.fullName}
+                write={(draft, next) => { cert(draft).controllingPersons[place]!.fullName = next; }} />
+            ))}
+          </div>
+        ) : (
+          <Lines values={form.controllingPersons.slice(0, 4).map((one) => (named.length > 0 ? one.fullName : ""))} count={4} />
+        )}
         <CertDeclaration part="Part 4  Declaration and Signature" kind="entity" name="" />
       </section>
       {named.map((place, at) => {
         const person = form.controllingPersons[place]!;
-        const type = (key: ControllerType) => <Box key={key} label={controllerTypeGroups.flatMap((group) => Object.entries(group.types)).find(([one]) => one === key)![1]} on={person.type === key} />;
+        const theirs = (draft: FormApplication): FormControllingPerson => cert(draft).controllingPersons[place]!;
+        const type = (key: ControllerType) => (
+          <EBox key={key} label={controllerTypeGroups.flatMap((group) => Object.entries(group.types)).find(([one]) => one === key)![1]}
+            on={person.type === key} pick={(draft) => { theirs(draft).type = theirs(draft).type === key ? null : key; }} />
+        );
+        const text = (label: string, shown: string | null, write: (one: FormControllingPerson, next: string | null) => void, kind: EditKind = "text") => (
+          <EV label={`${person.fullName}: ${label}`} kind={kind} shown={shown} write={(draft, next) => write(theirs(draft), next)} />
+        );
         return (
           <section key={place} className="op-break">
             <div className="op-hero">
@@ -1104,19 +1275,26 @@ function EntityCertification({ application }: { application: FormApplication }) 
             <table className="op-form">
               <tbody>
                 <Row label={<b>A) Name of Controlling Person</b>}> </Row>
-                <Row label="Title" right><V>{person.title}</V></Row>
-                <Row label="Surname(s)" right><V>{person.surname}</V></Row>
-                <Row label="First or Given Name" right><V>{person.firstName}</V></Row>
-                <Row label="Middle Name(s)" right><V>{person.middleNames}</V></Row>
-                <Row label={<b>B) Date of Birth</b>}><WithHint value={paperDate(person.dateOfBirth)} hint="(DD-MMM-YYYY)" /></Row>
+                <Row label="Title" right>{text("Title", person.title, (one, next) => { one.title = next; }, "title")}</Row>
+                <Row label="Surname(s)" right>{text("Surname(s)", person.surname, (one, next) => { one.surname = next; })}</Row>
+                <Row label="First or Given Name" right>{text("First or Given Name", person.firstName, (one, next) => { one.firstName = next; })}</Row>
+                <Row label="Middle Name(s)" right>{text("Middle Name(s)", person.middleNames, (one, next) => { one.middleNames = next; })}</Row>
+                <Row label={<b>B) Date of Birth</b>}>
+                  <div className="op-fl"><EV label={`${person.fullName}: Date of Birth`} kind="date" shown={paperDate(person.dateOfBirth)} value={person.dateOfBirth}
+                    write={(draft, next) => { theirs(draft).dateOfBirth = next; }} /><span className="op-hint">(DD-MMM-YYYY)</span></div>
+                </Row>
                 <Row label={<b>C) Place of Birth</b>}> </Row>
-                <Row label="Town or City of Birth" right><V>{person.townOfBirth}</V></Row>
-                <Row label="Country/Jurisdiction of Birth" right><V>{country(person.countryOfBirth)}</V></Row>
-                <CertAddressRows heading="D) Current Residence Address" value={person.residenceAddress} />
-                <CertAddressRows heading="E) Mailing Address" value={addressGiven(person.mailingAddress) ? person.mailingAddress : null} hint="(complete only if different from Section D)" />
+                <Row label="Town or City of Birth" right>{text("Town or City of Birth", person.townOfBirth, (one, next) => { one.townOfBirth = next; })}</Row>
+                <Row label="Country/Jurisdiction of Birth" right>
+                  <EV label={`${person.fullName}: Country of Birth`} kind="country" shown={country(person.countryOfBirth)} value={person.countryOfBirth}
+                    write={(draft, next) => { theirs(draft).countryOfBirth = next; }} />
+                </Row>
+                <CertAddressRows heading="D) Current Residence Address" value={person.residenceAddress} at={(draft) => theirs(draft).residenceAddress} />
+                <CertAddressRows heading="E) Mailing Address" value={addressGiven(person.mailingAddress) ? person.mailingAddress : null}
+                  hint="(complete only if different from Section D)" at={(draft) => theirs(draft).mailingAddress} />
               </tbody>
             </table>
-            <CertTax who="Controlling Person" rows={person.taxResidences} explanation={person.noTinExplanation} />
+            <CertTax who="Controlling Person" rows={person.taxResidences} explanation={person.noTinExplanation} at={theirs} />
             <div className="op-sec op-break" style={{ background: "var(--op-indigo)" }}>Part 3 &nbsp;Type of Controlling Person</div>
             <p className="op-t">Please provide the Controlling Person's status by ticking the appropriate box.</p>
             {controllerTypeGroups.map((group) => (
@@ -1125,13 +1303,23 @@ function EntityCertification({ application }: { application: FormApplication }) 
                 <div className="op-opts">{(Object.keys(group.types) as ControllerType[]).map(type)}</div>
               </div>
             ))}
-            <div className="op-other"><span>Other (please specify):</span><V>{person.type === "TRUST_OTHER" || person.type === "OTHER_EQUIVALENT" ? person.typeOther : ""}</V></div>
+            <div className="op-other"><span>Other (please specify):</span>
+              {text("Other type", edit || person.type === "TRUST_OTHER" || person.type === "OTHER_EQUIVALENT" ? person.typeOther : "",
+                (one, next) => { one.typeOther = next; })}
+            </div>
             <CertDeclaration part="Part 4  Declaration and Signature of Controlling Person" kind="controller" name={person.fullName?.trim() ?? ""} />
           </section>
         );
       })}
     </>
   );
+}
+
+/** A tick box drawn inside a sentence, which while it is being typed into takes a click. */
+function ECb({ on, pick }: { on: boolean; pick: (draft: FormApplication) => void }) {
+  const edit = useEditing();
+  if (!edit) return <Cb on={on} />;
+  return <button type="button" className="op-pick" aria-pressed={on} onClick={() => edit.change(pick)}><Cb on={on} /></button>;
 }
 
 /**
@@ -1149,10 +1337,11 @@ export function SelfCertificationPages({ application }: { application: FormAppli
     );
   }
   // A joint holder whose details were skipped has only a name, so there is nothing of theirs to show.
-  const holders = application.holders.filter((holder, index) => index === 0 || !holder.details.skipped);
+  const holders = application.holders.map((holder, index) => ({ holder, index }))
+    .filter(({ holder, index }) => index === 0 || !holder.details.skipped);
   return (
     <>
-      {holders.map((holder, index) => <HolderCertification key={index} holder={holder} />)}
+      {holders.map(({ holder, index }) => <HolderCertification key={index} holder={holder} index={index} />)}
       <CertGuide pages={INDIVIDUAL_CERT_GUIDE} definitions={INDIVIDUAL_CERT_DEFINITIONS} />
     </>
   );

@@ -29,6 +29,7 @@ import { PanelEdge } from "../../components/panel-edge";
 import { EntityParties } from "./entity-parties";
 import { LayoutStack, useViewLayout, type LayoutMeta } from "../layout/custom-view";
 import { formatDate, formatDateTime } from "../../lib/labels";
+import { rmNames } from "./relationship-managers";
 import {
   PROSPECT_PANEL_DEFAULT,
   PROSPECT_PANEL_NARROWEST,
@@ -180,7 +181,7 @@ export function ProspectPanel({ id, onClose, onEdit }: {
                 details: (
                   <dl className="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2 text-sm">
                     <Fact label="Reference">{row.reference}</Fact>
-                    <Fact label="Assigned to">{row.assignedTo?.fullName ?? <Muted>Nobody yet</Muted>}</Fact>
+                    <Fact label="Assigned to">{rmNames(row) || <Muted>Nobody yet</Muted>}</Fact>
                     <Fact label="Email">{row.email ?? <Muted>None given</Muted>}</Fact>
                     <Fact label="Phone">{row.phone ?? <Muted>None given</Muted>}</Fact>
                     <Fact label="Next follow up">

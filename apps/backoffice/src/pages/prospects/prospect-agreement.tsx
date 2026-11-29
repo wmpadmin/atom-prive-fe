@@ -1,5 +1,6 @@
 import { ApiError } from "@atomprive/api-client";
 import {
+  getGetOnboardingCaseQueryKey,
   getGetProspectAgreementQueryKey,
   getGetProspectQueryKey,
   getListProspectsQueryKey,
@@ -15,6 +16,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { toFormErrors } from "../../lib/api-errors";
 import { formatDateTime } from "../../lib/labels";
+import { copyAgreementIntoOnboarding, type CopyOutcome } from "./agreement-copy";
 import { AgreementSelfCertification, AgreementWord } from "./agreement-word";
 
 /**
@@ -24,6 +26,8 @@ import { AgreementSelfCertification, AgreementWord } from "./agreement-word";
  */
 export function ProspectAgreement({ prospectId, entity = false }: { prospectId: string; entity?: boolean }) {
   const agreement = useGetProspectAgreement<AgreementView, ApiError>(prospectId);
+  // What signing copied into the onboarding forms (27 Nov 2026), said once the Admin has signed.
+  const [copy, setCopy] = useState<CopyOutcome | null>(null);
   const view = agreement.data;
   if (agreement.isError) return <p className="text-sm text-red-700">The agreement couldn't be loaded.</p>;
   if (!view) return <p className="text-sm text-ink-muted">Loading the agreement…</p>;
@@ -57,7 +61,8 @@ export function ProspectAgreement({ prospectId, entity = false }: { prospectId: 
                 : "Signs on the portal, which comes later. Not needed for now."} />
           </ol>
         </section>
-        {view.mayAdminSign && <AdminSign prospectId={prospectId} />}
+        {view.mayAdminSign && <AdminSign prospectId={prospectId} entity={entity} onCopied={setCopy} />}
+        {copy && <CopyNote outcome={copy} prospectId={prospectId} entity={entity} onCopied={setCopy} />}
         {client && (
           <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">
             {/* Only the Admin signs for now (24 Nov 2026): "both" is said only once the client has signed too. */}
@@ -85,8 +90,56 @@ function Step({ done, label, said }: { done: boolean; label: string; said: strin
   );
 }
 
-/** The Admin's signature for the firm, drawn in the box; signing makes the prospect a client. */
-function AdminSign({ prospectId }: { prospectId: string }) {
+/**
+ * What signing copied into the onboarding forms: how many details, any the agreement holds in a way that could not be
+ * read (filled in on the onboarding form instead), or why nothing was copied, with a way to try again.
+ */
+function CopyNote({ outcome, prospectId, entity, onCopied }: {
+  outcome: CopyOutcome;
+  prospectId: string;
+  entity: boolean;
+  onCopied: (outcome: CopyOutcome) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  async function again() {
+    setBusy(true);
+    const next = await copyAgreementIntoOnboarding(prospectId, entity);
+    if (next.kind === "copied") void queryClient.invalidateQueries({ queryKey: getGetOnboardingCaseQueryKey(next.caseId) });
+    onCopied(next);
+    setBusy(false);
+  }
+  if (outcome.kind === "copied") {
+    return (
+      <div className="rounded-2xl border border-line bg-white px-5 py-3 text-sm">
+        <p className="font-semibold text-emerald-800">
+          {outcome.copied === 0 ? "Nothing to copy: the agreement's client details were blank."
+            : `${outcome.copied} ${outcome.copied === 1 ? "detail" : "details"} copied from the agreement into the onboarding forms.`}
+        </p>
+        <p className="mt-1 text-xs text-ink-muted">They can still be changed on the onboarding forms; the signed agreement stays as it is.</p>
+        {outcome.unread.length > 0 && (
+          <p className="mt-2 text-xs text-amber-800">Couldn't be read, so fill them in on the onboarding forms: {outcome.unread.join("; ")}.</p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <Alert tone={outcome.kind === "failed" ? "danger" : "warning"}>
+      {outcome.kind === "submitted" ? "The onboarding details were already submitted, so nothing was copied into them."
+        : outcome.kind === "no-case" ? "There are no onboarding details to copy into yet."
+        : <>The details couldn't be copied into the onboarding forms: {outcome.reason}{" "}
+            <button type="button" disabled={busy} onClick={() => void again()} className="font-semibold underline">
+              {busy ? "Copying…" : "Try again"}
+            </button></>}
+    </Alert>
+  );
+}
+
+/**
+ * The Admin's signature for the firm, drawn in the box; signing makes the prospect a client, and what the agreement holds
+ * is then copied into the onboarding forms (27 Nov 2026).
+ */
+function AdminSign({ prospectId, entity, onCopied }: { prospectId: string; entity: boolean; onCopied: (outcome: CopyOutcome) => void }) {
   const queryClient = useQueryClient();
   const [drawn, setDrawn] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,8 +148,12 @@ function AdminSign({ prospectId }: { prospectId: string }) {
     setBusy(true);
     setProblem(undefined);
     try {
-      queryClient.setQueryData(getGetProspectAgreementQueryKey(prospectId),
-        await signProspectAgreementAsAdmin(prospectId, { signature: drawn }));
+      const signed = await signProspectAgreementAsAdmin(prospectId, { signature: drawn });
+      // Copied before the signed agreement is shown, which takes this box away.
+      const copied = await copyAgreementIntoOnboarding(prospectId, entity);
+      if (copied.kind === "copied") void queryClient.invalidateQueries({ queryKey: getGetOnboardingCaseQueryKey(copied.caseId) });
+      onCopied(copied);
+      queryClient.setQueryData(getGetProspectAgreementQueryKey(prospectId), signed);
       void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(prospectId) });
       void queryClient.invalidateQueries({ queryKey: getListProspectsQueryKey().slice(0, 1) });
     } catch (caught) {
@@ -109,7 +166,10 @@ function AdminSign({ prospectId }: { prospectId: string }) {
   return (
     <section className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50/30 px-5 py-4">
       <h3 className="flex items-center gap-2 text-base font-bold"><PenLine aria-hidden="true" className="size-4" />Sign for the firm</h3>
-      <p className="text-xs text-ink-muted">Signing makes them a client: they move to All clients.</p>
+      <p className="text-xs text-ink-muted">
+        Signing makes them a client: they move to All clients, and the client details typed into the agreement are copied
+        into their onboarding forms.
+      </p>
       <SignaturePad onChange={setDrawn} />
       {problem && <Alert tone="danger">{problem}</Alert>}
       <Button className="w-full justify-center" disabled={busy || !drawn} onClick={() => void sign()}>

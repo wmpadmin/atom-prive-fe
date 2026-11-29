@@ -355,6 +355,47 @@ export function withoutEmptyPages(root: HTMLElement) {
 }
 
 /**
+ * The navy title boxes (the agreement's title, each Schedule's heading) as Word draws them (27 Nov 2026). Each is two
+ * or three paragraphs that share one border and one fill, and Word draws a run of such paragraphs as a single box,
+ * with the border's own space (6pt above and below, 8pt either side) inside it. The viewer drew each paragraph as a
+ * strip of its own, with white gaps between them and no room around the words, and left out the letter spacing of
+ * the small capitals over each title. Here a run of them is put into one box of that fill, the space between them
+ * kept inside it and the space after the last one kept below it.
+ */
+export function bannered(root: HTMLElement) {
+  const boxed = (element: Element | null): element is HTMLParagraphElement =>
+    element instanceof HTMLParagraphElement && element.style.backgroundColor !== "" && element.style.borderTopStyle !== "";
+  for (const first of [...root.querySelectorAll("p")]) {
+    if (!boxed(first) || first.parentElement?.classList.contains("agreement-banner")) continue;
+    const run: HTMLParagraphElement[] = [first];
+    for (let next = first.nextElementSibling; boxed(next) && next.style.backgroundColor === first.style.backgroundColor;
+      next = next.nextElementSibling) {
+      run.push(next);
+    }
+    const last = run[run.length - 1]!;
+    const box = document.createElement("div");
+    box.className = "agreement-banner";
+    box.style.backgroundColor = first.style.backgroundColor;
+    box.style.marginTop = first.style.marginTop;
+    box.style.marginBottom = last.style.marginBottom;
+    first.before(box);
+    for (const one of run) {
+      for (const property of ["background-color", "border-top", "border-right", "border-bottom", "border-left",
+        "margin-inline-start", "margin-inline-end", "margin-left", "margin-right"]) {
+        one.style.removeProperty(property);
+      }
+      // The small capitals over a title are spaced 1pt apart in the file; nothing else in the boxes is.
+      if (one.style.textTransform === "uppercase" || one.querySelector("span[style*='uppercase']")) {
+        one.style.letterSpacing = "1pt";
+      }
+      box.append(one);
+    }
+    first.style.marginTop = "0";
+    last.style.marginBottom = "0";
+  }
+}
+
+/**
  * Each marker in the drawn file made a field: a box to type into, or a tick box. Returns how many there are.
  * `changed` hears each change as it is made; a read-only agreement shows what was kept and takes no typing.
  */

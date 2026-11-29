@@ -1,23 +1,15 @@
 import { ApiError } from "@atomprive/api-client";
 import { useGetProspect, type ProspectDetail } from "@atomprive/api-client/backoffice";
-import { cn, StaffAvatar } from "@atomprive/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { cn } from "@atomprive/ui";
 import {
   ArrowLeft, Bookmark, CalendarDays, ChartNoAxesColumn, FileText, Info, Mail, NotebookPen, Pencil,
-  FolderOpen, Landmark, Signature, Users, X, type LucideIcon,
+  FolderOpen, Landmark, Signature, Users, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { countryName } from "../../lib/countries";
 import { formatDateTime } from "../../lib/labels";
-import { AssignOperationsDialog } from "../clients/assign-operations-dialog";
-import {
-  OPERATIONS_KEY,
-  operationsNotice,
-  removeOperationsFromProspect,
-  useOperationsAssigned,
-} from "../clients/operations-assignments";
 import { ProspectPipeline } from "./next-step";
 import { CallNotes } from "./call-notes";
 import { EntityParties } from "./entity-parties";
@@ -28,6 +20,7 @@ import { ProspectWealth } from "./prospect-wealth";
 import { ProspectForm } from "./prospect-form";
 import { LOST_REASONS, OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
 import { EmailBox, LogFollowUp, LostDialog, Muted, Reopen } from "./prospect-panel";
+import { rmNames, rmsOf } from "./relationship-managers";
 
 type Tab = "details" | "holders" | "people" | "documents" | "wealth" | "agreement" | "call-notes" | "email";
 
@@ -112,10 +105,9 @@ export function ProspectPage() {
                 <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", STATUS_PILLS[row.status])}>{STATUS_LABELS[row.status]}</span>
               </h1>
               <p className="mt-1.5 text-ink-soft">
-                {[entity ? "Entity" : "Individual", row.source ? SOURCE_LABELS[row.source] : null, row.assignedTo ? row.assignedTo.fullName : "No RM yet"]
+                {[entity ? "Entity" : "Individual", row.source ? SOURCE_LABELS[row.source] : null, rmNames(row) || "No RM yet"]
                   .filter(Boolean).join(" • ")}
               </p>
-              <OperationsLine prospect={row} />
             </div>
           </div>
           {/* All alike: none of them is the obvious next step for every prospect. The one that is open is marked. */}
@@ -171,7 +163,7 @@ export function ProspectPage() {
                 <Row label="Client type">{entity ? "Entity" : "Individual"}</Row>
                 {row.source && <Row label="Source">{SOURCE_LABELS[row.source]}</Row>}
                 {detail.referredBy && <Row label="Referred by">{detail.referredBy}</Row>}
-                <Row label="Relationship manager">{row.assignedTo?.fullName ?? <Muted>Nobody yet</Muted>}</Row>
+                <Row label={rmsOf(row).length > 1 ? "Relationship managers" : "Relationship manager"}>{rmNames(row) || <Muted>Nobody yet</Muted>}</Row>
                 <Row label="Email">{row.email ?? <Muted>None given</Muted>}{row.doNotEmail && <span className="ml-2 text-xs text-ink-muted">· asked not to be emailed</span>}</Row>
                 <Row label="Phone">{row.phone ?? <Muted>None given</Muted>}</Row>
                 <Row label="Country">{row.country ? countryName(row.country) : <Muted>Not said</Muted>}</Row>
@@ -247,63 +239,4 @@ function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
   return (words[0] ?? "?").slice(0, 3).toUpperCase();
-}
-
-/**
- * Who in Operations looks after the prospect (26 Nov 2026), carried over to the client it becomes. The Head of
- * Operations, or an Admin, takes a person off with ✕ and adds people with + Assign Ops; everyone else reads it.
- */
-function OperationsLine({ prospect }: { prospect: { id: string; fullName: string } }) {
-  const queryClient = useQueryClient();
-  const assigned = useOperationsAssigned({ prospectIds: [prospect.id] });
-  const people = assigned.data?.prospects[prospect.id] ?? [];
-  const mayAssign = assigned.data?.mayAssign ?? false;
-  const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const remove = useMutation<void, ApiError, string>({
-    mutationFn: (staffId) => removeOperationsFromProspect(prospect.id, staffId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }),
-  });
-  if (!assigned.data) return null;
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-ink-muted">Operations:</span>
-      {people.length === 0 && <span className="text-ink-muted">Not assigned</span>}
-      {people.map((one) => (
-        <span key={one.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas py-0.5 pr-2 pl-0.5 font-semibold">
-          <StaffAvatar name={one.fullName} photo={one.photo} className="size-5 text-3xs" />
-          {one.fullName}
-          {mayAssign && (
-            <button
-              type="button"
-              aria-label={`Take ${one.fullName} off this prospect`}
-              title={`Take ${one.fullName} off this prospect`}
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(one.id)}
-              className="text-ink-muted hover:text-danger"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          )}
-        </span>
-      ))}
-      {mayAssign && (
-        <button type="button" onClick={() => setAdding(true)} className="text-xs font-semibold text-primary-700 hover:underline">
-          + Assign Ops
-        </button>
-      )}
-      {remove.isError && <span className="text-xs text-danger">{remove.error.message}</span>}
-      {notice && <span className="text-xs text-emerald-700" role="status">{notice}</span>}
-      <AssignOperationsDialog
-        open={adding}
-        records={[{ id: prospect.id, fullName: prospect.fullName, people }]}
-        kind="prospect"
-        onClose={() => setAdding(false)}
-        onAssigned={(result) => {
-          setAdding(false);
-          setNotice(operationsNotice(result));
-        }}
-      />
-    </div>
-  );
 }

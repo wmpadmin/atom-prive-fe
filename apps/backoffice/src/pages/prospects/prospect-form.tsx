@@ -14,7 +14,17 @@ import {
   type ProspectRequest,
   type ProspectRequestSource,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, cn, DateInput, Dialog, Field, SelectInput, TextArea, TextInput } from "@atomprive/ui";
+import { Alert, Button, cn, DateInput, Dialog, Field, TextArea, TextInput } from "@atomprive/ui";
+import {
+  assignOperations,
+  OPERATIONS_KEY,
+  operationsChanges,
+  removeOperationsFromProspect,
+  useOperationsAssigned,
+} from "../clients/operations-assignments";
+import { OperationsPicker } from "../clients/operations-picker";
+import { StaffPicker } from "../clients/staff-picker";
+import { rmsOf, type AssigneeChoice } from "./relationship-managers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { saveStaged, StagedParties, type StagedParty } from "./entity-parties";
@@ -31,7 +41,8 @@ type Draft = {
   /** Empty until chosen: a draft may be kept without it (22 Nov 2026). */
   source: NonNullable<ProspectRequestSource> | "";
   referredBy: string;
-  assignedTo: string;
+  /** Every relationship manager on them, in order, the first leading (29 Nov 2026). */
+  relationshipManagers: string[];
   nextFollowUp: string;
   notes: string;
   doNotEmail: boolean;
@@ -47,7 +58,7 @@ function draftOf(detail: ProspectDetail | null, me: string | null): Draft {
     country: prospect?.country ?? "",
     source: prospect?.source ?? "",
     referredBy: detail?.referredBy ?? "",
-    assignedTo: prospect?.assignedTo?.id ?? me ?? "",
+    relationshipManagers: prospect ? rmsOf(prospect).map((one) => one.id) : me ? [me] : [],
     nextFollowUp: prospect?.nextFollowUp ?? "",
     notes: detail?.notes ?? "",
     doNotEmail: prospect?.doNotEmail ?? false,
@@ -59,7 +70,8 @@ function draftOf(detail: ProspectDetail | null, me: string | null): Draft {
  * always starts from the prospect as they are now. The full details are asked for when they
  * are converted, on the onboarding form, and not before.
  *
- * @param onlyMine a relationship manager adds prospects for themselves, so "Assigned to" is them and fixed
+ * @param onlyMine a relationship manager adds prospects for themselves: they are always one of its relationship
+ * managers, and may add colleagues beside them (29 Nov 2026)
  */
 export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: {
   open: boolean;
@@ -74,11 +86,12 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   const user = useStaffUser();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const assignees = useListProspectAssignees({ query: { enabled: open && !onlyMine } });
+  const assignees = useListProspectAssignees({ query: { enabled: open } });
+  const choices = (assignees.data ?? []) as AssigneeChoice[];
   // Added by someone who is a relationship manager themselves: they are its RM until changed (23 Nov 2026).
-  const iAmAnRm = !editing && (assignees.data ?? []).some((one) => one.id === me);
+  const iAmAnRm = !editing && choices.some((one) => one.id === me);
   useEffect(() => {
-    if (iAmAnRm) setDraft((was) => (was.assignedTo ? was : { ...was, assignedTo: me }));
+    if (iAmAnRm) setDraft((was) => (was.relationshipManagers.length > 0 ? was : { ...was, relationshipManagers: [me] }));
   }, [iAmAnRm, me]);
 
   // Asked as they type, so a lead who is already a client — or already a prospect — is caught before saving.
@@ -88,6 +101,21 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
     { email: email || undefined, phone: phone || undefined, except: editing?.prospect.id },
     { query: { enabled: open && (email.length > 4 || phone.replace(/\D/g, "").length > 6) } },
   );
+
+  // Who in Operations looks after them (29 Nov 2026): chosen here by the Head of Operations or the Admin, greyed for
+  // anyone else. A new prospect sends them with itself; an edit adds and takes off people once it is saved.
+  const ops = useOperationsAssigned({ prospectIds: editing ? [editing.prospect.id] : [] }, open);
+  const mayChooseOps = ops.data?.mayAssign ?? false;
+  const opsNow = editing ? (ops.data?.prospects[editing.prospect.id] ?? []).map((one) => one.id) : [];
+  const [chosenOps, setChosenOps] = useState<string[] | null>(null);
+  const opsShown = chosenOps ?? opsNow;
+  const keepOps = async (prospectId: string) => {
+    if (!mayChooseOps || chosenOps === null) return;
+    const { added, removed } = operationsChanges(opsNow, chosenOps);
+    if (added.length > 0) await assignOperations({ prospectIds: [prospectId], staffIds: added });
+    for (const one of removed) await removeOperationsFromProspect(prospectId, one);
+    void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+  };
 
   // An entity's people, held here until the prospect exists, then saved onto it (22 Nov 2026).
   const [staged, setStaged] = useState<StagedParty[]>([]);
@@ -124,7 +152,17 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
     setProblem(error.problem?.errors ? null : error.message);
   };
   const add = useAddProspect<ApiError>({ mutation: { onSuccess: (detail) => void saved(detail), onError: failed } });
-  const update = useUpdateProspect<ApiError>({ mutation: { onSuccess: afterSave, onError: failed } });
+  const update = useUpdateProspect<ApiError>({ mutation: {
+    onSuccess: async (detail) => {
+      try {
+        await keepOps(detail.prospect.id);
+      } catch (caught) {
+        window.alert(`${detail.prospect.fullName} was saved, but the Operations people couldn't be: ${caught instanceof ApiError ? caught.message : "try again"}.`);
+      }
+      afterSave(detail);
+    },
+    onError: failed,
+  } });
   const busy = add.isPending || update.isPending || savingPeople;
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((was) => ({ ...was, [key]: value }));
@@ -132,6 +170,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   // Another prospect with the same email or phone is asked about once, at saving; an existing client is refused.
   const [askedAboutClash, setAskedAboutClash] = useState<"asking" | "yes" | null>(null);
   const requestOf = (): ProspectRequest => ({
+      // A new prospect's Operations people go with it (read by cast until the API client is next generated).
+      ...(!editing && mayChooseOps && opsShown.length > 0 ? { operations: opsShown } : {}),
       fullName: draft.fullName,
       clientType: draft.clientType,
       email: email || null,
@@ -139,7 +179,9 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       country: draft.country || null,
       source: draft.source || null,
       referredBy: draft.referredBy.trim() || null,
-      assignedTo: draft.assignedTo || null,
+      // Every one of them, the first leading (read by cast until the API client is next generated).
+      ...{ relationshipManagers: draft.relationshipManagers },
+      assignedTo: draft.relationshipManagers[0] ?? null,
       nextFollowUp: draft.nextFollowUp || null,
       notes: draft.notes.trim() || null,
       doNotEmail: draft.doNotEmail,
@@ -248,18 +290,27 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
         )}
 
         {/* Source and Referred by are no longer asked (23 Nov 2026); an RM adding one is its relationship manager. */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="prospect-assigned" label="Relationship manager" error={errors.assignedTo}>
-            {onlyMine ? (
-              <TextInput id="prospect-assigned" value={`${user.fullName} (you)`} disabled />
-            ) : (
-              <SelectInput id="prospect-assigned" value={draft.assignedTo} onChange={(event) => set("assignedTo", event.target.value)}>
-                <option value="">Nobody yet</option>
-                {(assignees.data ?? []).map((one) => (
-                  <option key={one.id} value={one.id}>{one.fullName} ({one.role})</option>
-                ))}
-              </SelectInput>
-            )}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field id="prospect-assigned" label="Relationship managers" error={errors.relationshipManagers ?? errors.assignedTo}>
+            <StaffPicker
+              id="prospect-assigned"
+              label="Relationship managers"
+              people={choices.map((one) => ({
+                id: one.id,
+                fullName: one.fullName,
+                photo: one.photo,
+                note: `${one.role === "Operations" ? "Operations · " : ""}${one.prospects ?? 0} ${one.prospects === 1 ? "prospect" : "prospects"}`,
+              }))}
+              loading={assignees.isPending ? "Loading relationship managers…" : null}
+              none="Nobody to choose yet."
+              value={draft.relationshipManagers}
+              onChange={(value) => set("relationshipManagers", value)}
+              locked={onlyMine ? me : undefined}
+            />
+          </Field>
+          <Field id="prospect-operations" label="Operations" error={errors.operations}
+            hint={mayChooseOps ? undefined : "Chosen by the Head of Operations."}>
+            <OperationsPicker id="prospect-operations" value={opsShown} onChange={setChosenOps} disabled={!mayChooseOps} />
           </Field>
           <Field id="prospect-next" label="Next follow up">
             <DateInput
