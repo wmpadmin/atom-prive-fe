@@ -8,7 +8,7 @@ interface DialogProps {
    * in columns that are themselves tables, where the narrower one leaves a name and its figure fighting
    * over the same few inches.
    */
-  size?: "md" | "lg" | "xl" | "2xl";
+  size?: "md" | "lg" | "lg-wide" | "xl" | "2xl";
   /**
    * Hold it at its full height whatever is in it. For a dialog somebody steps through, where one step is
    * long and the next is short: left to its content it grows and shrinks under the cursor, and the button
@@ -21,7 +21,7 @@ interface DialogProps {
   children: ReactNode;
 }
 
-const WIDTHS = { md: "max-w-lg", lg: "max-w-3xl", xl: "max-w-5xl", "2xl": "max-w-7xl" } as const;
+const WIDTHS = { md: "max-w-lg", lg: "max-w-3xl", "lg-wide": "max-w-4xl", xl: "max-w-5xl", "2xl": "max-w-7xl" } as const;
 
 /** Modal built on the native dialog element: focus trapping, Escape and the backdrop come for free. */
 export function Dialog({ open, size = "md", tall, title, description, onClose, children }: DialogProps) {

@@ -3,6 +3,7 @@ import {
   useListProspects,
   type ListProspectsStatusItem,
   type ProspectDetail,
+  type StaffMember,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, IconButton, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { Mail, UsersRound } from "lucide-react";
@@ -21,6 +22,7 @@ import { StaffStack } from "../clients/staff-stack";
 import { ListReportButton, saidFilters } from "../layout/list-report";
 import { everyPage, toCsv } from "../layout/list-rows";
 import { ProspectForm } from "./prospect-form";
+import { rmsOf } from "./relationship-managers";
 import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
 
 type StatusFilter = "OPEN" | ListProspectsStatusItem;
@@ -147,7 +149,7 @@ export function ProspectiveClientsPage() {
           ["Reference", "Name", "Type", "Email", "Phone", "Source", "Assigned to", "Next follow-up", "Overdue", "Status"],
           (await everyPage(async (at) => { const one = await listProspects({ ...asked, page: at, size: 100 }); return { items: one.items, totalItems: one.total }; })).map((row) => [
             row.reference, row.fullName, row.clientType === "ENTITY" ? "Entity" : "Individual", row.email ?? "", row.phone ?? "", row.source ? SOURCE_LABELS[row.source] : "",
-            row.assignedTo?.fullName ?? "", row.nextFollowUp ? formatDate(row.nextFollowUp) : "", row.overdue ? "Yes" : "No", STATUS_LABELS[row.status],
+            rmsOf(row).map((one) => one.fullName).join(", "), row.nextFollowUp ? formatDate(row.nextFollowUp) : "", row.overdue ? "Yes" : "No", STATUS_LABELS[row.status],
           ]),
         )} filters={saidFilters({
           Status: tab === "OPEN" ? (status === "OPEN" ? "Open" : STATUS_LABELS[status]) : tab === "ALL" ? "All" : tab === "COMPLIANCE" ? "With Compliance" : STATUS_LABELS[tab],
@@ -313,7 +315,7 @@ export function ProspectiveClientsPage() {
               <td className="px-4 py-3">{row.source ? SOURCE_LABELS[row.source] : <span className="text-ink-muted">—</span>}</td>
             )}
             {show("assigned") && (
-              <td className="px-4 py-3">{row.assignedTo?.fullName ?? <span className="text-ink-muted">Nobody yet</span>}</td>
+              <td className="px-4 py-3"><RmCell people={rmsOf(row)} /></td>
             )}
             {show("operations") && (
               <td className="px-4 py-3">
@@ -414,3 +416,17 @@ const COMPLIANCE_LABELS: Record<string, string> = {
   REJECTED: "Rejected",
   APPROVED: "Approved",
 };
+
+/** A prospect's relationship managers on the list (29 Nov 2026): their faces, the first one's name and how many more. */
+function RmCell({ people }: { people: StaffMember[] }) {
+  if (people.length === 0) return <span className="text-ink-muted">Nobody yet</span>;
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <StaffStack people={people} desk="relationship managers" />
+      <span>
+        {people[0]!.fullName}
+        {people.length > 1 && <span className="text-ink-muted"> +{people.length - 1}</span>}
+      </span>
+    </span>
+  );
+}

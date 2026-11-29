@@ -73,3 +73,8 @@ export function operationsNotice({ assigned, unchanged }: OperationsAssignOutcom
   const added = assigned === 1 ? "1 assignment added" : `${assigned} assignments added`;
   return unchanged > 0 ? `${added}; ${unchanged} already in place.` : `${added}. Each person has been emailed.`;
 }
+
+/** What changed between who looked after them and who is ticked now. */
+export function operationsChanges(before: string[], after: string[]) {
+  return { added: after.filter((one) => !before.includes(one)), removed: before.filter((one) => !after.includes(one)) };
+}

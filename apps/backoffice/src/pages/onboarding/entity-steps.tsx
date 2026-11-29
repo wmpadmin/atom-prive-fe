@@ -577,7 +577,7 @@ export function CertAddress({ at, value, onChange, field, optional }: { at: stri
       <TextField id={`${at}line1`} label="Address Line 1" value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} />
       <TextField id={`${at}line2`} label="Address Line 2" value={value.line2} onChange={(line2) => set({ line2 })} field={field} optional />
       <TextField id={`${at}city`} label="City/Town" value={value.city} onChange={(city) => set({ city })} field={field} optional={optional} />
-      <TextField id={`${at}state`} label="Province/State/County" value={value.state} onChange={(state) => set({ state })} field={field} optional />
+      <TextField id={`${at}state`} label="Province/State/County" value={value.state} onChange={(state) => set({ state })} field={field} optional={optional} />
       <TextField id={`${at}postalCode`} label="Postal Code/ZIP Code" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
       <CountryField id={`${at}country`} label="Country/Jurisdiction" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
     </>

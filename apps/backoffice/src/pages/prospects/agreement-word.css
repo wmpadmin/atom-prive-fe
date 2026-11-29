@@ -6,6 +6,10 @@
 .agreement-paper .docx-wrapper { background: transparent !important; padding: 10px !important; }
 .agreement-paper .docx-wrapper > section.docx { box-shadow: 0 6px 20px -10px rgb(15 23 42 / 0.35); margin-bottom: 14px !important; }
 
+/* A navy title box as Word draws it: one box for its paragraphs, the border's space inside it (6pt by 8pt). */
+.agreement-paper .agreement-banner { padding: 6pt 8.5pt; }
+.agreement-paper .agreement-banner > p { margin-left: 0 !important; margin-right: 0 !important; }
+
 /* The clause numbers are written in from the file's own lists (agreement-docx.ts), so the viewer's are not drawn. */
 .agreement-paper p.agreement-numbered::before { content: none !important; }
 .agreement-num { white-space: pre; }
@@ -28,3 +32,15 @@
 .agreement-cert .op-doc { background: #fff; width: 100%; max-width: 182mm; margin: 0 auto; padding: 24px 26px;
   box-shadow: 0 6px 20px -10px rgb(15 23 42 / 0.35); }
 .agreement-cert .op-doc > section + section { margin-top: 28px; padding-top: 20px; border-top: 2px dashed #cbd5e1; }
+
+/* The self-certification typed into in place (27 Nov 2026): each line a light-blue box, as the agreement's fields are. */
+.agreement-cert .op-edit {
+  display: block; width: 100%; min-height: 20px; border: 0; border-bottom: 1px dashed #93c5fd; border-radius: 3px 3px 0 0;
+  background: #eaf2ff; padding: 1px 4px; font: inherit; font-weight: 600; color: #0f172a; outline: none;
+}
+.agreement-cert .op-edit:focus { background: #fff; outline: 2px solid #2563eb; }
+.agreement-cert textarea.op-edit { resize: vertical; min-height: 34px; }
+.agreement-cert input.op-ins.op-edit { display: inline-block; width: 14em; text-align: left; }
+.agreement-cert td > .op-edit { margin: 0; }
+.agreement-cert .op-pick { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.agreement-cert .op-pick:hover .op-cb, .agreement-cert .op-pick:focus-visible .op-cb { outline: 2px solid #93c5fd; outline-offset: 1px; }

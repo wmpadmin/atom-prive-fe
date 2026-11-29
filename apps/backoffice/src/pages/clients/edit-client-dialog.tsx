@@ -1,4 +1,4 @@
-import type { ApiError } from "@atomprive/api-client";
+import { ApiError } from "@atomprive/api-client";
 import {
   getGetClientKycFileQueryKey,
   getGetCustomerQueryKey,
@@ -9,6 +9,14 @@ import {
   type CustomerRow,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, describedBy, Dialog, Field, Note, TextInput } from "@atomprive/ui";
+import {
+  assignOperations,
+  OPERATIONS_KEY,
+  operationsChanges,
+  removeOperationsFromClient,
+  useOperationsAssigned,
+} from "./operations-assignments";
+import { OperationsPicker } from "./operations-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAddressSuggestions } from "../../components/address-suggestions";
@@ -17,9 +25,7 @@ import { SuggestInput, type Offered } from "../../components/suggest-input";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { PhotoField } from "../../components/photo-field";
 import { noErrors, toFormErrors, type FormErrors } from "../../lib/api-errors";
-import { formatDate } from "../../lib/labels";
 import { mobileNumberMessage } from "../../lib/mobile-numbers";
-import { clientKindLabels, kycStatusLabels } from "./client-labels";
 
 type Client = CustomerDetail["client"];
 
@@ -38,10 +44,9 @@ interface EditClientDialogProps {
  * alone. A changed address is a move — it is part of the client's KYC — so the new proof of address is asked
  * for the moment the address is touched, and the two are sent and recorded together.
  *
- * <p>The rest of the record is here too, shown as it stands rather than hidden, so whoever opens this can see
- * the whole file and see which parts of it a correction does not touch. Those are not details somebody typed
- * in: they are what the firm concluded from the client's papers, and what the documents already signed, the
- * timeline and the regulator all read back.
+ * <p>The client code, the account held, the date registered and the KYC standing are no longer repeated here
+ * (29 Nov 2026), nor the address's second line: the form is what can be changed, and the rest is on the client's
+ * own page.
  */
 export function EditClientDialog({ client, onClose, onSaved }: EditClientDialogProps) {
   return (
@@ -50,7 +55,8 @@ export function EditClientDialog({ client, onClose, onSaved }: EditClientDialogP
       onClose={onClose}
       // Wide, because the whole of a client's details is a long form in a narrow column: the address alone is
       // six boxes, and a form that has to be scrolled to be read is a form whose end nobody reads.
-      size="lg"
+      // A little wider again (29 Nov 2026).
+      size="lg-wide"
       title="Edit client"
       description="Changes are recorded on the client's timeline with your name."
     >
@@ -75,6 +81,12 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
     country: client.address.country ?? "",
   }));
   const [errors, setErrors] = useState<FormErrors>(noErrors);
+  // Who in Operations looks after them (29 Nov 2026): changed here by the Head of Operations or the Admin, greyed for
+  // anyone else; kept once the rest of the form is saved.
+  const ops = useOperationsAssigned({ customerIds: [client.id] });
+  const mayChooseOps = ops.data?.mayAssign ?? false;
+  const opsNow = (ops.data?.clients[client.id] ?? []).map((one) => one.id);
+  const [chosenOps, setChosenOps] = useState<string[] | null>(null);
 
   // Touching the address is somebody saying the client has moved, and a move is the one change here that the
   // firm has to see a paper for. So the question appears the moment it is true, and not before.
@@ -85,6 +97,16 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
   const save = useUpdateClient<ApiError>({
     mutation: {
       onSuccess: async (saved) => {
+        if (mayChooseOps && chosenOps !== null) {
+          const { added, removed } = operationsChanges(opsNow, chosenOps);
+          try {
+            if (added.length > 0) await assignOperations({ customerIds: [saved.client.id], staffIds: added });
+            for (const one of removed) await removeOperationsFromClient(saved.client.id, one);
+          } catch (caught) {
+            window.alert(`Saved, but the Operations people couldn't be: ${caught instanceof ApiError ? caught.message : "try again"}.`);
+          }
+          void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+        }
         queryClient.setQueryData(getGetCustomerQueryKey(saved.client.id), saved);
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() }),
@@ -142,12 +164,13 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
         {/* Shown, not offered. What the firm calls a client and the address they sign in with came off
             their application and their papers; this screen changes how the firm reaches them and where they
             live, and nothing about who they are. */}
-        <div className="flex flex-wrap items-center gap-5 rounded-xl bg-slate-50 px-4 py-3 sm:col-span-2">
-          <ClientPhotoField client={client} />
+        {/* Who they are on the left, their photograph on the right (29 Nov 2026). */}
+        <div className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-slate-50 px-4 py-3 sm:col-span-2">
           <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <Fixed label="Full name">{client.fullName}</Fixed>
             <Fixed label="Email">{client.email ?? "Not on the file"}</Fixed>
           </div>
+          <ClientPhotoField client={client} />
         </div>
       </div>
 
@@ -155,7 +178,6 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
         <h3 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">Where they live</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <Line id="line1" label="Address Line 1" placeholder="House or flat number and street" value={address.line1} onChange={(line1) => set({ line1 })} error={errors.fields.line1} wholeRow />
-          <Line id="line2" label="Address Line 2" placeholder="Building, area or district" value={address.line2} onChange={(line2) => set({ line2 })} error={errors.fields.line2} wholeRow />
         </div>
         {/* The country first, as on the onboarding form: its states are offered once it is chosen, then the
             state's towns, then the town's postal codes. A new country starts the rest again. */}
@@ -176,8 +198,9 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
             error={errors.fields.postalCode} offered={offered.postalCodes}
             placeholder={offered.lookingUpPostalCodes ? "Looking up postal codes…" : offered.postalCodes.length > 0 ? "Choose or type the postal code" : undefined} />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="phone" label="Mobile" error={errors.fields.phone} hint="How the firm reaches the client.">
+        {/* Mobile and Operations share a row, half each (29 Nov 2026). */}
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+          <Field id="phone" label="Mobile" error={errors.fields.phone}>
             <MobileNumberInput
               {...describedBy("phone", errors.fields.phone)}
               id="phone"
@@ -185,6 +208,9 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
               onChange={setPhone}
               onBlur={() => setErrors((was) => ({ ...was, fields: withOne(was.fields, "phone", phone && mobileNumberMessage(phone)) }))}
             />
+          </Field>
+          <Field id="client-operations" label="Operations" hint={mayChooseOps ? undefined : "Chosen by the Head of Operations."}>
+            <OperationsPicker id="client-operations" value={chosenOps ?? opsNow} onChange={setChosenOps} disabled={!mayChooseOps} />
           </Field>
         </div>
         {moved && (
@@ -208,22 +234,6 @@ function Details({ client, onClose, onSaved }: { client: Client } & Omit<EditCli
         )}
       </section>
 
-      <div className="rounded-xl border border-line bg-canvas px-4 py-3">
-        <dl className="flex flex-wrap gap-x-6 gap-y-2">
-          <Fixed label="Client code">
-            <span className="font-mono text-xs">{client.code}</span>
-          </Fixed>
-          <Fixed label="Account held">{clientKindLabels[client.clientType]}</Fixed>
-          <Fixed label="Registered">{formatDate(client.registeredAt)}</Fixed>
-          <Fixed label="KYC documents">{kycStatusLabels[client.kycStatus]}</Fixed>
-        </dl>
-        {/* None of this was typed in. The codes are quoted on every document already on file; the
-            application settled what kind of account it is; the KYC moves when Compliance decide on one. */}
-        <Note className="mt-2">
-          Fixed on this file: these came off the client's application and their papers, so nothing here reaches
-          them. KYC moves when Compliance decide on one.
-        </Note>
-      </div>
 
       <div className="flex justify-end gap-3">
         <Button variant="ghost" onClick={onClose} disabled={save.isPending}>
@@ -318,9 +328,10 @@ function ClientPhotoField({ client }: { client: CustomerRow }) {
   });
 
   return (
-    <div>
+    <div className="text-right">
       <PhotoField
         stacked
+        className="items-end"
         kind="client"
         name={client.fullName}
         photo={client.photo ?? null}
