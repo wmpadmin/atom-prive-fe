@@ -144,6 +144,14 @@ function useOverviewFacts(detail: CustomerDetail) {
   const gainedShare =
     attribution.data && gained !== null && attribution.data.opening > 0 ? (gained / attribution.data.opening) * 100 : null;
   const holder = application?.holders?.find((one) => one.fullName === client.fullName) ?? application?.holders?.[0] ?? null;
+  // An entity's own line where it has one; otherwise every country on the self-certification, the holder's for a person
+  // (1 Dec 2026).
+  const taxResidences = application?.entity
+    ? application.entity.selfCertification?.taxResidences
+    : holder?.details?.taxResidences;
+  const taxResidency = application?.entity?.taxResidency
+    ? countryName(application.entity.taxResidency)
+    : (taxResidences ?? []).flatMap((one) => (one.country ? [countryName(one.country)] : [])).join(", ") || null;
   const me = family.find((one) => one.id === client.id);
   const linked = new Set([...family.map((one) => one.id), ...client.heldWith.map((one) => one.id)]);
   linked.delete(client.id);
@@ -168,7 +176,7 @@ function useOverviewFacts(detail: CustomerDetail) {
   const accounts = banks.data ?? [];
   return {
     today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile,
-    documents, accounts, kyc, forms, banks, application, riskReview: review.data ?? null,
+    documents, accounts, kyc, forms, banks, application, taxResidency, riskReview: review.data ?? null,
   };
 }
 
@@ -215,7 +223,7 @@ export function ClientOverviewTab({
   const facts = useOverviewFacts(detail);
   const { today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile } = facts;
   const riskReview = facts.riskReview;
-  const { documents, accounts, kyc, forms, banks, application } = facts;
+  const { documents, accounts, kyc, forms, banks, taxResidency } = facts;
   const [range, setRange] = useState<Range>("YTD");
   const ranged = useGetClientOverview<ClientOverview, ApiError>(
     client.id,
@@ -384,7 +392,7 @@ export function ClientOverviewTab({
             {holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null}
           </Fact>
           <Fact label="Nationality">{holder?.nationality ? countryName(holder.nationality) : null}</Fact>
-          <Fact label="Tax residency">{application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null}</Fact>
+          <Fact label="Tax residency">{taxResidency}</Fact>
           <Fact label="Email">{client.email}</Fact>
           <Fact label="Mobile">{formatMobileNumber(client.phone)}</Fact>
           <Fact label="Address">{oneLine(client.address)}</Fact>
@@ -911,7 +919,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { client, advisors, portfolioManagers, family, familyGroup, activity, onboarding } = detail;
-  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, riskProfile, documents, accounts, application } = facts;
+  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, riskProfile, documents, accounts, taxResidency } = facts;
 
   const make = async (as: "PDF" | "EXCEL") => {
     setBusy(as);
@@ -943,7 +951,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
             ["Client type", clientTypeLabels[client.type]],
             ["Date of birth", holder?.dateOfBirth ? formatDate(holder.dateOfBirth) : null],
             ["Nationality", holder?.nationality ? countryName(holder.nationality) : null],
-            ["Tax residency", application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null],
+            ["Tax residency", taxResidency],
             ["Email", client.email],
             ["Mobile", formatMobileNumber(client.phone)],
             ["Address", oneLine(client.address)],
@@ -1036,7 +1044,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
               pair("Full name", client.fullName), pair("Client code", client.code), pair("Client type", clientTypeLabels[client.type]),
               pair("Date of birth", holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null),
               pair("Nationality", holder?.nationality ? countryName(holder.nationality) : null),
-              pair("Tax residency", application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null),
+              pair("Tax residency", taxResidency),
               pair("Email", client.email), pair("Mobile", formatMobileNumber(client.phone)), pair("Address", oneLine(client.address)),
             ] },
             { ...empty, title: "Asset allocation", place: "MIDDLE",
