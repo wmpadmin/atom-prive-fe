@@ -223,12 +223,12 @@ export function writesProposals(user: StaffProfile) {
  *
  * <p>A relationship manager is kept off the directory of every client — theirs are under My clients — so a link that
  * always said /clients would bounce them away from their own client's file. A portfolio manager is kept off it too,
- * and does not have a servicing file to be sent to at all: their work on a client is the portfolio, so that is the
- * client as they know one.
+ * and does not have a servicing file to be sent to at all: their work on a client is the Client workspace (1 Dec 2026, when
+ * the old portfolio page was taken away), so that is the client as they know one.
  */
 export function clientFileHref(user: { activeRole?: string | null }, clientId: string) {
   if (user.activeRole === "ADVISOR") return `/my-clients/${clientId}`;
-  if (user.activeRole === "PORTFOLIO_MANAGER") return `/portfolio-clients/${clientId}`;
+  if (user.activeRole === "PORTFOLIO_MANAGER") return `/client-workspace/${clientId}`;
   return `/clients/${clientId}`;
 }
 

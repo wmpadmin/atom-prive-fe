@@ -330,7 +330,7 @@ export function ProposalPage() {
           }
         : cameFrom === "portfolio" && startedFor
           ? {
-              to: `/portfolio-clients/${startedFor}`,
+              to: clientFileHref(user, startedFor),
               label: `Back to ${startedForClient.data?.client.fullName ?? "the client"}`,
             }
           : { to: "/proposals", label: "Back to sent proposals" };

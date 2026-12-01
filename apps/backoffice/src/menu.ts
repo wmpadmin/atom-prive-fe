@@ -94,8 +94,6 @@ function livesHere(path: string, search: string, shared: RegExp, claimedBy: stri
   return shared.test(path) && !claimedBy.includes(openedFrom(search) ?? "");
 }
 
-const A_PORTFOLIO = /^\/portfolio-clients\/[^/]+$/;
-
 const A_PROPOSAL = /^\/proposals\/[^/]+$/;
 
 /**
@@ -279,7 +277,7 @@ const allNavigation: {
   {
     to: "/drift",
     label: "Drift & deviations",
-    at: (path, search) => path === "/drift" || ownsSharedScreen(path, search, A_PORTFOLIO, "drift"),
+    at: (path) => path === "/drift",
     icon: TriangleAlert,
     authority: READS_CLIENT_PORTFOLIOS,
     onlyFor: ["PORTFOLIO_MANAGER"],

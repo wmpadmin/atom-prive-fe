@@ -13,6 +13,9 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { formatRelative } from "../lib/labels";
+import { useStaffUser } from "../auth/session";
+import { clientFileHref } from "../lib/permissions";
+import { mayOpenScreen } from "../lib/screen-access";
 
 /**
  * How often the bell asks anyway, with the live channel open.
@@ -37,6 +40,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const user = useStaffUser();
   const queryClient = useQueryClient();
 
   const bell = useListMyNotifications<BellPage, ApiError>(
@@ -103,7 +107,16 @@ export function NotificationBell() {
   function opened(item: BellItem) {
     setOpen(false);
     if (!item.readAt) read.mutate({ id: item.id });
-    if (item.link) void navigate(item.link);
+    if (item.link) void navigate(whereFor(item.link));
+  }
+
+  /**
+   * A notice that points at a client's workspace opens, for a reader whose role may not open the workspace (the Admin),
+   * that client where their role does work on one (1 Dec 2026). One notice goes to several people on different desks.
+   */
+  function whereFor(link: string) {
+    const client = /^\/client-workspace\/([^/?#]+)/.exec(link);
+    return client && !mayOpenScreen(user, link) ? clientFileHref(user, client[1]!) : link;
   }
 
   return (
