@@ -70,6 +70,7 @@ import markLight from "./assets/brand/atom-prive-mark.png";
 import markDark from "./assets/brand/atom-prive-mark-dark.png";
 import { deskLabel, type StaffRole } from "./lib/labels";
 import { ScreenGate } from "./components/screen-gate";
+import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
@@ -970,8 +971,9 @@ export function AppLayout() {
   const manager = user.activeRole === "PORTFOLIO_MANAGER";
   const recent = useGetRecentClientWorkspaces<RecentClientList, ApiError>({ query: { enabled: manager, staleTime: 30_000 } });
   const recentClients = manager ? recent.data?.clients ?? [] : [];
-  // An open client workspace, whose menu sits under the Client Directory, which owns workspace screens.
-  const workspace = workspaceIn(pathname);
+  // An open client workspace, whose menu sits under the Client Directory, which owns workspace screens. None for a role
+  // that may not open the workspace (the Admin, since 1 Dec 2026): its menu would list screens that each say "can't open".
+  const workspace = mayOpenScreen(user, pathname) ? workspaceIn(pathname) : null;
   const clientHome = list.some((item) => item.to === "/client-directory") ? "/client-directory" : null;
   const enter = useEnterRole();
   // Opening a client brings its whole menu — the card down to the last analytics screen — into the sidebar's view,

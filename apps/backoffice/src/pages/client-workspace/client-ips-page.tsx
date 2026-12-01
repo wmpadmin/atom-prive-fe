@@ -21,6 +21,7 @@ import { seriesFigure, sharesFigure, singleFigure, type Figures } from "../layou
 import { periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
+import { ModelCard } from "./model-card";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 
 /**
@@ -55,6 +56,7 @@ export function ClientIpsPage() {
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
       </header>
+      <ModelCard customerId={customerId} />
       <Monitoring data={data} view={view} />
       <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
         <span>

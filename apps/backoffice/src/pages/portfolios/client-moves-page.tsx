@@ -1,7 +1,5 @@
 import { ApiError } from "@atomprive/api-client";
 import {
-  useGetClientValuations,
-  type ValuationHistory,
   useAnswerTheMovePlan,
   useGetCustomer,
   useListClientMovePlans,
@@ -13,6 +11,8 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatDateTime } from "../../lib/labels";
+import { useStaffUser } from "../../auth/session";
+import { clientFileHref } from "../../lib/permissions";
 import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { exactly, named as whatItIsCalled } from "./money-words";
 import { AnswerDialog } from "./answer-dialog";
@@ -29,6 +29,8 @@ import { WaitingPlan } from "./move-plan-rows";
  */
 export function ClientMovesPage() {
   const { customerId = "" } = useParams();
+  // The client where this reader's role works on one: the workspace for the portfolio desk, the file for anybody else.
+  const clientHome = clientFileHref(useStaffUser(), customerId);
   const client = useGetCustomer<CustomerDetail, ApiError>(customerId);
   const plans = useListClientMovePlans<MovePlanRow[], ApiError>(customerId, {
     query: { refetchOnWindowFocus: true },
@@ -54,7 +56,6 @@ export function ClientMovesPage() {
   // Which day each change was written on, so the trail from a decision to the figures it wrote lands on
   // the right page. Worked out from the moment it was answered, the link would be a day out whenever a
   // move was approved either side of midnight — a trail that ends in a page saying nothing happened.
-  const history = useGetClientValuations<ValuationHistory, ApiError>(customerId, { every: true });
 
   // Read above the refusal below rather than under it, because taking a page is a hook and a hook
   // skipped on the way out of an early return is one React counts as missing on the render after it.
@@ -71,17 +72,16 @@ export function ClientMovesPage() {
   }
 
   const named = client.data?.client.fullName ?? "";
-  const dayOf = new Map((history.data?.points ?? []).map((one) => [one.revision, one.valuedOn]));
 
   return (
     <div className="space-y-5">
       <header>
         <Link
-          to={`/portfolio-clients/${customerId}`}
+          to={clientHome}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 underline-offset-2 hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          Back to this client's portfolio
+          Back to this client
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -92,10 +92,10 @@ export function ClientMovesPage() {
             </div>
           </div>
           <Link
-            to={`/portfolio-clients/${customerId}?from=moves`}
+            to={clientHome}
             className="text-sm font-medium text-primary-700 underline-offset-2 hover:underline"
           >
-            Open their portfolio
+            Open this client
           </Link>
         </div>
         <p className="mt-2 text-sm text-ink-muted">
@@ -209,23 +209,12 @@ export function ClientMovesPage() {
                       <Badge tone={row.status === "APPROVED" ? "success" : "neutral"}>
                         {row.statusSaid}
                       </Badge>
-                      {/* Where the money actually landed. An approved move writes a change like any
-                          other, and this is the way from the decision to the figures it wrote — without
-                          it the trail stops at "Approved" and the reader has to find the day themselves. */}
+                      {/* Which change an approved move wrote. The day pages it linked to were taken away with
+                          the old portfolio page (1 Dec 2026), so it is said rather than linked. */}
                       {row.appliedRevision !== null && (
-                        dayOf.has(row.appliedRevision) ? (
-                          <Link
-                            to={`/portfolio-clients/${customerId}/days/${dayOf.get(row.appliedRevision)}`
-                              + `/changes/${row.appliedRevision}`}
-                            className="mt-0.5 block text-2xs font-medium text-primary-700 underline-offset-2 hover:underline"
-                          >
-                            wrote change {row.appliedRevision}
-                          </Link>
-                        ) : (
-                          <span className="mt-0.5 block text-2xs text-ink-muted">
-                            wrote change {row.appliedRevision}
-                          </span>
-                        )
+                        <span className="mt-0.5 block text-2xs text-ink-muted">
+                          wrote change {row.appliedRevision}
+                        </span>
                       )}
                     </td>
                   </tr>

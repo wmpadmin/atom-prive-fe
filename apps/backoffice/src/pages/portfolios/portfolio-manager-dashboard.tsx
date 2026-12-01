@@ -124,9 +124,8 @@ export function PortfolioManagerDashboard() {
   const linkFor = (key: string) => goTo(...(WORKED_FROM[key] ?? []));
   const data = figures.data;
   const cur = data?.currency ?? currency;
-  // A client's own portfolio, for whoever the route lets open one: it went by the Clients list's menu entry,
-  // which was removed on 20 Nov 2026 while the portfolio page itself stayed.
-  const clientLink = (customerId: string) => (hasAuthority(user, "VIEW_ALL_CLIENTS:VIEW") ? `/portfolio-clients/${customerId}` : undefined);
+  // A client's own workspace, for whoever may open one (the old portfolio page was taken away on 1 Dec 2026).
+  const clientLink = (customerId: string) => (hasAuthority(user, "VIEW_ALL_CLIENTS:VIEW") ? `/client-workspace/${customerId}` : undefined);
   // The same destination in the side panel's lists, where a line the reader may not open opens nothing.
   const panelLink = (customerId: string) => clientLink(customerId) ?? null;
   const panel = useBookPanel();
