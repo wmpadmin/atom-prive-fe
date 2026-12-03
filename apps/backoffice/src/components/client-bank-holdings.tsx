@@ -2,7 +2,7 @@ import { ApiError } from "@atomprive/api-client";
 import { useGetClientBanks, type ClientBankLine, type ClientBanks } from "@atomprive/api-client/backoffice";
 import { cn } from "@atomprive/ui";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "../lib/labels";
 import { ColumnPicker } from "./column-picker";
 import { FileViewToggle, type FileView } from "./converted-usd";
@@ -16,6 +16,21 @@ const NOT_STATED = "Not stated in the file";
 const NOT_AN_IDENTIFIER = /^(\d+|[A-Za-z][A-Za-z\s/&.-]*)$/;
 
 type Group = { key: string; name: string; level: number; lines: ClientBankLine[]; children: Group[] };
+
+/** A line asked for from the top bar's search (3 Dec 2026): by its ISIN, or by its name where it has none. */
+export type BankLineFocus = { isin: string | null; name: string };
+
+/** Whether a line is the one asked for. */
+function isAsked(line: ClientBankLine, asked: BankLineFocus) {
+  return asked.isin ? (line.isin ?? "").trim().toUpperCase() === asked.isin.trim().toUpperCase() : !line.isin && line.name === asked.name;
+}
+
+/** The groups a line sits under, as the card names them: its asset class, then its Country of Domicile. */
+function groupsOf(line: ClientBankLine): string[] {
+  const top = line.assetClass?.trim() || NOT_STATED;
+  const country = domicileGroup(line.countryDomicile, classWordOf(line.assetClass)).trim() || NOT_STATED;
+  return [`/${top}`, `/${top}/${country}`];
+}
 
 /** The columns a reader can take off (25 Nov 2026); the name stays, as it says what each row is. */
 type Column = "bank" | "isin" | "ccy" | "holding" | "price" | "value" | "share";
@@ -44,7 +59,7 @@ function plain(value: number | null | undefined) {
  * type and sub-asset class, a fed bank's classes named as the Excel files name theirs. Draws nothing for a client
  * with no bank.
  */
-export function ClientBankHoldings({ customerId }: { customerId: string }) {
+export function ClientBankHoldings({ customerId, focus = null }: { customerId: string; focus?: BankLineFocus | null }) {
   const query = useGetClientBanks<ClientBanks, ApiError>(customerId, { query: { enabled: !!customerId } });
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [view, setView] = useState<FileView>("converted");
@@ -57,6 +72,22 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
 
   const banks = useMemo(() => data?.banks ?? [], [data]);
   const picked = useMemo(() => chosen ?? new Set(banks.map((one) => one.key)), [chosen, banks]);
+  // A line asked for from the search: its bank picked, its groups opened and the line marked while drawing, then
+  // scrolled to once drawn. The mark stays until another line is asked for.
+  const [brought, setBrought] = useState<BankLineFocus | null>(null);
+  const [marked, setMarked] = useState<BankLineFocus | null>(null);
+  if (focus !== brought && (!focus || data)) {
+    setBrought(focus);
+    const line = focus ? data?.lines.find((one) => isAsked(one, focus)) : undefined;
+    if (focus && line) {
+      setMarked(focus);
+      if (!picked.has(line.bank)) setChosen(null);
+      setOpen((was) => { const next = new Set(was); groupsOf(line).forEach((key) => next.add(key)); return next; });
+    }
+  }
+  useEffect(() => {
+    if (brought) document.querySelector("[data-asked]")?.scrollIntoView({ block: "center" });
+  }, [brought]);
   const lines = useMemo(() => (data?.lines ?? []).filter((one) => picked.has(one.bank)), [data, picked]);
   const total = lines.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
 
@@ -169,7 +200,8 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
       if (!isOpen) return [row];
       if (group.children.length > 0) return [row, ...rows(group.children)];
       return [row, ...group.lines.map((line, index) => (
-        <tr key={`${group.key}#${line.bank}#${index}`}>
+        <tr key={`${group.key}#${line.bank}#${index}`} data-asked={marked && isAsked(line, marked) ? "" : undefined}
+          className={cn(marked && isAsked(line, marked) && "bg-primary-50")}>
           <th scope="row" className="py-2 pr-3 text-left font-normal" style={{ paddingLeft: `${1.25 + (group.level + 1) * 1.5 + 1.375}rem` }}>
             {line.name}
           </th>

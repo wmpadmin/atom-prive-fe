@@ -10,6 +10,9 @@ import {
   useGetClientWorkspaceFixedIncome,
   useGetClientWorkspacePrivateMarkets,
   useGetClientWorkspacePositionSources,
+  useGetBankLineSources,
+  useGetClientBanks,
+  type ClientBanks,
   type PositionSources,
   type PositionAnalytics,
   type SourceCell,
@@ -52,9 +55,13 @@ import { useInReal } from "./real-space";
  * a custodian, an entity or one position — broken down in a panel on the right, with the screen left behind it.
  * Every figure is the holdings book's or the performance screen's own; the panel only filters and adds them up.
  */
-export type DrillBy = "figure" | "class" | "subClass" | "entity" | "currency" | "custodian" | "account" | "liquidity" | "position" | "sector" | "company" | "maturity" | "rating" | "bond" | "strategy" | "vintage" | "fund" | "category" | "location" | "item" | "rule" | "legalEntity" | "beneficiary" | "month" | "flowType" | "period" | "effect";
-/** {@code figure} carries what a figure that is no slice of the holdings is made of (by "figure"); see FigureBody. */
-export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail };
+export type DrillBy = "figure" | "class" | "subClass" | "entity" | "currency" | "custodian" | "account" | "liquidity" | "position" | "sector" | "company" | "maturity" | "rating" | "bond" | "strategy" | "vintage" | "fund" | "category" | "location" | "item" | "rule" | "legalEntity" | "beneficiary" | "month" | "flowType" | "period" | "effect" | "bankLine";
+/**
+ * {@code figure} carries what a figure that is no slice of the holdings is made of (by "figure"); see FigureBody.
+ * {@code within} holds a sub-class to one asset class's lines (a sub-asset found in the search, 3 Dec 2026);
+ * {@code isin} names a line only the client's banks state (by "bankLine", its name being {@code name}).
+ */
+export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail; within?: string; isin?: string | null };
 
 const Opener = createContext<((target: DrillTarget) => void) | null>(null);
 
@@ -91,6 +98,7 @@ const BY_LABEL: Record<DrillBy, string> = {
   period: "Performance · period",
   effect: "Performance · attribution",
   position: "Position",
+  bankLine: "Bank file line",
 };
 
 /** The screen of the workspace that goes deeper into an asset class. */
@@ -120,8 +128,13 @@ export function DrillHost({ customerId, children }: { customerId: string; childr
   const close = useCallback(() => setTrail([]), []);
   const back = useCallback(() => setTrail((now) => now.slice(0, -1)), []);
 
-  // A new client starts with the panel shut.
-  useEffect(() => close(), [customerId, close]);
+  // A new client starts with the panel shut: put right while drawing, before the new client's screen opens a panel of
+  // its own (Consolidated Holdings does, for a line picked in the search), which an effect here would shut again.
+  const [shownFor, setShownFor] = useState(customerId);
+  if (shownFor !== customerId) {
+    setShownFor(customerId);
+    setTrail([]);
+  }
 
   return (
     <Opener.Provider value={open}>
@@ -252,6 +265,8 @@ function DrillPanel({ customerId, target, trail, onDeeper, onBack, onClose }: {
             ? <EffectBody customerId={customerId} target={target} wide={width >= 900} onDeeper={onDeeper} />
             : target.by === "legalEntity" || target.by === "beneficiary"
             ? <EntityBody customerId={customerId} target={target} wide={width >= 900} onDeeper={onDeeper} />
+            : target.by === "bankLine"
+            ? <BankLineBody customerId={customerId} target={target} />
             : <DrillBody customerId={customerId} trail={trail} wide={width >= 900} onDeeper={onDeeper} onClose={onClose} />}
         </div>
       </section>
@@ -262,7 +277,7 @@ function DrillPanel({ customerId, target, trail, onDeeper, onBack, onClose }: {
 function matches(target: DrillTarget, one: HoldingsPosition) {
   switch (target.by) {
     case "class": return one.assetClass === target.key;
-    case "subClass": return (one.subClass ?? "") === target.key;
+    case "subClass": return (one.subClass ?? "") === target.key && (!target.within || one.assetClass === target.within);
     case "entity": return (one.entity ?? "") === target.key;
     case "currency": return (one.currency ?? "") === target.key;
     case "custodian": return (one.custodian ?? "") === target.key;
@@ -286,7 +301,8 @@ function matches(target: DrillTarget, one: HoldingsPosition) {
     case "month":
     case "flowType":
     case "period":
-    case "effect": return false;
+    case "effect":
+    case "bankLine": return false;
     case "position": return one.id === target.key || one.name === target.key;
   }
 }
@@ -1920,6 +1936,42 @@ function PositionFacts({ customerId, one }: { customerId: string; one: HoldingsP
       {/* Below the details, as it was (3 Dec 2026, the user: "purane jaisa hi view krdo" after it was moved to the top). */}
       {s && <WhereFrom sources={s} />}
     </>
+  );
+}
+
+/**
+ * A line only the client's banks state, not in their positions (3 Dec 2026, the top bar's search: Apple in a Demo
+ * client's bank feed): what its banks' lines say it is worth, its P&L worked out from their cost the way a holding's is,
+ * how many units they hold at what price, then where it comes from. The units and price are the Holdings by bank card's.
+ */
+function BankLineBody({ customerId, target }: { customerId: string; target: DrillTarget }) {
+  const isin = target.isin ?? undefined;
+  const sources = useGetBankLineSources<PositionSources, ApiError>(customerId, { isin, name: target.name, ...useCurrencyParam() });
+  const banks = useGetClientBanks<ClientBanks, ApiError>(customerId);
+  const s = sources.data;
+  if (sources.isError) return <p className="text-sm text-ink-muted">{sources.error.message}</p>;
+  if (!s) return <p className="text-sm text-ink-muted">Reading the bank's line…</p>;
+  const lines = (banks.data?.lines ?? []).filter((one) =>
+    isin ? (one.isin ?? "").toUpperCase() === isin.toUpperCase() : !one.isin && one.name === target.name);
+  const units = lines.reduce<number | null>((sum, one) => (one.holding == null ? sum : (sum ?? 0) + one.holding), null);
+  const priced = lines.find((one) => one.lastPrice != null);
+  const named = [...new Set(lines.map((one) => one.bank))];
+  const days = (banks.data?.banks ?? []).filter((one) => named.includes(one.key) && one.asOf).map((one) => `${one.name}'s latest file (${formatDate(one.asOf!)})`);
+  return (
+    <div>
+      <p className="text-sm text-ink-muted">
+        {days.length > 0 ? `In ${days.join(" and ")} only` : "In the client's bank files only"}; not in this client's positions.
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile label="Market value" value={money(s.value, s.currency)} note="as the file states it" />
+        <Tile label="P&L" value={s.pnl == null ? "—" : `${s.pnl > 0 ? "+" : ""}${money(s.pnl, s.currency)}`}
+          note={s.pnl == null ? (s.costNote ?? "no cost in the bank files") : `value − cost${s.pnlPercent == null ? "" : ` · ${s.pnlPercent > 0 ? "+" : ""}${s.pnlPercent.toFixed(2)}%`}`}
+          tone={s.pnl == null ? undefined : s.pnl >= 0 ? "good" : "bad"} />
+        <Tile label="Holding" value={units == null ? "—" : units.toLocaleString("en-US", { maximumFractionDigits: 4 })} note="units" />
+        <Tile label="Last price" value={priced?.lastPrice == null ? "—" : priceText(priced.lastPrice, priced.currency)} note={priced ? priced.bank : "not in the file"} />
+      </dl>
+      <WhereFrom sources={s} />
+    </div>
   );
 }
 
