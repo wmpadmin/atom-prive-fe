@@ -34,6 +34,8 @@ import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
+import { useInReal } from "./real-space";
 
 echarts.use([ScatterChart, MarkLineComponent, LabelLayout]);
 
@@ -292,7 +294,7 @@ function JCurveCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.years.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         // Money in blue and money out red, the same palette and tones as Projected Cash Flows on the Overview.
@@ -309,7 +311,7 @@ function JCurveCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", boundaryGap: false, data: data.years.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         { type: "line", name: `Cumulative net cash flow · ${data.cumulativeNet == null ? "—" : compact(data.cumulativeNet, data.currency)}`,
@@ -359,7 +361,7 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
       grid: { left: 8, right: 8, top: 18, bottom: 4, containLabel: true },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.vintages.map((one) => one.label), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [{ type: "bar", name: "Committed", barMaxWidth: 26, data: data.vintages.map((one) => one.value), itemStyle: { color: INK[0] },
         label: { show: true, position: "top", color: colours.muted, fontSize: 9, formatter: (p: { value: number }) => compact(p.value, data.currency) } }],
@@ -419,6 +421,7 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
 const TABS: [string, string][] = [["PE_CREDIT", "Private equity & credit"], ["REAL_ESTATE", "Real estate funds"], ["ALL", "All"]];
 
 function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
+  const real = useInReal();
   const drill = useDrill();
   const [tab, setTab] = useState("PE_CREDIT");
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -427,7 +430,7 @@ function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCha
   return (
     <Card title="Fund Commitments" flush picker={!data.bankFile && chart.picker}
       lead={data.bankFile ? undefined : data.funds.some((one) => one.quartile)
-        ? "Quartile on TVPI against demo vintage break-points by strategy and vintage · IRR not meaningful (n.m.) under 3 years"
+        ? `Quartile on TVPI against ${real ? "" : "demo "}vintage break-points by strategy and vintage · IRR not meaningful (n.m.) under 3 years`
         : "Quartile not measured: no vintage benchmarks on file · IRR not meaningful (n.m.) under 3 years"}
       action={data.bankFile ? (data.fileCommitments.length > 0 && <><StaffEntered /><FileViewToggle value={fileView} onChange={setFileView} /></>) : (
         <div className="flex rounded-lg border border-line p-0.5 text-xs font-semibold" role="tablist">
@@ -537,6 +540,7 @@ function FundLine({ row, currency }: { row: PmFund; currency: string }) {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
+  const real = useInReal();
   const drill = useDrill();
   const open = (name: string | undefined) => { if (name) drill?.({ by: "fund", key: name, name }); };
   const option = useMemo(() => {
@@ -565,7 +569,7 @@ function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: Car
     };
   }, [data.scorecard, data.scorecardPme]);
   return (
-    <Card title="Manager Scorecard" lead={data.bankFile ? undefined : "TVPI vs net IRR · bubble = commitment · each fund against its own MSCI ACWI PME"}
+    <Card title="Manager Scorecard" lead={data.bankFile ? undefined : real ? "TVPI vs net IRR · bubble = commitment" : "TVPI vs net IRR · bubble = commitment · each fund against its own MSCI ACWI PME"}
       picker={!data.bankFile && data.scorecard.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.scorecard.length === 0 ? <Empty>No fund has a meaningful IRR yet: under 3 years since vintage or under a year of own flows.</Empty> : (
         <>
@@ -592,7 +596,7 @@ function PacingCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.pacing.map((one) => one.label), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         { type: "bar", name: `Projected distributions · ${compact(data.pacingDistributions ?? 0, data.currency)}`, stack: "pace", barMaxWidth: 28,
@@ -1046,9 +1050,9 @@ function StaffEntered() {
 /** An amount in full, in the currency it was entered in. */
 function exact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 
@@ -1077,9 +1081,9 @@ function day(value: string | null | undefined) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

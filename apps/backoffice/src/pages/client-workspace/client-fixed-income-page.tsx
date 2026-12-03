@@ -29,13 +29,18 @@ import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
+import { BankPriceTag } from "./price-source";
+import { useInReal } from "./real-space";
 
 /**
  * A client's Fixed Income Analytics, laid out section by section as the firm's 10 Nov design draws it. Every figure —
  * the weighted yields, durations and ratings, DV01 and CS01, the ladder, credit quality, the scenarios, issuer
- * concentration and the coupon calendar — is worked out on the server and shown here as it comes. The bond, fund and
- * benchmark analytics are demo figures, which the page says. A client whose figures come only from their bank's files
- * sees their bond lines as sent, and every other card in its place, not in bank file. Read only.
+ * concentration and the coupon calendar — is worked out on the server and shown here as it comes. In Demo the bond,
+ * fund and benchmark analytics are demo figures, which the page says; in Real nothing is demo (2 Dec 2026, the user:
+ * "kuch bhi kahi p demo na ho real work space p"): figures come from the Security master and the bank files, no
+ * benchmark is named, and a card no file feeds says so instead of showing zeros. A client whose figures come only from
+ * their bank's files sees their bond lines as sent, and every other card in its place, not in bank file. Read only.
  */
 type FixedIncomeCard = "kpis" | "segments" | "ladder" | "quality" | "curve" | "sectors" | "holdings" | "key-rates"
   | "scenarios" | "issuers" | "calendar";
@@ -63,6 +68,7 @@ export function ClientFixedIncomePage() {
   const fi = useGetClientWorkspaceFixedIncome<ClientFixedIncome, ApiError>(customerId, useCurrencyParam());
   const data = useInShownCurrency(fi.data);
   const view = useViewLayout("workspace.fixed-income", CARDS, DEFAULT_CARDS);
+  const real = useInReal();
 
   if (fi.isError) return <Alert tone="danger">{fi.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the fixed income sleeve…</p>;
@@ -76,13 +82,15 @@ export function ClientFixedIncomePage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Fixed Income
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Fixed Income Analytics</h1>
-        <p className="mt-1 text-sm text-ink-muted">Yield, duration, credit and cash-flow analytics against Bloomberg Global Aggregate (USD-hedged)</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {real ? "Yield, duration, credit and cash-flow analytics" : "Yield, duration, credit and cash-flow analytics against Bloomberg Global Aggregate (USD-hedged)"}
+        </p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
-          Benchmark: Bloomberg Global Agg (USD-hedged)
+          {real ? "No benchmark recorded" : "Benchmark: Bloomberg Global Agg (USD-hedged)"}
         </p>
       </header>
 
-      <LayoutGrid view={view} screen="Fixed Income Analytics" figures={data.bankFile ? undefined : incomeFigures(data)} render={{
+      <LayoutGrid view={view} screen="Fixed Income Analytics" figures={data.bankFile ? undefined : incomeFigures(data, real)} render={{
         kpis: <Kpis data={data} />,
         segments: <Segments data={data} chart={cardChart(view, "segments")} />,
         ladder: <LadderCard data={data} chart={cardChart(view, "ladder")} />,
@@ -98,7 +106,7 @@ export function ClientFixedIncomePage() {
 
       <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
         <span>
-          {file && data.converted ? `Values in ${data.converted.currency} at FX rates${data.converted.ratesOn ? ` of ${day(data.converted.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}; market data as of {day(data.asOf)} close.
+          {file && data.converted ? `Values in ${data.converted.currency} at FX rates${data.converted.ratesOn ? ` of ${day(data.converted.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}{real && !file ? "." : `; market data as of ${day(data.asOf)} close.`}
           {!file && data.note && ` ${data.note}`}
         </span>
         <span>atom privé · Portfolio Management · Internal use only</span>
@@ -206,6 +214,7 @@ const SEGMENT_STATUS: Record<string, [string, string]> = {
   DEVIATION: ["Deviation", "text-red-700"],
   NEAR_EDGE: ["Near edge", "text-amber-700"],
   WITHIN: ["Within band", "text-emerald-700"],
+  NOT_HELD: ["Not held", "text-ink-muted"],
 };
 
 function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: number; currency: string }) {
@@ -248,6 +257,8 @@ function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: n
 
 function LadderCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart }) {
   const drill = useDrill();
+  // Real: no file says which issuers are governments, so the ladder is one series, not a split it cannot make.
+  const real = useInReal();
   const option = useMemo(() => {
     const colours = ink();
     return {
@@ -256,25 +267,30 @@ function LadderCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.ladder.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
-      series: [
+      series: real ? [
+        { type: "bar", name: "Market value", barMaxWidth: 40, data: data.ladder.map((one) => one.government + one.credit), itemStyle: { color: colours.primary } },
+      ] : [
         { type: "bar", name: "Government & agency", stack: "due", barMaxWidth: 40, data: data.ladder.map((one) => one.government), itemStyle: { color: colours.primary } },
         { type: "bar", name: "Credit & other", stack: "due", data: data.ladder.map((one) => one.credit), itemStyle: { color: "#d6c7a6" } },
       ],
     };
-  }, [data.ladder, data.currency]);
+  }, [data.ladder, data.currency, real]);
   const s = data.ladderSummary;
   return (
-    <Card title="Maturity Ladder" lead="Market value by final maturity (to call for callables) · funds looked through" picker={!data.bankFile && chart.picker}>
-      {data.bankFile ? <FileBlock /> : (
+    <Card title="Maturity Ladder" lead={real ? "Market value by final maturity (to call for callables) · lines with no maturity in the files left out"
+      : "Market value by final maturity (to call for callables) · funds looked through"} picker={!data.bankFile && data.ladder.length > 0 && chart.picker}>
+      {data.bankFile ? <FileBlock /> : data.ladder.length === 0 ? <Empty>No maturity dates in the files.</Empty> : (
         <>
           {chart.own ? (
             <Chart option={option} height={220} label="Market value falling due each year"
               onPick={(year) => drill?.({ by: "maturity", key: year, name: `Falling due ${year}` })} />
           ) : (
             <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={220} label="Market value falling due each year"
-              data={{ shape: "series", categories: data.ladder.map((one) => String(one.year)), series: [
+              data={{ shape: "series", categories: data.ladder.map((one) => String(one.year)), series: real ? [
+                { name: "Market value", values: data.ladder.map((one) => one.government + one.credit), colour: ink().primary },
+              ] : [
                 { name: "Government & agency", values: data.ladder.map((one) => one.government), colour: ink().primary },
                 { name: "Credit & other", values: data.ladder.map((one) => one.credit), colour: "#d6c7a6" },
               ] }}
@@ -282,7 +298,7 @@ function LadderCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
           )}
           {s && (
             <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
-              <Stat label="Maturing ≤ 2Y" value={`${compact(s.shortValue, data.currency)} · ${s.shortPercent.toFixed(1)}%`} />
+              <Stat label="Maturing ≤ 2Y" value={`${compact(s.shortValue, data.currency)} · ${s.shortPercent.toFixed(1)}%${real ? " of dated" : ""}`} />
               <Stat label="Reinvestment risk" value={s.reinvestmentRisk} />
               <Stat label="Largest year" value={s.largestYear ? `${s.largestYear} · ${s.largestPercent?.toFixed(1)}%` : "—"} />
             </dl>
@@ -295,6 +311,8 @@ function LadderCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
 
 function QualityCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart }) {
   const drill = useDrill();
+  // Real names no benchmark: the sleeve's own bars only.
+  const real = useInReal();
   const option = useMemo(() => {
     const colours = ink();
     return {
@@ -306,26 +324,28 @@ function QualityCard({ data, chart }: { data: ClientFixedIncome; chart: CardChar
       series: [
         { type: "bar", name: "Portfolio", barMaxWidth: 40, data: data.quality.map((one) => one.portfolio), itemStyle: { color: colours.primary },
           label: { show: true, position: "top", fontSize: 9, color: colours.muted, formatter: (p: { value: number }) => (p.value ? Math.round(p.value) : "") } },
-        { type: "bar", name: "Bloomberg Global Agg", data: data.quality.map((one) => one.benchmark), itemStyle: { color: colours.neutral },
-          label: { show: true, position: "top", fontSize: 9, color: colours.muted, formatter: (p: { value: number }) => (p.value ? Math.round(p.value) : "") } },
+        ...(real ? [] : [{ type: "bar", name: "Bloomberg Global Agg", data: data.quality.map((one) => one.benchmark), itemStyle: { color: colours.neutral },
+          label: { show: true, position: "top", fontSize: 9, color: colours.muted, formatter: (p: { value: number }) => (p.value ? Math.round(p.value) : "") } }]),
       ],
     };
-  }, [data.quality]);
+  }, [data.quality, real]);
   const q = data.qualitySummary;
   return (
-    <Card title="Credit Quality" lead="Composite of S&P and Moody's (lower of the two)" picker={!data.bankFile && chart.picker}>
-      {data.bankFile ? <FileBlock /> : (
+    <Card title="Credit Quality" lead="Composite of S&P and Moody's (lower of the two)" picker={!data.bankFile && data.quality.length > 0 && chart.picker}>
+      {data.bankFile ? <FileBlock /> : data.quality.length === 0 ? (
+        <Empty>{real ? "Ratings not shown yet: the Security master writes them as numbers, and the client's legend for them is awaited." : "No ratings in the files."}</Empty>
+      ) : (
         <>
           {chart.own ? (
-            <Chart option={option} height={210} label="The sleeve by rating against the Bloomberg Global Agg"
+            <Chart option={option} height={210} label={real ? "The sleeve by rating" : "The sleeve by rating against the Bloomberg Global Agg"}
               onPick={(rating) => drill?.({ by: "rating", key: rating, name: rating })} />
           ) : (
-            <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={210} label="The sleeve by rating against the Bloomberg Global Agg"
+            <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={210} label={real ? "The sleeve by rating" : "The sleeve by rating against the Bloomberg Global Agg"}
               data={chart.kind === "donut"
                 ? { shape: "shares", items: data.quality.filter((one) => one.portfolio > 0).map((one) => ({ name: one.key, value: one.portfolio })) }
                 : { shape: "series", categories: data.quality.map((one) => one.key), series: [
                     { name: "Portfolio", values: data.quality.map((one) => one.portfolio), colour: ink().primary },
-                    { name: "Bloomberg Global Agg", values: data.quality.map((one) => one.benchmark), colour: ink().neutral },
+                    ...(real ? [] : [{ name: "Bloomberg Global Agg", values: data.quality.map((one) => one.benchmark), colour: ink().neutral }]),
                   ] }}
               onPick={(at) => {
                 const rows = chart.kind === "donut" ? data.quality.filter((one) => one.portfolio > 0) : data.quality;
@@ -380,7 +400,9 @@ function CurveCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart 
   return (
     <Card title="Holdings on the Curve" lead="Yield to maturity (local currency) vs years to maturity · bubble = market value"
       picker={!data.bankFile && data.curve.length > 0 && chart.picker}>
-      {data.bankFile ? <FileBlock /> : data.curve.length === 0 ? <Empty>No bonds held.</Empty> : !chart.own ? (
+      {data.bankFile ? <FileBlock /> : data.curve.length === 0 ? (
+        <Empty>{data.holdings.some((one) => one.kind === "BOND") ? "No yield to maturity in the files." : "No bonds held."}</Empty>
+      ) : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={280} label="Each bond's yield against its years to maturity"
           data={{ shape: "points", xName: "Years to maturity", yName: "YTM %", sizeName: "Market value", items: data.curve.map((one) => ({ name: one.label, x: one.years, y: one.ytm, size: one.value })) }}
           onPick={(at) => open(data.curve[at])} />
@@ -411,7 +433,9 @@ function SectorCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
   }, [data.sectors, data.currency]);
   return (
     <Card title="Sector Mix" lead="By issuer type" picker={!data.bankFile && data.sectors.length > 0 && chart.picker}>
-      {data.bankFile ? <FileBlock /> : data.sectors.length === 0 ? <Empty>Nothing held.</Empty> : !chart.own ? (
+      {data.bankFile ? <FileBlock /> : data.sectors.length === 0 ? (
+        <Empty>{data.sleeve ? "No issuer type in the files." : "Nothing held."}</Empty>
+      ) : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="The sleeve by issuer type"
           data={{ shape: "shares", items: data.sectors.map((one) => ({ name: one.key, value: one.value })) }}
           onPick={(at) => open(data.sectors[at])} />
@@ -448,6 +472,8 @@ function SectorCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
 
 function Holdings({ data }: { data: ClientFixedIncome }) {
   const drill = useDrill();
+  // Real: the Security master's Effective duration and Z-spread, the two it fills (its Modified duration and OAS are empty).
+  const real = useInReal();
   const [tab, setTab] = useState<"analytics" | "cashflows">("analytics");
   const [fileView, setFileView] = useState<FileView>("converted");
   const cur = data.currency;
@@ -457,13 +483,14 @@ function Holdings({ data }: { data: ClientFixedIncome }) {
     ["Coupon", (one) => (one.coupon == null ? "—" : `${one.coupon}%`)],
     ["Maturity", (one) => (one.kind === "TOTAL" ? (one.averageMaturity == null ? "—" : `${one.averageMaturity} yrs avg`) : one.perpetual ? "Perpetual" : date(one.maturity))],
     ["Next call", (one) => date(one.nextCall)],
-    ["Price", (one) => (one.price == null ? "—" : one.price.toFixed(2))],
+    ["Price", (one) => (one.price == null ? "—" : priceText(one.price, one.priceCurrency))],
     ["Mkt value", (one) => compact(one.value, cur)],
     ["Wt.", (one) => (one.weight == null ? "—" : `${one.weight.toFixed(1)}%`)],
     ["YTM", (one) => (one.ytm == null ? "—" : `${one.ytm.toFixed(2)}%`)],
     ["YTW", (one) => (one.ytw == null ? "—" : `${one.ytw.toFixed(2)}%`)],
-    ["Mod. dur.", (one) => (one.modifiedDuration == null ? "—" : one.modifiedDuration.toFixed(1))],
-    ["OAS", (one) => (one.oas == null ? "—" : `${one.oas} bp`)],
+    real ? ["Eff. dur.", (one) => (one.effectiveDuration == null ? "—" : one.effectiveDuration.toFixed(1))]
+      : ["Mod. dur.", (one) => (one.modifiedDuration == null ? "—" : one.modifiedDuration.toFixed(1))],
+    [real ? "Z-spread" : "OAS", (one) => (one.oas == null ? "—" : `${one.oas} bp`)],
     ["DV01", (one) => (one.dv01 == null ? "—" : compact(one.dv01, cur))],
   ] : [
     ["Next coupon", (one) => date(one.nextCoupon)],
@@ -474,7 +501,9 @@ function Holdings({ data }: { data: ClientFixedIncome }) {
     ["Wt.", (one) => (one.weight == null ? "—" : `${one.weight.toFixed(1)}%`)],
   ];
   return (
-    <Card title="Bond & Fund Holdings" lead="Clean prices · yields in local currency · DV01 per 1 bp · demo security data, not a market-data feed" flush
+    <Card title="Bond & Fund Holdings" flush lead={real
+      ? "Clean prices as the files give them · yields in local currency · Security master first, the bank file where it has none (marked bank)"
+      : "Clean prices · yields in local currency · DV01 per 1 bp · demo security data, not a market-data feed"}
       action={data.bankFile ? <FileViewToggle value={fileView} onChange={setFileView} /> :
         <div role="tablist" aria-label="Columns shown" className="flex rounded-lg border border-line p-0.5">
           {([["analytics", "Analytics"], ["cashflows", "Cash flows"]] as const).map(([id, label]) => (
@@ -510,6 +539,9 @@ function Holdings({ data }: { data: ClientFixedIncome }) {
                       </button>
                     ) : (
                       <span className={cn(one.kind !== "OTHER" && "font-semibold")}>{one.name}</span>
+                    )}
+                    {one.fromBank?.length > 0 && (
+                      <BankPriceTag title={`From the bank file, the Security master having none: ${one.fromBank.join(", ")}`} />
                     )}
                     {one.isin && <span className="block text-2xs text-ink-muted">{one.isin}</span>}
                   </th>
@@ -602,8 +634,8 @@ function KeyRateCard({ data, chart }: { data: ClientFixedIncome; chart: CardChar
     };
   }, [data.keyRates, data.portfolioDuration, data.benchmarkDuration]);
   return (
-    <Card title="Key Rate Durations" lead="Years of duration by curve point" picker={!data.bankFile && chart.picker}>
-      {data.bankFile ? <FileBlock /> : chart.own ? <Chart option={option} height={200} label="Duration at each curve point against the Agg" onPick={(_, at) => open(data.keyRates[at])} /> : (
+    <Card title="Key Rate Durations" lead="Years of duration by curve point" picker={!data.bankFile && data.keyRates.length > 0 && chart.picker}>
+      {data.bankFile ? <FileBlock /> : data.keyRates.length === 0 ? <Empty>No key rate durations in the files.</Empty> : chart.own ? <Chart option={option} height={200} label="Duration at each curve point against the Agg" onPick={(_, at) => open(data.keyRates[at])} /> : (
         <KindChart kind={chart.kind!} format={(value) => value.toFixed(2)} height={200} label="Duration at each curve point against the Agg"
           data={{ shape: "series", categories: data.keyRates.map((one) => one.key), series: [
             { name: "Portfolio", values: data.keyRates.map((one) => one.portfolio), colour: ink().primary },
@@ -620,8 +652,10 @@ function ScenarioCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
   const drill = useDrill();
   const open = (one: FiScenario | undefined) => { if (one) drill?.({ by: "figure", key: `fixed-income.scenario.${one.name}`, name: one.name, figure: scenarioFigure(data, one) }); };
   return (
-    <Card title="Rate & Spread Scenarios" lead="Instantaneous P&L incl. convexity · bar = % of sleeve" picker={!data.bankFile && chart.picker}>
-      {data.bankFile ? <FileBlock /> : !chart.own ? (
+    <Card title="Rate & Spread Scenarios" lead="Instantaneous P&L incl. convexity · bar = % of sleeve" picker={!data.bankFile && data.scenarios.length > 0 && chart.picker}>
+      {data.bankFile ? <FileBlock /> : data.scenarios.length === 0 ? (
+        <Empty>No modified duration, key rate or spread duration in the files to work the scenarios out from.</Empty>
+      ) : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value > 0 ? "+" : ""}${compact(value, data.currency)}`} height={60 + data.scenarios.length * 28}
           label="What each rate or spread move would do to the sleeve"
           data={{ shape: "series", categories: data.scenarios.map((one) => one.name), series: [{ name: "P&L", values: data.scenarios.map((one) => one.amount) }] }}
@@ -629,7 +663,7 @@ function ScenarioCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
       ) : (
         <ul className="space-y-1.5">
           {data.scenarios.map((one) => (
-            <li key={one.name} className="grid cursor-pointer grid-cols-[minmax(0,9rem)_1fr_4.75rem] items-center gap-2 text-xs hover:bg-canvas" onClick={() => open(one)}>
+            <li key={one.name} className="grid cursor-pointer grid-cols-[minmax(0,9rem)_1fr_minmax(4.75rem,max-content)] items-center gap-2 text-xs hover:bg-canvas" onClick={() => open(one)}>
               <button type="button" className="text-left leading-tight hover:text-primary-700 hover:underline" onClick={(event) => { event.stopPropagation(); open(one); }}>{one.name}</button>
               <span className="relative block h-2.5" aria-hidden="true">
                 <span className="absolute top-0 left-1/2 h-2.5 w-px bg-line" />
@@ -648,13 +682,15 @@ function ScenarioCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
 }
 
 function IssuerCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart }) {
+  // Real: issuers as the bank's Issuer column names them; no file says which are sovereign, so no split is drawn.
+  const real = useInReal();
   const limit = data.issuerLimitOfSleeve;
   const scale = Math.max(1, limit ?? 0, ...data.issuers.map((one) => one.sharePercent)) * 1.05;
   const drill = useDrill();
   const open = (one: FiIssuer | undefined) => { if (one) drill?.({ by: "figure", key: `fixed-income.issuer.${one.issuer}`, name: one.issuer, figure: issuerFigure(data, one) }); };
   return (
     <Card title="Issuer Concentration" lead="% of fixed income sleeve" picker={!data.bankFile && data.issuers.length > 0 && chart.picker}>
-      {data.bankFile ? <FileBlock /> : data.issuers.length === 0 ? <Empty>No bond names an issuer.</Empty> : !chart.own ? (
+      {data.bankFile ? <FileBlock /> : data.issuers.length === 0 ? <Empty>{real ? "No issuer in the files." : "No bond names an issuer."}</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={260} label="Each issuer's share of the fixed income sleeve"
           data={{ shape: "shares", items: data.issuers.map((one) => ({ name: one.issuer, value: one.sharePercent })) }}
           onPick={(at) => open(data.issuers[at])} />
@@ -677,10 +713,14 @@ function IssuerCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
             ))}
           </ul>
           <ul className="mt-3 space-y-1 text-xs text-ink-muted">
-            <li className="flex flex-wrap gap-x-4">
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary-600" aria-hidden="true" />Sovereign (no limit)</span>
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-amber-600" aria-hidden="true" />Corporate / EM</span>
-            </li>
+            {real ? (
+              <li>Issuer as the bank file names it, on every fixed income line; issuer type is not in the files.</li>
+            ) : (
+              <li className="flex flex-wrap gap-x-4">
+                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary-600" aria-hidden="true" />Sovereign (no limit)</span>
+                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-amber-600" aria-hidden="true" />Corporate / EM</span>
+              </li>
+            )}
             <li className="flex items-center gap-1.5">
               <span className="h-2.5 w-0.5 bg-red-600" aria-hidden="true" />
               {data.issuerLimit == null ? "No single-issuer limit set"
@@ -708,7 +748,7 @@ function CalendarCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.calendar.map((one) => new Date(one.month).toLocaleString("en-GB", { month: "short" })),
         axisLabel: { color: colours.muted } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         { type: "bar", name: `Coupons · ${data.couponsNext12 == null ? "—" : compact(data.couponsNext12, data.currency)}`, stack: "flow",
@@ -719,8 +759,8 @@ function CalendarCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
     };
   }, [data.calendar, data.couponsNext12, data.principalNext12, data.currency]);
   return (
-    <Card title="Coupon & Redemption Calendar" lead="Next 12 months · contractual, excl. fund distributions" picker={!data.bankFile && chart.picker}>
-      {data.bankFile ? <FileBlock /> : chart.own ? <Chart option={option} height={240} label="Coupons and principal falling due each month for the next twelve" onPick={(_, at) => open(at)} /> : (
+    <Card title="Coupon & Redemption Calendar" lead="Next 12 months · contractual, excl. fund distributions" picker={!data.bankFile && data.calendar.length > 0 && chart.picker}>
+      {data.bankFile ? <FileBlock /> : data.calendar.length === 0 ? <Empty>No coupon or maturity dates in the files.</Empty> : chart.own ? <Chart option={option} height={240} label="Coupons and principal falling due each month for the next twelve" onPick={(_, at) => open(at)} /> : (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="Coupons and principal falling due each month for the next twelve"
           data={{ shape: "series", categories: data.calendar.map((one) => new Date(one.month).toLocaleString("en-GB", { month: "short" })), series: [
             { name: "Coupons", values: data.calendar.map((one) => one.coupons), colour: "#d6c7a6" },
@@ -742,8 +782,9 @@ const KPI_COLUMN: Record<string, [string, (line: FiHolding) => number | string |
   YTM: ["YTM %", (line) => line.ytm, "mean"],
   YTW: ["YTW %", (line) => line.ytw, "mean"],
   MODIFIED_DURATION: ["Mod. dur. yrs", (line) => line.modifiedDuration, "mean"],
+  EFFECTIVE_DURATION: ["Eff. dur. yrs", (line) => line.effectiveDuration, "mean"],
   COUPON: ["Coupon %", (line) => line.coupon, "mean"],
-  OAS: ["OAS bp", (line) => line.oas, "mean"],
+  OAS: ["Spread bp", (line) => line.oas, "mean"],
   DV01: ["DV01", (line) => line.dv01, "sum"],
   INCOME: ["Coupons · 12M", (line) => line.couponsNext12, "sum"],
   RATING: ["Rating", (line) => line.rating, "show"],
@@ -848,7 +889,7 @@ function issuerFigure(data: ClientFixedIncome, one: FiIssuer): FigureDetail {
 }
 
 /** What Fixed Income Analytics offers for a card of the reader's own: its key figures, ladder, credit and rates. */
-function incomeFigures(data: ClientFixedIncome): Figures {
+function incomeFigures(data: ClientFixedIncome, real: boolean): Figures {
   const amount = (value: number) => compact(value, data.currency);
   const pc = (value: number) => `${value.toFixed(1)}%`;
   const unitFormat = (unit: string) => (value: number) => unit === "PERCENT" ? `${value.toFixed(2)}%` : unit === "YEARS" ? `${value.toFixed(1)} yrs`
@@ -861,16 +902,22 @@ function incomeFigures(data: ClientFixedIncome): Figures {
     "calendar.months": seriesFigure("Coupons and principal due, next 12 months", "Maturity & income", data.calendar.map((one) => new Date(one.month).toLocaleString("en-GB", { month: "short" })), [
       { name: "Coupons", values: data.calendar.map((one) => one.coupons) }, { name: "Principal", values: data.calendar.map((one) => one.principal) },
     ], amount, ["stacked-bar", "grouped-bar", "line", "table"]),
-    "quality.ratings": seriesFigure("Credit quality against the Global Agg", "Credit", data.quality.map((one) => one.key), [
-      { name: "Portfolio", values: data.quality.map((one) => one.portfolio) }, { name: "Global Agg", values: data.quality.map((one) => one.benchmark) },
-    ], pc, ["grouped-bar", "horizontal-bar", "table"]),
+    "quality.ratings": real
+      ? seriesFigure("Credit quality", "Credit", data.quality.map((one) => one.key), [{ name: "Portfolio", values: data.quality.map((one) => one.portfolio) }],
+        pc, ["grouped-bar", "horizontal-bar", "table"])
+      : seriesFigure("Credit quality against the Global Agg", "Credit", data.quality.map((one) => one.key), [
+        { name: "Portfolio", values: data.quality.map((one) => one.portfolio) }, { name: "Global Agg", values: data.quality.map((one) => one.benchmark) },
+      ], pc, ["grouped-bar", "horizontal-bar", "table"]),
     "quality.mix": sharesFigure("Sleeve by rating", "Credit", data.quality.filter((one) => one.portfolio > 0).map((one) => ({ name: one.key, value: one.portfolio })), pc),
     "sectors.mix": sharesFigure("Sleeve by issuer type", "Credit", data.sectors.map((one) => ({ name: one.key, value: one.value })), amount),
     "issuers.top": sharesFigure("Largest issuers, % of the sleeve", "Credit", data.issuers.map((one) => ({ name: one.issuer, value: one.sharePercent })), pc,
       ["horizontal-bar", "mindmap", "donut", "table"]),
-    "rates.keyrates": seriesFigure("Key rate durations against the Agg", "Rates", data.keyRates.map((one) => one.key), [
-      { name: "Portfolio", values: data.keyRates.map((one) => one.portfolio) }, { name: "Agg", values: data.keyRates.map((one) => one.benchmark) },
-    ], (value) => value.toFixed(2), ["grouped-bar", "line", "radar", "table"]),
+    "rates.keyrates": real
+      ? seriesFigure("Key rate durations", "Rates", data.keyRates.map((one) => one.key), [{ name: "Portfolio", values: data.keyRates.map((one) => one.portfolio) }],
+        (value) => value.toFixed(2), ["grouped-bar", "line", "radar", "table"])
+      : seriesFigure("Key rate durations against the Agg", "Rates", data.keyRates.map((one) => one.key), [
+        { name: "Portfolio", values: data.keyRates.map((one) => one.portfolio) }, { name: "Agg", values: data.keyRates.map((one) => one.benchmark) },
+      ], (value) => value.toFixed(2), ["grouped-bar", "line", "radar", "table"]),
     "rates.scenarios": seriesFigure("Rate and spread scenarios", "Rates", data.scenarios.map((one) => one.name),
       [{ name: "P&L", values: data.scenarios.map((one) => one.amount) }], amount, ["horizontal-bar", "bar", "table"]),
     "segments.bands": seriesFigure("Fixed income segments, actual against target", "Allocation", data.segments.map((one) => one.name), [
@@ -976,14 +1023,14 @@ function day(value: string | null | undefined) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function symbolOf(currency: string) {

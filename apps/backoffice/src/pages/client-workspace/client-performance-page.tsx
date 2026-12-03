@@ -25,6 +25,7 @@ import { periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber } from "../../lib/money";
 
 /**
  * A client's Performance & Attribution, laid out the way the firm's own design draws it. Every figure is worked out on
@@ -1013,7 +1014,7 @@ function FileFeesCard({ fees }: { fees: PerformanceFileFees }) {
                             onClick={(event) => { event.stopPropagation(); openPaid(one, at); }}>{one.description}</button>
                         ) : one.description}
                       </td>
-                      <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{one.currency} {one.asSent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{one.currency} {one.asSent.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>
                       <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{one.amount == null ? "no FX rate" : usd(one.amount)}</td>
                     </tr>
                   ))}
@@ -1207,7 +1208,7 @@ function fileRateFigure(one: PerformanceFileFees["rates"][number], fees: Perform
 }
 
 function filePaidFigure(one: PerformanceFileFees["paid"][number], fees: PerformanceFileFees): FigureDetail {
-  const asSent = `${one.currency} ${one.asSent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const asSent = `${one.currency} ${one.asSent.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
   return {
     label: "Fee taken",
     value: one.amount == null ? asSent : money(one.amount, fees.currency),
@@ -1406,9 +1407,9 @@ function num(value: number | null | undefined) {
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

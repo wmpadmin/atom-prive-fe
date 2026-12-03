@@ -1,16 +1,16 @@
 import { ApiError } from "@atomprive/api-client";
 import {
+  assignAdvisor,
   getGetCustomerQueryKey,
   getListCustomersQueryKey,
-  useAssignAdvisor,
   useListCustomerAdvisors,
   type AdvisorAssignment,
   type StaffMember,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, describedBy, Dialog, Field, SelectInput } from "@atomprive/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { Alert, Button, Dialog } from "@atomprive/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { noErrors, toFormErrors, type FormErrors } from "../../lib/api-errors";
+import { StaffTickList } from "./staff-tick-list";
 
 /**
  * A client either assignment dialog can be handed: who they are, and who is on them already.
@@ -30,62 +30,56 @@ interface AssignAdvisorDialogProps {
   open: boolean;
   clients: ClientToAssign[];
   onClose: () => void;
-  onAssigned: (result: AdvisorAssignment) => void;
+  /** One result for each relationship manager ticked. */
+  onAssigned: (results: AdvisorAssignment[]) => void;
 }
 
-/** Gives one or more clients to a relationship manager. */
+/** Gives one or more clients to one or more relationship managers (ticked several at once since 1 Dec 2026). */
 export function AssignAdvisorDialog({ open, clients, onClose, onAssigned }: AssignAdvisorDialogProps) {
-  const title = clients.length === 1 ? `Assign a relationship manager to ${clients[0]?.fullName}` : `Assign a relationship manager to ${clients.length} clients`;
+  const title = clients.length === 1 ? `Assign relationship managers to ${clients[0]?.fullName}` : `Assign relationship managers to ${clients.length} clients`;
   return (
-    <Dialog open={open} onClose={onClose} title={title} description="The relationship manager is emailed about their new clients. Anyone already looking after them stays; take a relationship manager off from the client's page.">
+    <Dialog open={open} onClose={onClose} title={title} description="Tick one or more; those already on a client stay. Each one is emailed about their new clients.">
       {/* Mounted only while open, so every opening starts afresh. */}
       {open && <AssignAdvisorForm clients={clients} onCancel={onClose} onAssigned={onAssigned} />}
     </Dialog>
   );
 }
 
-function AssignAdvisorForm({ clients, onCancel, onAssigned }: { clients: ClientToAssign[]; onCancel: () => void; onAssigned: (result: AdvisorAssignment) => void }) {
+function AssignAdvisorForm({ clients, onCancel, onAssigned }: { clients: ClientToAssign[]; onCancel: () => void; onAssigned: (results: AdvisorAssignment[]) => void }) {
   const queryClient = useQueryClient();
   const advisors = useListCustomerAdvisors<StaffMember[], ApiError>({ query: { staleTime: 5 * 60_000 } });
-  const [advisorId, setAdvisorId] = useState("");
-  const [errors, setErrors] = useState<FormErrors>(noErrors);
-  // Assign pressed before anyone is chosen: the list shows in red until somebody is.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   const [tried, setTried] = useState(false);
-  const assign = useAssignAdvisor<ApiError>({
-    mutation: {
-      onSuccess: (result) => {
-        void queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
-        clients.forEach((client) => void queryClient.invalidateQueries({ queryKey: getGetCustomerQueryKey(client.id) }));
-        onAssigned(result);
-      },
-      onError: (error) => setErrors(toFormErrors(error)),
+  const ids = clients.map((client) => client.id);
+  // One request for each relationship manager ticked, in the list's order: each is emailed once about their clients.
+  const assign = useMutation<AdvisorAssignment[], ApiError>({
+    mutationFn: async () => {
+      const results: AdvisorAssignment[] = [];
+      for (const advisorId of (advisors.data ?? []).map((one) => one.id).filter((id) => chosen.has(id))) {
+        results.push(await assignAdvisor({ customerIds: ids, advisorId }));
+      }
+      return results;
     },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+      ids.forEach((id) => void queryClient.invalidateQueries({ queryKey: getGetCustomerQueryKey(id) }));
+    },
+    onSuccess: onAssigned,
   });
-
-  const alreadyTheirs = advisorId !== "" && clients.every((client) => client.advisors.some((advisor) => advisor.id === advisorId));
-  const chosenName = (advisors.data ?? []).find((advisor) => advisor.id === advisorId)?.fullName ?? "this relationship manager";
-  // Pressed with nobody new to give them: the button stays on and says why, rather than greying out (21 Nov 2026).
-  const sameOne = clients.length === 1
-    ? `${clients[0]?.fullName} already has ${chosenName}. Choose another relationship manager.`
-    : `All ${clients.length} clients already have ${chosenName}. Choose another relationship manager.`;
-  const error = (tried && advisorId === "" ? "Choose a relationship manager." : undefined)
-    ?? (tried && alreadyTheirs ? sameOne : undefined)
-    ?? errors.fields.advisorId ?? errors.fields.customerIds;
+  const onEvery = (staffId: string) => clients.every((client) => client.advisors.some((advisor) => advisor.id === staffId));
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (advisorId === "" || alreadyTheirs) {
+    if (chosen.size === 0) {
       setTried(true);
-      document.getElementById("assign-advisor")?.focus();
       return;
     }
-    setErrors(noErrors);
-    assign.mutate({ data: { customerIds: clients.map((client) => client.id), advisorId } });
+    assign.mutate();
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      {errors.form && <Alert tone="danger">{errors.form}</Alert>}
+      {assign.isError && <Alert tone="danger">{assign.error.message}</Alert>}
 
       <div className="rounded-xl border border-line">
         <p className="border-b border-line bg-slate-50/60 px-4 py-2 text-2xs font-semibold tracking-wider text-ink-muted uppercase">
@@ -103,25 +97,28 @@ function AssignAdvisorForm({ clients, onCancel, onAssigned }: { clients: ClientT
         </ul>
       </div>
 
-      <Field id="assign-advisor" label="Relationship manager" required error={error} hint={alreadyTheirs && !tried ? `${clients.length === 1 ? "This client already has" : "These clients already have"} this relationship manager.` : undefined}>
-        <SelectInput {...describedBy("assign-advisor", error)} value={advisorId} onChange={(event) => setAdvisorId(event.target.value)} required>
-          <option value="" disabled>
-            {advisors.data ? "Choose a relationship manager" : "Loading relationship managers…"}
-          </option>
-          {(advisors.data ?? []).map((advisor) => (
-            <option key={advisor.id} value={advisor.id}>
-              {advisor.fullName}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
+      <StaffTickList
+        legend="Relationship managers"
+        people={advisors.data ?? []}
+        loading={advisors.isPending}
+        error={advisors.isError ? advisors.error.message : null}
+        already={onEvery}
+        chosen={chosen}
+        onToggle={(id, wanted) => setChosen((current) => {
+          const next = new Set(current);
+          if (wanted) next.add(id);
+          else next.delete(id);
+          return next;
+        })}
+        tried={tried}
+      />
 
       <div className="flex justify-end gap-3">
         <Button variant="ghost" onClick={onCancel} disabled={assign.isPending}>
           Cancel
         </Button>
         <Button type="submit" disabled={assign.isPending}>
-          {assign.isPending ? "Assigning…" : "Assign relationship manager"}
+          {assign.isPending ? "Assigning…" : chosen.size > 1 ? `Assign ${chosen.size} relationship managers` : "Assign relationship manager"}
         </Button>
       </div>
     </form>

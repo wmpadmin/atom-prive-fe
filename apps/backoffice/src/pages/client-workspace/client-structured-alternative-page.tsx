@@ -194,7 +194,7 @@ function ExposureCard({ data, onOpen }: { data: ClientStructuredAlternative; onO
           <ul className="space-y-1">
             {data.exposure.map((one) => (
               <li key={one.key}>
-                <button type="button" onClick={() => onOpen(one)} className="grid w-full grid-cols-[minmax(0,14rem)_1fr_5rem] items-center gap-3 rounded-md py-1 text-left text-xs hover:bg-canvas">
+                <button type="button" onClick={() => onOpen(one)} className="grid w-full grid-cols-[minmax(0,14rem)_1fr_minmax(5rem,max-content)] items-center gap-3 rounded-md py-1 text-left text-xs hover:bg-canvas">
                   <span className="truncate">{one.label}</span>
                   <span className="h-2 rounded-full bg-slate-100" aria-hidden="true">
                     <span className="block h-2 rounded-full bg-[#8a6d3b]" style={{ width: `${Math.min(100, (one.value / largest) * 100)}%` }} />

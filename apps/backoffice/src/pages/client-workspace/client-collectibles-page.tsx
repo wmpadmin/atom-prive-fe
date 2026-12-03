@@ -30,6 +30,8 @@ import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam } from "../../components/shown-currency";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
+import { useInReal } from "./real-space";
 
 /**
  * A client's Collectibles & Real Assets register, laid out section by section as the firm's 10 Nov design draws it.
@@ -306,7 +308,7 @@ function ItemPanel({ item, currency, onClose }: { item: CoItem | null; currency:
       grid: { left: 8, right: 12, top: 12, bottom: 8, containLabel: true },
       tooltip: { trigger: "axis", valueFormatter: (value: number) => compact(value, currency) },
       xAxis: { type: "category", boundaryGap: false, data: points.map((one) => one.on.slice(0, 4)), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [{ type: "line", data: points.map((one) => one.value), symbol: "circle", symbolSize: 5, areaStyle: { color: colours.canvas, opacity: 0.6 },
         lineStyle: { color: colours.text, width: 1.5 }, itemStyle: { color: colours.text } }],
@@ -396,9 +398,10 @@ function fillsOf(text: string) {
 }
 
 function ValueCard({ data, chart }: { data: ClientCollectibles; chart: CardChart }) {
+  const real = useInReal();
   const fills = fillsOf(ink().text);
   const drill = useDrill();
-  const openYear = (one: ClientCollectibles["years"][number] | undefined) => { if (one) drill?.({ by: "figure", key: `collectibles.year.${one.year}`, name: `Register value · ${one.year}`, figure: yearFigure(data, one) }); };
+  const openYear = (one: ClientCollectibles["years"][number] | undefined) => { if (one) drill?.({ by: "figure", key: `collectibles.year.${one.year}`, name: `Register value · ${one.year}`, figure: yearFigure(data, one, real) }); };
   const option = useMemo(() => {
     const colours = ink();
     const series = fillsOf(colours.text);
@@ -407,14 +410,14 @@ function ValueCard({ data, chart }: { data: ClientCollectibles; chart: CardChart
       grid: { left: 8, right: 8, top: 12, bottom: 8, containLabel: true },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.years.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: SERIES.map(([key, name], at) => ({ type: "bar", name, stack: "register", barMaxWidth: 36,
         data: data.years.map((one) => one[key]), itemStyle: { color: series[at] } })),
     };
   }, [data.years, data.currency]);
   return (
-    <Card title="Register Value Over Time" lead={data.bankFile ? undefined : "Year-end appraised values · demo series"}
+    <Card title="Register Value Over Time" lead={data.bankFile ? undefined : real ? "Year-end appraised values" : "Year-end appraised values · demo series"}
       picker={!data.bankFile && data.years.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.years.length === 0 ? <Empty>Nothing on the register.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={280} label="Register value at each year end by category"
@@ -750,13 +753,13 @@ function obligationFigure(one: CoObligation): FigureDetail {
 }
 
 /** One year end of the register's value, category by category. */
-function yearFigure(data: ClientCollectibles, one: ClientCollectibles["years"][number]): FigureDetail {
+function yearFigure(data: ClientCollectibles, one: ClientCollectibles["years"][number], real: boolean): FigureDetail {
   const parts = SERIES.map(([key, name]) => ({ name, value: one[key] }));
   const sum = parts.reduce((all, part) => all + part.value, 0);
   return {
     label: "Register value over time",
     value: compact(sum, data.currency),
-    note: `Year-end appraised values in ${one.year}, by category · demo series.`,
+    note: `Year-end appraised values in ${one.year}, by category${real ? "" : " · demo series"}.`,
     chart: { title: `By category, ${one.year}`, kind: "donut", format: "money", currency: data.currency,
       data: { shape: "shares", items: parts.filter((part) => part.value > 0) } },
     table: { columns: ["Category", "Value"], rows: parts.map((part) => [part.name, part.value]), total: ["Register", sum] },
@@ -844,9 +847,9 @@ function month(value: string) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

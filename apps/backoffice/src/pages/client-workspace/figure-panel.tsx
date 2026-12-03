@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { KindChart, type ChartData, type ChartKind } from "../layout/chart-kinds";
+import { fullMoney } from "../../lib/money";
 
 /**
  * What a figure that is not a slice of the holdings is made of — a risk measure, a fee, a KPI tile — handed to the
@@ -43,7 +44,7 @@ function formatter(kind: NonNullable<FigureDetail["chart"]>["format"], currency 
     if (kind === "points") return `${value > 0 ? "+" : ""}${value.toFixed(0)}`;
     if (kind === "number") return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
     try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(value);
+      return fullMoney(value, currency);
     } catch {
       return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
     }

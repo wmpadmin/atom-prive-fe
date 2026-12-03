@@ -24,6 +24,7 @@ import type { FigureDetail } from "./figure-panel";
 import { eventFigure, issuerFigure, lineFigure, scenarioFigure } from "./structured-figures";
 import { compact, fullDay, kpiValue, levelText, nextEventText, statusText, toneClass, withAmount } from "./structured-format";
 import { CalendarCard, Card, Empty, FileBlock, FileLines, IssuersCard, KpiStrip, Note, Pill, ScenariosCard, Tabs } from "./structured-parts";
+import { useInReal } from "./real-space";
 
 echarts.use([MarkLineComponent]);
 
@@ -41,6 +42,7 @@ export function ClientStructuredEquityPage() {
   const data = query.data;
   const view = useViewLayout("workspace.structured-equity", CARDS, DEFAULT_CARDS);
   const drill = useDrill();
+  const real = useInReal();
 
   if (query.isError) return <Alert tone="danger">{query.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the structured notes…</p>;
@@ -56,7 +58,7 @@ export function ClientStructuredEquityPage() {
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Equity Structured Products</h1>
         <p className="mt-1 text-sm text-ink-muted">Autocalls, reverse convertibles, capital-protected and participation notes on equity underlyings</p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
-          Benchmark: MSCI ACWI (USD)
+          Benchmark: {real ? "No benchmark recorded" : "MSCI ACWI (USD)"}
         </p>
       </header>
 

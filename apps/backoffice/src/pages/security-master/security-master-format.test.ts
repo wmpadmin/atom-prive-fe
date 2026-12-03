@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applies, bands, cellText } from "./security-master-format";
+import { applies, bands, cellText, countryGroup, countryName, domicileGroup } from "./security-master-format";
 
 const day = (iso: string) => `day:${iso}`;
 
@@ -28,5 +28,38 @@ describe("a Security master cell", () => {
   it("draws one band over each run of columns in the same category", () => {
     expect(bands([{ category: "Asset Class" }, { category: "Identifiers" }, { category: "Identifiers" }, { category: "Yield" }]))
       .toEqual([{ category: "Asset Class", span: 1 }, { category: "Identifiers", span: 2 }, { category: "Yield", span: 1 }]);
+  });
+});
+
+describe("countryName", () => {
+  it("writes an ISO code out in full and keeps a name the file writes", () => {
+    expect(countryName("IN")).toBe("India");
+    expect(countryName("GB")).toBe("United Kingdom");
+    expect(countryName("US")).toBe("United States");
+    expect(countryName("UK")).toBe("United Kingdom");
+    expect(countryName("KY")).toBe("Cayman Islands");
+    expect(countryName("China")).toBe("China");
+    expect(countryName("US Equities - S&P 500")).toBe("US Equities - S&P 500");
+  });
+});
+
+describe("countryGroup", () => {
+  it("names a country with its class and keeps the file's own sub-assets", () => {
+    expect(countryGroup("China", "EQUITY")).toBe("China Equities");
+    expect(countryGroup("UK", "EQUITY")).toBe("United Kingdom Equities");
+    expect(countryGroup("US", "FIXED_INCOME")).toBe("United States Fixed Income");
+    expect(countryGroup("IN", "FIXED_INCOME")).toBe("India Fixed Income");
+    expect(countryGroup("IE", "FIXED_INCOME_ETF")).toBe("Ireland Fixed Income");
+    expect(countryGroup("US Equities - S&P 500", "EQUITY")).toBe("US Equities - S&P 500");
+  });
+});
+
+describe("a holding the Security master gives no country", () => {
+  it("sits under the group the server names, as it is", () => {
+    expect(domicileGroup("ISIN masked", "Equities")).toBe("ISIN masked");
+    expect(domicileGroup("ISIN doesn't match", "Fixed Income")).toBe("ISIN doesn't match");
+    expect(domicileGroup("No ISIN", "")).toBe("No ISIN");
+    expect(domicileGroup("No Country of Domicile", "Equities")).toBe("No Country of Domicile");
+    expect(domicileGroup("Switzerland", "Equities")).toBe("Switzerland Equities");
   });
 });

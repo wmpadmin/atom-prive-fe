@@ -15,6 +15,7 @@ import { CardMenu, useViewLayout } from "../layout/custom-view";
 export { CardMenu };
 import { useCardLabel } from "../layout/card-settings";
 import { KindChart, useCardChart, type ChartKind } from "../layout/chart-kinds";
+import { fullNumber } from "../../lib/money";
 
 /**
  * The pieces every role's dashboard is built from: the panels, lists and rings its cards are drawn with, and each
@@ -58,7 +59,7 @@ export function useDismiss(open: boolean, close: () => void) {
 
 
 export function money(amount: number, currency: string) {
-  return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount)}`;
+  return `${currency} ${fullNumber(amount)}`;
 }
 
 
@@ -122,6 +123,11 @@ export function ComingSoon({ children }: { children: ReactNode }) {
 }
 
 
+/** The size a ring's total is written at, so the whole figure fits inside the ring. */
+function centreSize(text: string) {
+  return text.length <= 11 ? "text-sm" : text.length <= 14 ? "text-xs" : "text-2xs";
+}
+
 export const SLICE_COLOURS = ["#1d6ee8", "#0f9d8a", "#f2a01c", "#8b5cf6", "#e5484d", "#64748b", "#0ea5e9", "#a3a3a3"];
 
 /** A ring of what makes up a whole, with each part listed beside it. */
@@ -162,13 +168,16 @@ export function Breakdown({ rows, centre, centreLabel, currency, onPick }: {
   return (
     // The ring on the left and what makes it up beside it; one above the other when narrow.
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-      <div className="relative mx-auto w-40 shrink-0 sm:mx-0">
-        <Chart option={option} height={160} label={`${centreLabel}: ${ringed.map((one) => `${one.name} ${one.value}`).join(", ")}`}
+      <div className="relative mx-auto w-48 shrink-0 sm:mx-0">
+        <Chart option={option} height={192} label={`${centreLabel}: ${ringed.map((one) => `${one.name} ${one.value}`).join(", ")}`}
           onPick={onPick ? (name) => { const at = rows.findIndex((one) => one.name === name); if (at >= 0) onPick(at); } : undefined} />
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <span>
             <span className="block text-2xs text-ink-muted">{centreLabel}</span>
-            <span className="block text-sm font-bold tabular-nums">{centre.replace(`${currency ?? ""} `, "")}</span>
+            {/* The total in full (2 Dec 2026), stepped down in size so a long one stays inside the ring. */}
+            <span className={cn("block font-bold tabular-nums", centreSize(centre.replace(`${currency ?? ""} `, "")))}>
+              {centre.replace(`${currency ?? ""} `, "")}
+            </span>
           </span>
         </div>
       </div>
@@ -185,7 +194,7 @@ export function Breakdown({ rows, centre, centreLabel, currency, onPick }: {
             <span className="min-w-0 flex-1 leading-tight">{one.name}</span>
             {one.share !== undefined && <span className="text-xs text-ink-muted tabular-nums">{one.share}%</span>}
             <span className="font-semibold tabular-nums">
-              {currency ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(one.value) : one.value}
+              {currency ? fullNumber(one.value) : one.value}
             </span>
           </li>
         ))}

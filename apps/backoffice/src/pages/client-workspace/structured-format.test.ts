@@ -3,17 +3,18 @@ import { asSent, dayMonth, kpiValue, levelText, monthYear, nextEventText, percen
 
 describe("how the Structured Products screens set the server's figures down (25 Nov 2026)", () => {
   it("puts a line's sum of money in, in the screen's currency, and leaves a missing sum as a dash", () => {
-    expect(withAmount("{amount} of notional", 9_000_000, "USD")).toBe("$9M of notional");
-    expect(withAmount("{amount} back to reinvest", 5_000_000, "EUR")).toBe("€5M back to reinvest");
+    expect(withAmount("{amount} of notional", 9_000_000, "USD")).toBe("$9,000,000.000 of notional");
+    expect(withAmount("{amount} back to reinvest", 5_000_000, "EUR")).toBe("€5,000,000.000 back to reinvest");
     expect(withAmount("{amount} of notional", null, "USD")).toBe("— of notional");
     expect(withAmount("Indicative issuer bids", 10, "USD")).toBe("Indicative issuer bids");
     expect(withAmount(null, 10, "USD")).toBeNull();
   });
 
+  // Money in full to three decimals, never K or M (2 Dec 2026).
   it("signs a change with a true minus, as the design does", () => {
-    expect(signedMoney(-420_000, "USD")).toBe("−$420K");
-    expect(signedMoney(40_000, "USD")).toBe("+$40K");
-    expect(signedMoney(0, "USD")).toBe("$0");
+    expect(signedMoney(-420_000, "USD")).toBe("−$420,000.000");
+    expect(signedMoney(40_000, "USD")).toBe("+$40,000.000");
+    expect(signedMoney(0, "USD")).toBe("$0.000");
   });
 
   it("writes a note's next event, its level and a percent as the table does", () => {
@@ -32,11 +33,11 @@ describe("how the Structured Products screens set the server's figures down (25 
     expect(kpiValue({ unit: "PERCENT", value: 72, on: null }, "USD")).toBe("72%");
     expect(kpiValue({ unit: "NOTES", value: 2, on: null }, "USD")).toBe("2 notes");
     expect(kpiValue({ unit: "DATE", value: null, on: "2026-12-15" }, "USD")).toBe("15 Dec");
-    expect(kpiValue({ unit: "MONEY", value: 5200, on: null }, "USD")).toBe("$5.2K");
+    expect(kpiValue({ unit: "MONEY", value: 5200, on: null }, "USD")).toBe("$5,200.000");
     expect(kpiValue({ unit: "OUT_OF", value: 6, on: null, notes: ["a", "b", "c", "d", "e", "f", "g", "h"] }, "USD")).toBe("6 of 8");
     expect(monthYear("2029-06-20")).toBe("Jun 2029");
     expect(monthYear("2032-09-15")).toBe("Sep 2032");
-    expect(signedMoney(-758.5, "USD")).toBe("−$759");
+    expect(signedMoney(-758.5, "USD")).toBe("−$758.500");
     expect(asSent(0.9987)).toBe("0.9987");
   });
 

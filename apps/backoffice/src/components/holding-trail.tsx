@@ -116,7 +116,7 @@ function Row({ one }: { one: TrailRow }) {
         {one.by && <span className="block text-2xs text-ink-muted">by {one.by}</span>}
       </td>
       <td className="py-2 text-right align-top whitespace-nowrap tabular-nums">
-        {one.value == null ? "—" : `${one.currency ? `${one.currency} ` : ""}${one.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+        {one.value == null ? "—" : `${one.currency ? `${one.currency} ` : ""}${one.value.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`}
       </td>
     </tr>
   );

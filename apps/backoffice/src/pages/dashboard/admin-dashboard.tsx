@@ -67,6 +67,7 @@ import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { FIGURE_KINDS, FigureRow, FigureStrip, useFigureRow } from "../layout/figure-strip";
 import { seriesFigure, sharesFigure, singleFigure } from "../layout/own-cards";
 import { KindChart, useCardChart, type ChartKind } from "../layout/chart-kinds";
+import { shortNumber } from "../../lib/money";
 
 /**
  * The Admin's dashboard: the firm's money and clients across the top, then everything waiting on somebody,
@@ -300,7 +301,7 @@ export function AdminDashboard() {
     ),
     "asset-classes": (
       <Panel icon={PieChart} title="AUM by asset class" to={goTo("/client-management", "/clients")}>
-        {data ? <Breakdown currency={cur} centre={money(data.headline.totalAum, cur)} centreLabel={cur}
+        {data ? <Breakdown currency={cur} centre={shortNumber(data.headline.totalAum)} centreLabel={cur}
           rows={data.byAssetClass.map((one: ClassSlice) => ({ name: one.name, value: one.amount, share: one.sharePercent }))}
           onPick={openClass} />
           : <Loading />}

@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { DrillHost } from "./drill-panel";
+import { PriceSourceSwitch } from "./price-source";
 import { SourceTags } from "./source-tags";
 import { WORKSPACE_SCREENS } from "./workspace-screens";
 
@@ -44,6 +45,9 @@ export function ClientWorkspaceLayout() {
   return (
     <SourceTags screen={workspace.data?.bankFile ? screen : null}>
       <DrillHost customerId={customerId}>
+        {/* Two views of every client screen (2 Dec 2026): Security master prices or each bank's own. Not for the
+            client read only from his bank's files, whose every figure is the bank's already. */}
+        {!workspace.data?.bankFile && <div className="mb-3"><PriceSourceSwitch /></div>}
         <Outlet />
       </DrillHost>
     </SourceTags>

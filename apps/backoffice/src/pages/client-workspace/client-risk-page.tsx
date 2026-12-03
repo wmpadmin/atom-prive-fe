@@ -19,6 +19,7 @@ import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
 
 /**
  * A client's Risk & Exposure, laid out section by section as the firm's 10 Nov design draws it. Every figure is worked
@@ -586,7 +587,7 @@ function Ladder({ data, chart }: { data: ClientRisk; chart: CardChart }) {
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => money(value, data.currency) },
       xAxis: { type: "category", data: rungs.map((one) => one.name), axisLabel: { color: colours.muted, fontSize: 10 },
         axisLine: { lineStyle: { color: colours.line } }, axisTick: { show: false } },
-      yAxis: { type: "value", axisLabel: { color: colours.muted, fontSize: 10, formatter: (value: number) => money(value, data.currency) },
+      yAxis: { type: "value", axisLabel: { color: colours.muted, fontSize: 10, formatter: (value: number) => tick(money(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: rows.map((row, at) => ({
         type: "bar", name: row.name, stack: "rungs", barWidth: "55%",
@@ -973,7 +974,7 @@ function signed(value: number, sign = true) {
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
     return plain(amount);
   }
@@ -981,11 +982,11 @@ function money(amount: number, currency: string) {
 
 /** An amount as the bank sent it, to the cent, with its currency. */
 function exactly(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function plain(amount: number) {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+  return fullNumber(amount);
 }
 
 function signedMoney(amount: number, currency: string) {

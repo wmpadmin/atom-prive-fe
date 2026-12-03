@@ -40,6 +40,7 @@ import {
 import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { sharesFigure, singleFigure } from "../layout/own-cards";
 import { BookClients, ClassClients, DriftClients, ModelClients } from "./book-panel-lists";
+import { shortNumber } from "../../lib/money";
 
 /**
  * A portfolio manager's dashboard: the clients assigned to them — what they hold, how far each sits from plan,
@@ -198,7 +199,7 @@ export function PortfolioManagerDashboard() {
             {data.byAssetClass.length === 0 ? (
               <p className="py-6 text-center text-sm text-ink-muted">None of your clients holds anything yet.</p>
             ) : (
-              <Breakdown currency={cur} centre={money(data.book.aum, cur)} centreLabel={`${cur} AUM`} onPick={panel ? openClass : undefined}
+              <Breakdown currency={cur} centre={shortNumber(data.book.aum)} centreLabel={`${cur} AUM`} onPick={panel ? openClass : undefined}
                 rows={data.byAssetClass.map((one) => ({ name: one.name, value: one.amount, share: one.sharePercent }))} />
             )}
             <Strip figures={[

@@ -6,6 +6,7 @@ import {
   type IpsCheck,
 } from "@atomprive/api-client/backoffice";
 import { Alert, cn } from "@atomprive/ui";
+import { ChevronDown } from "lucide-react";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FileViewToggle, type FileView } from "../../components/converted-usd";
 import { TableColumns } from "../../components/table-columns";
@@ -21,8 +22,8 @@ import { seriesFigure, sharesFigure, singleFigure, type Figures } from "../layou
 import { periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
-import { ModelCard } from "./model-card";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber } from "../../lib/money";
 
 /**
  * A client's IPS Monitoring, laid out the way the firm's own design draws it: the policy's terms, a scorecard of its
@@ -56,7 +57,6 @@ export function ClientIpsPage() {
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
       </header>
-      <ModelCard customerId={customerId} />
       <Monitoring data={data} view={view} />
       <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
         <span>
@@ -170,6 +170,10 @@ const STATUS: Record<string, [string, string, string]> = {
   DEVIATION: ["Deviation", "bg-red-50 text-red-700", "#dc2626"],
   NOT_MEASURED: ["Not measured", "bg-slate-100 text-ink-muted", "#94a3b8"],
   NOT_SET: ["Not set", "bg-slate-100 text-ink-muted", "#94a3b8"],
+  // Nothing held yet, so nothing to grade (1 Dec 2026).
+  NOTHING_HELD: ["Nothing held", "bg-slate-100 text-ink-muted", "#94a3b8"],
+  // A sub-asset the model asks for and the client is not in: not a breach (16 Oct rule), and no longer "Near edge" (2 Dec 2026).
+  NOT_HELD: ["Not held", "bg-slate-100 text-ink-muted", "#94a3b8"],
 };
 
 function Scorecard({ data, chart }: { data: ClientIps; chart: CardChart }) {
@@ -298,7 +302,6 @@ function AllocationCard({ data, chart }: { data: ClientIps; chart: CardChart }) 
   const toggle = data.bankFile && <FileViewToggle value={fileView} onChange={setFileView} />;
   const allRows: ShownRow[] = data.bankFile && data.converted ? fileRows(data, fileView) : data.allocation;
   const rows = allRows.filter((one) => expanded || one.assetClass);
-  const scale = Math.max(10, ...allRows.filter((one) => one.assetClass).map((one) => Math.max(one.max ?? 0, one.actual ?? 0))) * 1.05;
   const classes = data.allocation.filter((one) => one.assetClass).length;
   const total = (data.investable ?? 0) + (data.ownedOutright ?? 0);
   if (data.bankFile && !data.converted) return <FileAllocation data={data} toggle={toggle} />;
@@ -347,7 +350,7 @@ function AllocationCard({ data, chart }: { data: ClientIps; chart: CardChart }) 
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((one) => <AllocationLine key={one.key} row={one} basis={basis} scale={scale} currency={data.currency} file={data.bankFile}
+              {rows.map((one) => <AllocationLine key={one.key} row={one} basis={basis} currency={data.currency} file={data.bankFile}
                 onOwned={drill ? () => drill({ by: "figure", key: "OWNED_OUTRIGHT", name: one.name, figure: ownedFigure(data, total) }) : undefined} />)}
               {basis === "total" && (data.ownedOutright ?? 0) > 0 && (
                 <tr className="bg-slate-50 font-semibold">
@@ -394,7 +397,7 @@ type ShownRow = Omit<IpsAllocationRow, "actual" | "actualOfTotal" | "value"> & {
 function fileRows(data: ClientIps, view: FileView): ShownRow[] {
   const conv = data.converted!;
   const houseOf = (bankClass: string | null | undefined) => (conv.houseClasses as Record<string, string>)[(bankClass ?? "").trim().toUpperCase()];
-  const sent = (amount: number, currency: string) => `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const sent = (amount: number, currency: string) => `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
   const whole = Math.abs(conv.total);
   return data.allocation.flatMap((cls): ShownRow[] => {
     const unmapped = cls.key.startsWith("BANK/") ? cls.key.slice(5) : null;
@@ -420,14 +423,35 @@ function fileRows(data: ClientIps, view: FileView): ShownRow[] {
   });
 }
 
-function AllocationLine({ row, basis, scale, currency, file, onOwned }: {
-  row: ShownRow; basis: "investable" | "total"; scale: number; currency: string; file?: boolean; onOwned?: () => void;
+/**
+ * Where a row's actual sits against its own band (2 Dec 2026, the user's "thora pres thik kro"): each row on its own
+ * scale, the band shaded, the target a tick, the actual a dot coloured by its status, and the figures under it.
+ */
+function BandPosition({ min, target, max, actual, status }: { min: number; target: number; max: number; actual: number; status: string }) {
+  const end = Math.max(max, target, actual) * 1.25 || 1;
+  const at = (value: number) => `${Math.min(100, Math.max(0, (value / end) * 100))}%`;
+  const dot = status === "DEVIATION" ? "bg-red-600" : status === "NEAR_EDGE" ? "bg-amber-500"
+    : status === "NOT_HELD" || status === "NOTHING_HELD" ? "bg-slate-400" : "bg-emerald-600";
+  return (
+    <span className="block min-w-36" title={`${STATUS[status]?.[0] ?? status} · ${pct(actual)} against a band of ${pct(min)} – ${pct(max)}, target ${pct(target)}`}>
+      <span className="relative block h-4" aria-hidden="true">
+        <span className="absolute top-[7px] right-0 left-0 h-0.5 rounded-full bg-slate-200" />
+        <span className="absolute top-1 h-2 min-w-0.5 rounded-sm bg-emerald-100 ring-1 ring-emerald-300"
+          style={{ left: at(min), width: `calc(${at(max)} - ${at(min)})` }} />
+        <span className="absolute top-0 h-4 w-0.5 -translate-x-1/2 bg-ink" style={{ left: at(target) }} />
+        <span className={cn("absolute top-[3px] size-2.5 -translate-x-1/2 rounded-full ring-2 ring-white", dot)} style={{ left: at(actual) }} />
+      </span>
+      <span className="mt-0.5 block text-2xs font-normal text-ink-muted tabular-nums">{pct(actual)} vs {pct(min)} – {pct(max)}</span>
+    </span>
+  );
+}
+
+function AllocationLine({ row, basis, currency, file, onOwned }: {
+  row: ShownRow; basis: "investable" | "total"; currency: string; file?: boolean; onOwned?: () => void;
 }) {
   const drill = useDrill();
   const investable = basis === "investable";
   const actual = investable ? row.actual : row.actualOfTotal;
-  const at = (value: number) => `${Math.min(100, (value / scale) * 100)}%`;
-  const tone = row.status === "DEVIATION" ? "bg-red-600" : row.status === "NEAR_EDGE" ? "bg-amber-500" : "bg-primary-600";
   return (
     <tr className={cn(row.assetClass && "bg-slate-50 font-semibold")}>
       <th scope="row" className={cn("py-2 pr-3 text-left", row.assetClass ? "pl-5" : "pl-9 font-normal")}>
@@ -445,7 +469,7 @@ function AllocationLine({ row, basis, scale, currency, file, onOwned }: {
       <td className="px-2 py-2 text-right tabular-nums">{investable ? pct(row.max) : "—"}</td>
       <td className="px-2 py-2 text-right tabular-nums">{pct(actual)}</td>
       <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
-        {row.value != null && (row.assetClass ? compact(row.value, currency) : `${currency} ${row.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)}
+        {row.value != null && (row.assetClass ? compact(row.value, currency) : `${currency} ${row.value.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`)}
         {row.asSent?.map((one) => <span key={one} className={cn("block", row.value != null && "text-2xs font-normal text-ink-muted")}>{one}</span>)}
         {row.value == null && !row.asSent?.length && "—"}
       </td>
@@ -456,17 +480,16 @@ function AllocationLine({ row, basis, scale, currency, file, onOwned }: {
         {investable && row.deviationValue != null ? signedCompact(row.deviationValue, currency) : "—"}
       </td>
       <td className="px-2 py-2">
-        {investable && row.min != null && row.max != null && row.target != null && actual != null ? (
-          <span className="relative block h-3" aria-hidden="true" title={`${STATUS[row.status]?.[0] ?? row.status} · band ${pct(row.min)} – ${pct(row.max)}`}>
-            <span className="absolute top-0 h-3 rounded-sm bg-slate-100" style={{ left: at(row.min), width: `calc(${at(row.max)} - ${at(row.min)})` }} />
-            <span className={cn("absolute top-1 left-0 h-1 rounded-full", tone)} style={{ width: at(actual) }} />
-            <span className="absolute -top-0.5 h-4 w-0.5 bg-ink" style={{ left: at(row.target) }} />
-          </span>
+        {investable && !row.assetClass && (row.max ?? 0) === 0 && (row.target ?? 0) === 0 ? (
+          <span className="text-xs text-ink-muted">Not in model</span>
+        ) : investable && row.min != null && row.max != null && row.target != null && actual != null ? (
+          <BandPosition min={row.min} target={row.target} max={row.max} actual={actual} status={row.status} />
         ) : <span className="text-xs text-ink-muted">{investable && row.assetClass && row.target == null ? "Not set by the model" : ""}</span>}
       </td>
       <td className="py-2 pr-5 pl-2 whitespace-nowrap">
-        {row.status === "NOT_SET" ? <span className="text-xs text-ink-muted">—</span>
-          : <span className={cn("text-xs font-semibold", row.status === "DEVIATION" ? "text-red-700" : row.status === "NEAR_EDGE" ? "text-amber-700" : "text-emerald-700")}>{STATUS[row.status]?.[0] ?? row.status}</span>}
+        {row.status === "NOT_SET" || row.status === "NOTHING_HELD" ? <span className="text-xs text-ink-muted">—</span>
+          : <span className={cn("text-xs font-semibold", row.status === "DEVIATION" ? "text-red-700" : row.status === "NEAR_EDGE" ? "text-amber-700"
+            : row.status === "NOT_HELD" ? "text-ink-muted" : "text-emerald-700")}>{STATUS[row.status]?.[0] ?? row.status}</span>}
       </td>
     </tr>
   );
@@ -475,7 +498,6 @@ function AllocationLine({ row, basis, scale, currency, file, onOwned }: {
 function SubDeviations({ data, chart }: { data: ClientIps; chart: CardChart }) {
   const drill = useDrill();
   const rows = data.subDeviations;
-  const largest = Math.max(0.01, ...rows.map((one) => Math.abs(one.deviationPoints)));
   return (
     <Card title="Sub-class Deviations" lead="Where the portfolio sits furthest from policy" picker={!data.bankFile && rows.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : rows.length === 0 ? <Empty>The model sets no sub-class targets for this client.</Empty> : !chart.own ? (
@@ -484,28 +506,87 @@ function SubDeviations({ data, chart }: { data: ClientIps; chart: CardChart }) {
           data={{ shape: "series", categories: rows.map((one) => one.name), series: [{ name: "Deviation", values: rows.map((one) => one.deviationPoints) }] }}
           onPick={(at) => { const one = rows[at]; if (one) drill?.({ by: "subClass", key: one.name, name: one.name }); }} />
       ) : (
-        // One list, biggest overweight to biggest underweight, as the server sorts it. A fixed label column wide
-        // enough that the longest names keep to one line, then the bar area about one centred zero line shared by
-        // every row (overweights right in blue, underweights left in red), and the value at the far right.
-        <ul className="divide-y divide-line">
-          {rows.map((one, at) => (
-            <li key={`${one.name}-${at}`} className="grid min-h-8 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-1.5 text-xs">
-              <button type="button" className="text-left leading-snug break-words hover:text-primary-700 hover:underline" title={`${one.assetClass} · ${one.name}`}
-                onClick={() => drill?.({ by: "subClass", key: one.name, name: one.name })}>{one.name}</button>
-              <span className="relative block h-2.5" aria-hidden="true">
-                <span className="absolute -top-1 left-1/2 h-4.5 w-px bg-ink-muted/40" />
-                <span className={cn("absolute top-0 h-2.5", one.deviationPoints >= 0 ? "left-1/2 rounded-r-sm bg-primary-600" : "right-1/2 rounded-l-sm bg-red-600")}
-                  style={{ width: `${(Math.abs(one.deviationPoints) / largest) * 50}%` }} />
-              </span>
-              <span className={cn("text-right tabular-nums", toneOf(one.deviationPoints))}>
-                {one.deviationPoints > 0 ? "+" : ""}{one.deviationPoints.toFixed(2)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <GroupedDeviations data={data} />
       )}
-      {!data.bankFile && <p className="mt-2 text-3xs text-ink-muted italic">Percentage points vs target, sorted · overweights right, underweights left</p>}
+      {!data.bankFile && (
+        <p className="mt-2 text-3xs text-ink-muted italic">
+          Percentage points vs the model's target · red under target, blue over · grey: held in groups the model doesn't name (click to list them)
+        </p>
+      )}
     </Card>
+  );
+}
+
+/**
+ * Each asset class's sub-assets against the model (2 Dec 2026, mockup approved, the user's "ye bhut confusing hai"):
+ * grouped under their class, the model's own sub-assets as bars from their target, and everything the model does not
+ * name (a country, an ISIN group) on one grey line per class that lists them on a click.
+ */
+function GroupedDeviations({ data }: { data: ClientIps }) {
+  const drill = useDrill();
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const classes = data.allocation.filter((one) => one.assetClass).map((cls) => {
+    const subs = data.allocation.filter((one) => !one.assetClass && one.parent === cls.key);
+    const named = (one: (typeof subs)[number]) => (one.max ?? 0) > 0 || (one.target ?? 0) > 0;
+    const model = subs.filter(named).sort((a, b) => (a.deviationPoints ?? 0) - (b.deviationPoints ?? 0));
+    const outside = subs.filter((one) => !named(one)).sort((a, b) => (b.deviationPoints ?? 0) - (a.deviationPoints ?? 0));
+    const outsidePoints = outside.reduce((sum, one) => sum + (one.deviationPoints ?? 0), 0);
+    return { cls, model, outside, outsidePoints };
+  }).filter((one) => one.model.length > 0 || one.outside.length > 0);
+  const largest = Math.max(0.01, ...classes.flatMap((one) => [...one.model.map((row) => Math.abs(row.deviationPoints ?? 0)), Math.abs(one.outsidePoints)]));
+  const bar = (points: number, tone: string) => (
+    <span className="relative block h-2.5" aria-hidden="true">
+      <span className="absolute -top-1 left-1/2 h-4.5 w-px bg-ink-muted/40" />
+      <span className={cn("absolute top-0 h-2.5", points >= 0 ? "left-1/2 rounded-r-sm" : "right-1/2 rounded-l-sm", tone)}
+        style={{ width: `${(Math.abs(points) / largest) * 50}%` }} />
+    </span>
+  );
+  const value = (points: number, muted = false) => (
+    <span className={cn("text-right tabular-nums", muted ? "text-ink-muted" : toneOf(points))}>{points > 0 ? "+" : ""}{points.toFixed(2)}</span>
+  );
+  return (
+    <div className="space-y-3">
+      {classes.map(({ cls, model, outside, outsidePoints }) => {
+        const shown = open.has(cls.key);
+        return (
+          <section key={cls.key}>
+            <h4 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-1 text-xs font-semibold">
+              {cls.name}
+              <span className="font-normal text-ink-muted">{pct(cls.actual)} held vs {pct(cls.target)} target</span>
+            </h4>
+            <ul>
+              {model.map((one) => (
+                <li key={one.key} className="grid min-h-7 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-1 text-xs">
+                  <button type="button" className="text-left leading-snug break-words hover:text-primary-700 hover:underline"
+                    onClick={() => drill?.({ by: "subClass", key: one.name, name: one.name })}>{one.name}</button>
+                  {bar(one.deviationPoints ?? 0, (one.deviationPoints ?? 0) >= 0 ? "bg-primary-600" : "bg-red-600")}
+                  {value(one.deviationPoints ?? 0)}
+                </li>
+              ))}
+              {outside.length > 0 && (
+                <li className="grid min-h-7 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-1 text-xs">
+                  <button type="button" aria-expanded={shown} className="flex items-center gap-1 text-left text-ink-muted hover:text-primary-700"
+                    onClick={() => setOpen((was) => { const next = new Set(was); if (next.has(cls.key)) next.delete(cls.key); else next.add(cls.key); return next; })}>
+                    <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !shown && "-rotate-90")} aria-hidden="true" />
+                    Not in model · {outside.length} {outside.length === 1 ? "group" : "groups"}
+                  </button>
+                  {bar(outsidePoints, "bg-slate-300")}
+                  {value(outsidePoints, true)}
+                </li>
+              )}
+              {shown && outside.map((one) => (
+                <li key={one.key} className="grid min-h-6 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-0.5 pl-5 text-2xs text-ink-muted">
+                  <button type="button" className="text-left hover:text-primary-700 hover:underline"
+                    onClick={() => drill?.({ by: "subClass", key: one.name, name: one.name })}>{one.name}</button>
+                  {bar(one.deviationPoints ?? 0, "bg-slate-200")}
+                  {value(one.deviationPoints ?? 0, true)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -864,7 +945,7 @@ function tileProps(onOpen: (() => void) | undefined, title: string) {
 function statusTarget(data: ClientIps, key: string) {
   const s = data.scorecard;
   const count = key === "COMPLIANT" ? s.compliant : key === "NEAR_LIMIT" ? s.nearLimit : key === "WARNING" ? s.warning : s.deviation;
-  const bandStatus = (status: string) => (status === "NOT_SET" ? null : status === "DEVIATION" ? "DEVIATION" : status === "NEAR_EDGE" ? "NEAR_LIMIT"
+  const bandStatus = (status: string) => (status === "NOT_SET" || status === "NOTHING_HELD" ? null : status === "DEVIATION" ? "DEVIATION" : status === "NEAR_EDGE" ? "NEAR_LIMIT"
     : data.bankFile ? (status === "WITHIN" ? "COMPLIANT" : null) : "COMPLIANT");
   const checks = data.checks.filter((one) => one.status === key);
   const bands = data.allocation.filter((one) => one.assetClass && bandStatus(one.status) === key);
@@ -962,7 +1043,7 @@ function gaugeCaption(check: IpsCheck) {
 }
 
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function symbolOf(currency: string) {
@@ -1067,9 +1148,9 @@ function pct(value: number | null | undefined) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

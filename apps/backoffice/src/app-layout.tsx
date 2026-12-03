@@ -72,6 +72,7 @@ import { deskLabel, type StaffRole } from "./lib/labels";
 import { ScreenGate } from "./components/screen-gate";
 import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
+import { fullMoney, fullNumber } from "./lib/money";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
 // A null authority is a screen everyone signed in can reach, such as their own declarations.
@@ -487,9 +488,9 @@ function MenuList({ items, rail, pathname, search, extras, open }: {
 function recentWorth(one: RecentClient) {
   const money = (amount: number, currency: string) => {
     try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(amount);
+      return fullMoney(amount, currency);
     } catch {
-      return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(amount)}`;
+      return `${currency} ${fullNumber(amount)}`;
     }
   };
   if (one.bankFile) {
