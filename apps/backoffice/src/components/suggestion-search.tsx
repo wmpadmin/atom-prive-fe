@@ -29,13 +29,15 @@ interface SuggestionSearchProps {
   /** Shown when nothing matches, such as "No customers match “ama”." */
   noMatches: string;
   className?: string;
+  /** Classes for the list under the box, such as a wider list that opens to the left. */
+  listClassName?: string;
 }
 
 /**
  * A search box that suggests matches as you type, in a list under it. Arrow keys move through the suggestions,
  * Enter picks one (or searches for what's typed), and Escape closes the list.
  */
-export function SuggestionSearch({ box, id, label, placeholder, value, onChange, onSearch, suggestions, loading, showAllLabel, noMatches, className }: SuggestionSearchProps) {
+export function SuggestionSearch({ box, id, label, placeholder, value, onChange, onSearch, suggestions, loading, showAllLabel, noMatches, className, listClassName }: SuggestionSearchProps) {
   const listboxId = `${id}-suggestions`;
   const rows = suggestions.length > 0 && showAllLabel ? [...suggestions, { key: "all", group: "", content: null, onChoose: () => onSearch(value) }] : suggestions;
 
@@ -106,7 +108,7 @@ export function SuggestionSearch({ box, id, label, placeholder, value, onChange,
         <div
           // Keeps the focus in the search box while a suggestion is clicked.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute top-full left-0 z-20 mt-1.5 w-[max(100%,26rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-lg"
+          className={cn("absolute top-full left-0 z-20 mt-1.5 w-[max(100%,26rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-lg", listClassName)}
         >
           {rows.length === 0 && (
             <p role="status" className="px-4 py-3 text-sm text-ink-muted">

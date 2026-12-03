@@ -9063,6 +9063,19 @@ export interface HoldingHit {
   value: number;
   currency: string;
   source: string;
+  /** @nullable */
+  positionId: string | null;
+  /** @nullable */
+  subClass: string | null;
+  /** @nullable */
+  subSubClass: string | null;
+  /** @nullable */
+  custodian: string | null;
+  /** @nullable */
+  ticker: string | null;
+  securityKey: string;
+  securityName: string;
+  matchedBySecurity: boolean;
 }
 
 export interface ProspectHit {
@@ -9098,6 +9111,20 @@ export interface StaffHit {
   status: string;
 }
 
+export interface SubAssetHit {
+  customerId: string;
+  clientName: string;
+  /** @nullable */
+  clientCode: string | null;
+  assetClass: string;
+  assetClassName: string;
+  subAsset: string;
+  lines: number;
+  value: number;
+  currency: string;
+  exact: boolean;
+}
+
 export interface GlobalSearchResult {
   typed: string;
   holdings: HoldingHit[];
@@ -9105,6 +9132,7 @@ export interface GlobalSearchResult {
   models: ModelHit[];
   proposals: ProposalHit[];
   staff: StaffHit[];
+  subAssets: SubAssetHit[];
 }
 
 export interface RejectedRecordRow {
@@ -57493,6 +57521,50 @@ export function useGetClientWorkspacePositionSources<TData = PositionSources, TE
   const queryFn: QueryFunction<PositionSources> = ({ signal }) =>
     getClientWorkspacePositionSources(customerId, positionId, params, { signal, ...requestOptions });
   const options2 = { queryKey, queryFn, enabled: !!customerId && !!positionId, ...queryOptions } as UseQueryOptions<PositionSources, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(options2, queryClient) as UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  return withQueryKey(query, options2.queryKey);
+}
+
+export type GetBankLineSourcesParams = {
+  isin?: string;
+  name: string;
+  currency?: string;
+};
+
+export const getGetBankLineSourcesUrl = (customerId: string,
+    params: GetBankLineSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+  const stringifiedParams = normalizedParams.toString();
+  return stringifiedParams.length > 0
+    ? `/api/backoffice/client-workspace/${customerId}/bank-lines/sources?${stringifiedParams}`
+    : `/api/backoffice/client-workspace/${customerId}/bank-lines/sources`
+}
+
+export const getBankLineSources = async (customerId: string,
+    params: GetBankLineSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
+  return http<PositionSources>(getGetBankLineSourcesUrl(customerId, params), { ...options, method: 'GET' });
+}
+
+export const getGetBankLineSourcesQueryKey = (customerId: string,
+    params: GetBankLineSourcesParams,) => {
+  return [`/api/backoffice/client-workspace/${customerId}/bank-lines/sources`, ...(params ? [params] : [])] as const;
+}
+
+export function useGetBankLineSources<TData = PositionSources, TError = unknown>(
+  customerId: string, params: GetBankLineSourcesParams,
+  options?: { query?: Partial<UseQueryOptions<PositionSources, TError, TData>>, request?: SecondParameter<typeof http> },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetBankLineSourcesQueryKey(customerId, params);
+  const queryFn: QueryFunction<PositionSources> = ({ signal }) =>
+    getBankLineSources(customerId, params, { signal, ...requestOptions });
+  const options2 = { queryKey, queryFn, enabled: !!customerId && !!params.name, ...queryOptions } as UseQueryOptions<PositionSources, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> };
   const query = useQuery(options2, queryClient) as UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
   return withQueryKey(query, options2.queryKey);
 }

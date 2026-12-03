@@ -1,7 +1,9 @@
 import { ApiError } from "@atomprive/api-client";
 import {
+  useGetClientBanks,
   useGetClientHoldingsBook,
   useReconcileClientHoldings,
+  type ClientBanks,
   type ClientHoldingsBook,
   type ClientHoldingsCheck,
   type HoldingsGroup,
@@ -14,7 +16,7 @@ import { Alert, Button, SelectInput, cn } from "@atomprive/ui";
 import { ChevronDown, ChevronRight, Columns3, PanelRightOpen } from "lucide-react";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { TableColumns } from "../../components/table-columns";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { FileViewToggle, MissingRates, type FileView } from "../../components/converted-usd";
 import { formatDate } from "../../lib/labels";
 import { HoldingsCheckBody } from "../bank-syncs/holdings-check-client-page";
@@ -29,7 +31,7 @@ import { useDrill, type DrillBy } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../security-master/security-master-format";
 import { SourceTag } from "./source-tags";
-import { ClientBankHoldings } from "../../components/client-bank-holdings";
+import { ClientBankHoldings, type BankLineFocus } from "../../components/client-bank-holdings";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText } from "../../lib/money";
 import { BankPriceTag, usePriceSource } from "./price-source";
@@ -52,6 +54,52 @@ export function ClientHoldingsPage() {
   // The line picked on the Positions tab, whose tax lots their own card shows; and the tab open on the lines card.
   const [tab, setTab] = useState<Tab>("positions");
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // Something picked in the top bar's search (3 Dec 2026), forgotten by the address once shown so it can be asked again:
+  // ?position= a line, marked on Positions with its class and sub-asset opened, scrolled to and its side panel open;
+  // with &isin= and &line=, a line only the client's banks state, found in Holdings by bank where Positions has no such
+  // line; ?subAsset=&assetClass= a sub-asset, opened and marked, with its side panel held to that class.
+  const [params, setParams] = useSearchParams();
+  const askedPosition = params.get("position");
+  const askedSub = params.get("subAsset");
+  const askedClass = params.get("assetClass");
+  const askedIsin = params.get("isin");
+  const askedLine = params.get("line");
+  const asked = askedPosition || askedSub || askedLine ? [askedPosition, askedSub, askedClass, askedIsin, askedLine].join("|") : null;
+  const banks = useGetClientBanks<ClientBanks, ApiError>(customerId, { query: { enabled: !!customerId } });
+  const drill = useDrill();
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [handled, setHandled] = useState<string | null>(null);
+  if (asked !== handled && (!asked || data)) {
+    setHandled(asked);
+    const one = askedPosition ? data?.positions.find((line) => line.id === askedPosition) : undefined;
+    if (!asked) setFocus(null);
+    else if (one) {
+      // A client read only from his bank's files has no panel for a line on this screen, so none opens for him either.
+      setFocus({ kind: "position", id: one.id, name: one.name, panel: !data?.bankFile });
+      setTab("positions");
+      setPickedId(one.id);
+    } else if (askedSub && askedClass) {
+      setFocus({ kind: "subAsset", assetClass: askedClass, subAsset: askedSub });
+      setTab("positions");
+    } else if (askedLine) {
+      setFocus({ kind: "bankLine", line: { isin: askedIsin, name: askedLine } });
+    } else {
+      setFocus({ kind: "missing" });
+    }
+  }
+  useEffect(() => {
+    if (!focus) return;
+    // Holdings by bank reads its own lines: the ask is kept until they are in, so the card finds the line.
+    if (focus.kind === "bankLine" && !banks.isFetched) return;
+    setParams((now) => {
+      const next = new URLSearchParams(now);
+      ["position", "subAsset", "assetClass", "isin", "line"].forEach((name) => next.delete(name));
+      return next;
+    }, { replace: true });
+    if (focus.kind === "position" && focus.panel) drill?.({ by: "position", key: focus.id, name: focus.name });
+    if (focus.kind === "subAsset") drill?.({ by: "subClass", key: focus.subAsset, name: focus.subAsset, within: focus.assetClass });
+    if (focus.kind === "bankLine") drill?.({ by: "bankLine", key: focus.line.isin ?? focus.line.name, name: focus.line.name, isin: focus.line.isin });
+  }, [focus, drill, setParams, banks.isFetched]);
 
   if (book.isError) return <Alert tone="danger">{book.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the holdings…</p>;
@@ -87,12 +135,12 @@ export function ClientHoldingsPage() {
         currency: <CurrencyCard data={inUsd} chart={cardChart(view, "currency")} />,
         pnl: <PnlCard data={inUsd} chart={cardChart(view, "pnl")} />,
         // Only a line somebody clicked is marked on the table; the Tax Lots card opens on the first until then.
-        lines: <Tabs data={data} reconciliation={reconciliation} tab={tab} onTab={setTab}
+        lines: <Tabs data={data} reconciliation={reconciliation} tab={tab} onTab={setTab} focus={focus}
           picked={data.positions.find((one) => one.id === pickedId) ?? null} onPick={(one) => setPickedId(one.id)} />,
         lots: <LotsCard data={data} picked={tab === "positions" ? picked : null} />,
         recent: <RecentCard data={data} onFullLedger={fullLedger} />,
       }} />
-      <ClientBankHoldings customerId={customerId} />
+      <ClientBankHoldings customerId={customerId} focus={focus?.kind === "bankLine" ? focus.line : null} />
       <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
         <span>
           {data.converted ? `Figures in ${data.converted.file.currency} at FX rates${data.converted.file.ratesOn ? ` of ${formatDate(data.converted.file.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
@@ -121,6 +169,15 @@ const CARDS: Record<HoldingsCard, LayoutMeta> = {
 const DEFAULT_CARDS = Object.keys(CARDS) as HoldingsCard[];
 
 type Reconciliation = { kind: "data"; data: ClientHoldingsCheck } | { kind: "none"; message: string } | { kind: "loading" };
+
+/**
+ * What the search asked for: a line on the Positions tab (panel: whether its side panel opens), a sub-asset of one class,
+ * a line only the client's banks state, or something no longer here.
+ */
+type Focus = { kind: "position"; id: string; name: string; panel: boolean }
+  | { kind: "subAsset"; assetClass: string; subAsset: string }
+  | { kind: "bankLine"; line: BankLineFocus }
+  | { kind: "missing" };
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* Figures                                                                                                       */
@@ -453,13 +510,14 @@ const TABS = [
 
 type Tab = (typeof TABS)[number][0];
 
-function Tabs({ data, reconciliation, tab, onTab, picked, onPick }: {
+function Tabs({ data, reconciliation, tab, onTab, picked, onPick, focus }: {
   data: ClientHoldingsBook;
   reconciliation: Reconciliation;
   tab: Tab;
   onTab: (tab: Tab) => void;
   picked: HoldingsPosition | null;
   onPick: (one: HoldingsPosition) => void;
+  focus: Focus | null;
 }) {
   const body = useRef<HTMLDivElement>(null);
   return (
@@ -478,7 +536,7 @@ function Tabs({ data, reconciliation, tab, onTab, picked, onPick }: {
         <div className="flex items-center gap-2 pb-1.5">{tab !== "positions" && <TableColumns scope={body} />}<CardMenu /></div>
       </div>
       <div ref={body} className="contents">
-      {tab === "positions" && <Positions data={data} onPick={onPick} picked={picked} />}
+      {tab === "positions" && <Positions data={data} onPick={onPick} picked={picked} focus={focus} />}
       {tab === "lots" && (data.bankFile ? <FileNote what="Tax lots" /> : <LotsTable data={data} position={null} />)}
       {tab === "transactions" && <Ledger data={data} limit={null} />}
       {tab === "actions" && (data.bankFile ? <FileNote what="Corporate actions" /> : <Actions data={data} />)}
@@ -549,7 +607,12 @@ function keyOf(position: HoldingsPosition, by: Grouping) {
   return value ?? "Not stated";
 }
 
-function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick: (one: HoldingsPosition) => void; picked: HoldingsPosition | null }) {
+function Positions({ data, onPick, picked, focus }: {
+  data: ClientHoldingsBook;
+  onPick: (one: HoldingsPosition) => void;
+  picked: HoldingsPosition | null;
+  focus: Focus | null;
+}) {
   const file = data.bankFile;
   // A bank-file client's lines in dollars at the screen's rates, or as the bank's files state them.
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -582,6 +645,39 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
   const canLookThrough = !file && data.lookThrough.length > 0;
   const partsOf = useMemo(() => new Map(data.lookThrough.map((one) => [one.positionId, one.parts])), [data.lookThrough]);
 
+  // A line or a sub-asset asked for from the search: its groups opened and any filter hiding it cleared while drawing,
+  // then scrolled to once drawn. A sub-asset stays marked until something else is asked for.
+  const [brought, setBrought] = useState<Focus | null>(null);
+  const [markedSub, setMarkedSub] = useState<{ assetClass: string; subAsset: string } | null>(null);
+  const inSub = (one: HoldingsPosition) => !!markedSub && one.assetClass === markedSub.assetClass && (one.subClass ?? "") === markedSub.subAsset;
+  if (focus !== brought) {
+    setBrought(focus);
+    const lines = focus?.kind === "position" ? data.positions.filter((line) => line.id === focus.id)
+      : focus?.kind === "subAsset" ? data.positions.filter((line) => line.assetClass === focus.assetClass && (line.subClass ?? "") === focus.subAsset)
+      : [];
+    if (lines.length > 0) {
+      const hides = (one: HoldingsPosition) =>
+        Object.entries(filters).some(([field, value]) => value && (one[field as keyof HoldingsPosition] ?? "Not stated") !== value);
+      if (lines.some(hides)) setFilters({});
+      const groups = lines.map((one) => keyOf(one, by));
+      setCollapsed((was) => { const next = new Set(was); groups.forEach((group) => next.delete(group)); return next; });
+      setOpened((was) => { const next = new Set(was); groups.forEach((group) => next.add(group)); return next; });
+      if (by === "assetClass" && !file) {
+        setOpenGroups((was) => {
+          const next = new Set(was);
+          lines.forEach((one) => next.add(`${keyOf(one, by)}/${domicileGroup(one.countryDomicile, classWordOf(one.assetClass))}`));
+          return next;
+        });
+      }
+    }
+    if (focus?.kind === "subAsset") setMarkedSub({ assetClass: focus.assetClass, subAsset: focus.subAsset });
+    else if (focus) setMarkedSub(null);
+  }
+  useEffect(() => {
+    if (brought?.kind === "position") document.getElementById(`holding-${brought.id}`)?.scrollIntoView({ block: "center" });
+    if (brought?.kind === "subAsset") document.querySelector("[data-sub-asked]")?.scrollIntoView({ block: "center" });
+  }, [brought]);
+
   const options = useMemo(() => ({
     entity: unique(data.positions.map((one) => one.entity)),
     custodian: unique(data.positions.map((one) => one.custodian)),
@@ -599,10 +695,10 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
   const columns = 1 + COLUMNS.filter(([id]) => on(id)).length;
   const filtered = Object.values(filters).some(Boolean);
   // One position's row, and its funds' parts where looking through.
-  const lineRows = (one: HoldingsPosition, deep = false) => (
+  const lineRows = (one: HoldingsPosition, deep = false, subMarked = false) => (
     <Fragment key={one.id}>
-    <tr onClick={() => onPick(one)}
-      className={cn("cursor-pointer hover:bg-slate-50", picked?.id === one.id && "bg-primary-50")}>
+    <tr id={`holding-${one.id}`} onClick={() => onPick(one)} data-sub-asked={subMarked ? "" : undefined}
+      className={cn("cursor-pointer hover:bg-slate-50", (picked?.id === one.id || subMarked) && "bg-primary-50")}>
       <td className={cn("py-2 pr-3 font-medium", deep ? "pl-16" : "pl-8")}>
         {file ? one.name : (
           <button type="button" className="text-left hover:text-primary-700 hover:underline" title="Open its breakdown"
@@ -751,15 +847,17 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
                     ? countries.map(([country, its]) => {
                       const at = `${group}/${country}`;
                       const shut = !openGroups.has(at);
+                      // A sub-asset asked for is marked on its own row where it has one, else on its lines.
+                      const whole = !!markedSub && its.every(inSub);
                       return (
                         <Fragment key={at}>
-                          <CountryRow name={country} lines={its} closed={shut} on={on} currency={data.currency}
+                          <CountryRow name={country} lines={its} closed={shut} on={on} currency={data.currency} asked={whole}
                             onToggle={() => setOpenGroups((was) => toggled(was, at))} />
-                          {!shut && its.map((one) => lineRows(one, true))}
+                          {!shut && its.map((one) => lineRows(one, true, inSub(one) && !whole))}
                         </Fragment>
                       );
                     })
-                    : visible.map((one) => lineRows(one)))}
+                    : visible.map((one) => lineRows(one, false, inSub(one))))}
                   {!closed && !countries && rest > 0 && (
                     <tr>
                       <td colSpan={columns} className="py-2 pr-3 pl-8">
@@ -828,18 +926,20 @@ function byCountry(lines: HoldingsPosition[]): [string, HoldingsPosition[]][] {
 }
 
 /** A country's own row inside a class: its name and count, what its lines are worth and their share. */
-function CountryRow({ name, lines, closed, on, currency, onToggle }: {
+function CountryRow({ name, lines, closed, on, currency, onToggle, asked = false }: {
   name: string;
   lines: HoldingsPosition[];
   closed: boolean;
   on: (column: Column) => boolean;
   currency: string;
   onToggle: () => void;
+  /** The sub-asset picked in the search, marked. */
+  asked?: boolean;
 }) {
   const value = lines.reduce((sum, one) => sum + one.value, 0);
   const weight = lines.reduce((sum, one) => sum + (one.weight ?? 0), 0);
   return (
-    <tr className="bg-white font-semibold">
+    <tr className={cn("font-semibold", asked ? "bg-primary-50" : "bg-white")} data-sub-asked={asked ? "" : undefined}>
       <th scope="rowgroup" className="py-2 pr-3 pl-9 text-left">
         <button type="button" aria-expanded={!closed} className="flex items-center gap-1.5 text-left text-sm font-semibold whitespace-nowrap" onClick={onToggle}>
           {closed ? <ChevronRight className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
