@@ -6117,6 +6117,9 @@ export interface SecurityMasterCheck {
   problemCount: number;
   problems: SecurityMasterProblem[];
   replaces: SecurityMasterUpload | null;
+  securityCount: number;
+  skippedRows: number;
+  saveable: boolean;
 }
 
 export interface MeetingCompleteRequest {
@@ -13056,6 +13059,16 @@ export interface HoldingsPosition {
   oneDay: number | null;
   /** @nullable */
   yearToDate: number | null;
+  /** @nullable */
+  countryDomicile: string | null;
+  /** @nullable */
+  priceCurrency: string | null;
+  /** @nullable */
+  priceFrom: string | null;
+  /** @nullable */
+  ticker: string | null;
+  /** @nullable */
+  identifierFrom: string | null;
 }
 
 export interface HoldingsLot {
@@ -13323,6 +13336,11 @@ export interface FiHolding {
   /** @nullable */
   averageMaturity: number | null;
   count: number;
+  /** @nullable */
+  effectiveDuration: number | null;
+  /** @nullable */
+  priceCurrency: string | null;
+  fromBank: string[];
 }
 
 export interface FiScenario {
@@ -13765,6 +13783,8 @@ export interface ClientBankLine {
   subAssetClass: string | null;
   /** @nullable */
   bankClass: string | null;
+  /** @nullable */
+  countryDomicile: string | null;
 }
 
 export interface ClientBanks {
@@ -57332,6 +57352,150 @@ export function useGetClientWorkspaceCard<TData = Awaited<ReturnType<typeof getC
 
 
 
+
+/** One cell of a holding's source line, as the file gives it (2 Dec 2026). */
+export interface SourceCell {
+  /** @nullable */
+  column: string | null;
+  /** @nullable */
+  group: string | null;
+  label: string;
+  /** @nullable */
+  value: string | null;
+}
+
+/** One bank's line for a holding: FILE for an Excel file, FEED for an SFTP feed. */
+export interface BankSource {
+  bank: string;
+  kind: string;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  received: string | null;
+  cells: SourceCell[];
+}
+
+/** One period's price change from the Security master, in percent; null where the file leaves it empty. */
+export interface PositionMove {
+  period: string;
+  /** @nullable */
+  percent: number | null;
+  /** @nullable */
+  column: string | null;
+  label: string;
+}
+
+/** The 52-week range and where the last price sits in it. */
+export interface PositionRange {
+  /** @nullable */
+  low: number | null;
+  /** @nullable */
+  lowOn: string | null;
+  /** @nullable */
+  high: number | null;
+  /** @nullable */
+  highOn: string | null;
+  /** @nullable */
+  last: number | null;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  belowHigh: number | null;
+  /** @nullable */
+  aboveLow: number | null;
+}
+
+/** A volatility in percent, or the beta, as the Security master gives it. */
+export interface PositionSwing {
+  label: string;
+  /** @nullable */
+  value: number | null;
+  unit: string;
+  /** @nullable */
+  column: string | null;
+}
+
+/** How far a holding's price has moved, from its Security master row. */
+export interface PositionAnalytics {
+  moves: PositionMove[];
+  range: PositionRange;
+  swings: PositionSwing[];
+}
+
+/** A holding's Security master row: the columns the file fills, in the template's order. */
+export interface MasterSource {
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  asOf: string | null;
+  filled: number;
+  columns: number;
+  cells: SourceCell[];
+  analytics: PositionAnalytics;
+}
+
+/** Where one holding's figures come from, with its P&L worked out as value less the banks' own cost. */
+export interface PositionSources {
+  positionId: string;
+  name: string;
+  /** @nullable */
+  identifier: string | null;
+  currency: string;
+  value: number;
+  /** @nullable */
+  cost: number | null;
+  /** @nullable */
+  pnl: number | null;
+  /** @nullable */
+  pnlPercent: number | null;
+  /** @nullable */
+  costNote: string | null;
+  banks: BankSource[];
+  /** @nullable */
+  securityMaster: MasterSource | null;
+}
+
+export type GetClientWorkspacePositionSourcesParams = {
+  currency?: string;
+};
+
+export const getGetClientWorkspacePositionSourcesUrl = (customerId: string, positionId: string,
+    params?: GetClientWorkspacePositionSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+  const stringifiedParams = normalizedParams.toString();
+  return stringifiedParams.length > 0
+    ? `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources?${stringifiedParams}`
+    : `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`
+}
+
+export const getClientWorkspacePositionSources = async (customerId: string, positionId: string,
+    params?: GetClientWorkspacePositionSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
+  return http<PositionSources>(getGetClientWorkspacePositionSourcesUrl(customerId, positionId, params), { ...options, method: 'GET' });
+}
+
+export const getGetClientWorkspacePositionSourcesQueryKey = (customerId: string, positionId: string,
+    params?: GetClientWorkspacePositionSourcesParams,) => {
+  return [`/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`, ...(params ? [params] : [])] as const;
+}
+
+export function useGetClientWorkspacePositionSources<TData = PositionSources, TError = unknown>(
+  customerId: string, positionId: string, params?: GetClientWorkspacePositionSourcesParams,
+  options?: { query?: Partial<UseQueryOptions<PositionSources, TError, TData>>, request?: SecondParameter<typeof http> },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetClientWorkspacePositionSourcesQueryKey(customerId, positionId, params);
+  const queryFn: QueryFunction<PositionSources> = ({ signal }) =>
+    getClientWorkspacePositionSources(customerId, positionId, params, { signal, ...requestOptions });
+  const options2 = { queryKey, queryFn, enabled: !!customerId && !!positionId, ...queryOptions } as UseQueryOptions<PositionSources, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(options2, queryClient) as UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  return withQueryKey(query, options2.queryKey);
+}
 
 export const getGetClientBanksUrl = (customerId: string,) => {
 

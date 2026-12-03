@@ -14,9 +14,9 @@ import { formatDate, formatDateTime } from "../../lib/labels";
 const MOST = 10 * 1024 * 1024;
 
 /**
- * Uploads a day's security master. The file is checked the moment it is chosen: every problem is listed by row and
- * column and nothing is saved; a day already uploaded is said before it is replaced; a clean file is uploaded on a
- * click. Nothing is saved until that click.
+ * Uploads a day's security master. The file is checked the moment it is chosen and every problem is listed by row and
+ * column. A row with a problem of its own is kept out and the rest can be saved (2 Dec 2026); a problem with the file
+ * itself keeps all of it out. A day already uploaded is said before it is replaced. Nothing is saved until the click.
  */
 export function UploadSecurityMasterDialog({ onClose, onSaved }: {
   onClose: () => void;
@@ -72,8 +72,9 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
     }
   }
 
-  const refused = check != null && check.problemCount > 0;
-  const ready = check != null && !refused;
+  const refused = check != null && !check.saveable;
+  const ready = check != null && check.saveable;
+  const skipping = ready && check.skippedRows > 0;
 
   return (
     <Dialog open size="xl" title="Upload security master"
@@ -92,9 +93,10 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
                   : check ? [
                     check.asOf ? `As of ${formatDate(check.asOf)}` : null,
                     refused ? `${check.rowCount} ${check.rowCount === 1 ? "row" : "rows"} read`
-                      : `${check.rowCount} ${check.rowCount === 1 ? "security" : "securities"}`,
+                      : `${check.securityCount.toLocaleString()} ${check.securityCount === 1 ? "security" : "securities"}`,
+                    skipping ? `${check.skippedRows} ${check.skippedRows === 1 ? "row" : "rows"} skipped` : null,
                     check.examplesSkipped ? `${check.examplesSkipped} example ${check.examplesSkipped === 1 ? "row" : "rows"} skipped` : null,
-                    refused ? null : "no problems found",
+                    refused || skipping ? null : "no problems found",
                   ].filter(Boolean).join(" · ")
                     : `${Math.max(1, Math.round(file.size / 1024))} KB`}
               </p>
@@ -123,7 +125,7 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
                 choose a file
               </button>
             </p>
-            <p className="mt-1 text-xs text-ink-muted">The client's template, all four asset classes in one sheet. Up to 10 MB.</p>
+            <p className="mt-1 text-xs text-ink-muted">The client's template or their Bloomberg export, every asset class in one sheet. Up to 10 MB.</p>
           </div>
         )}
         <input ref={picker} type="file"
@@ -131,14 +133,24 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
           className="sr-only" aria-label="Security master file"
           onChange={(event) => { void choose(event.target.files); event.target.value = ""; }} />
 
-        {check && refused && (
+        {check && (refused || skipping) && (
           <>
-            <Alert tone="danger">
-              <span className="block font-semibold">
-                Not saved: {check.problemCount} {check.problemCount === 1 ? "problem" : "problems"} in the file
-              </span>
-              Fix {check.problemCount === 1 ? "it" : "them"} in the file and upload it again. Nothing from this file was saved.
-            </Alert>
+            {refused ? (
+              <Alert tone="danger">
+                <span className="block font-semibold">
+                  Not saved: {check.problemCount} {check.problemCount === 1 ? "problem" : "problems"} in the file
+                </span>
+                Fix {check.problemCount === 1 ? "it" : "them"} in the file and upload it again. Nothing from this file was saved.
+              </Alert>
+            ) : (
+              <Alert tone="warning">
+                <span className="block font-semibold">
+                  {check.skippedRows} {check.skippedRows === 1 ? "row" : "rows"} will be left out
+                </span>
+                Each has a problem of its own, listed below. The other {check.securityCount.toLocaleString()} securities are
+                saved when you upload.
+              </Alert>
+            )}
             <div className="max-h-72 overflow-auto rounded-xl border border-line">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-xs tracking-wide text-ink-muted uppercase">

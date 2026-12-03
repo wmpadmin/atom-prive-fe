@@ -4,17 +4,14 @@
  * design writes them, and moves signed with a true minus.
  */
 
-/** Money as the screens write it: "$19.5M", "€412K", "$758" (whole units below a thousand). */
+import { fullMoney } from "../../lib/money";
+
+/** Money as the screens write it: in full, to three decimals, "$19,500,000.000" (2 Dec 2026; no K or M). */
 export function compact(amount: number, currency: string) {
-  const digits = Math.abs(amount) < 1000 ? 0 : 2;
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: digits }).format(amount);
-  } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: digits }).format(amount);
-  }
+  return fullMoney(amount, currency);
 }
 
-/** A change in money, signed: "+$40K", "−$420K". */
+/** A change in money, signed: "+$40,000.000", "−$420,000.000". */
 export function signedMoney(amount: number, currency: string) {
   if (amount === 0) return compact(0, currency);
   return `${amount > 0 ? "+" : "−"}${compact(Math.abs(amount), currency)}`;

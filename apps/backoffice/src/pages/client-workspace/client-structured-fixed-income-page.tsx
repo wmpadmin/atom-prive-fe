@@ -18,6 +18,7 @@ import type { FigureDetail } from "./figure-panel";
 import { eventFigure, issuerFigure, lineFigure, scenarioFigure } from "./structured-figures";
 import { compact, fullDay, kpiValue, monthYear, toneClass, withAmount } from "./structured-format";
 import { CalendarCard, Card, Empty, FileBlock, FileLines, IssuersCard, KpiStrip, Pill, ScenariosCard, Tabs } from "./structured-parts";
+import { useInReal } from "./real-space";
 
 /**
  * A client's Fixed Income Structured Products, exactly as the firm's design draws it (25 Nov 2026), less what the
@@ -29,6 +30,7 @@ import { CalendarCard, Card, Empty, FileBlock, FileLines, IssuersCard, KpiStrip,
  * only from his bank's feed sees not in bank file throughout. Read only.
  */
 export function ClientStructuredFixedIncomePage() {
+  const real = useInReal();
   const { customerId = "" } = useParams();
   const query = useGetClientWorkspaceStructuredFixedIncome<ClientStructuredFixedIncome, ApiError>(customerId, useCurrencyParam());
   const data = query.data;
@@ -49,7 +51,7 @@ export function ClientStructuredFixedIncomePage() {
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Fixed Income Structured Products</h1>
         <p className="mt-1 text-sm text-ink-muted">Credit-linked, range accrual, callable, CMS, inflation-linked and rate-linked notes</p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
-          Benchmark: Bloomberg Global Agg (USD-hedged)
+          Benchmark: {real ? "No benchmark recorded" : "Bloomberg Global Agg (USD-hedged)"}
         </p>
       </header>
 

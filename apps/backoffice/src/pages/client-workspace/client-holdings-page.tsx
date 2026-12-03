@@ -27,9 +27,12 @@ import { cardChart, KindChart, type CardChart, type ChartData } from "../layout/
 import type { Figures } from "../layout/own-cards";
 import { useDrill, type DrillBy } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../security-master/security-master-format";
 import { SourceTag } from "./source-tags";
 import { ClientBankHoldings } from "../../components/client-bank-holdings";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, priceText } from "../../lib/money";
+import { BankPriceTag, usePriceSource } from "./price-source";
 
 /**
  * A client's Consolidated Holdings, laid out the way the firm's own design draws it: what the lines are worth, cost and
@@ -141,7 +144,7 @@ function Kpis({ data, reconciliation }: { data: ClientHoldingsBook; reconciliati
   const t = data.total;
   const year = data.asOf.slice(0, 4);
   const income = data.transactions.filter((one) => one.on.startsWith(year) && /coupon|dividend|distribution|income/i.test(one.type));
-  const pc = (value: number | null) => (value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(1)}%`);
+  const pc = (value: number | null) => (value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`);
   return (
     <>
     <FigureStrip className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
@@ -163,7 +166,7 @@ function Kpis({ data, reconciliation }: { data: ClientHoldingsBook; reconciliati
         note={`${k.positions} positions · ${k.accounts} accounts${conv?.file.ratesOn ? ` · ${usd} at FX rates of ${formatDate(conv.file.ratesOn)}` : ""}`} />
       <Kpi label="Cost basis"
         onPick={file ? undefined : open("cost-basis", "Cost basis", {
-          label: "Holdings", value: k.costBasis == null ? "—" : compact(k.costBasis, cur), note: "What the lines cost, from their tax lots.",
+          label: "Holdings", value: k.costBasis == null ? "—" : compact(k.costBasis, cur), note: "What the lines cost: their tax lots, else units × each bank's cost price (÷ 100 for bonds and notes), converted at the latest FX rate.",
           facts: [{ label: "Lines costed", value: `${k.costed} of ${k.positions}` },
             { label: "Average holding", value: k.averageHoldingYears == null ? "—" : `${k.averageHoldingYears} years` }],
           table: byClass(["Cost", "Value"], (one) => [orNone(one.cost), compact(one.value, cur)], t ? ["Total", orNone(t.cost), compact(t.value, cur)] : undefined),
@@ -174,7 +177,9 @@ function Kpis({ data, reconciliation }: { data: ClientHoldingsBook; reconciliati
           : k.costBasis == null ? "—" : compact(k.costBasis, cur)}
         note={file
           ? (conv?.costUsd == null ? null : `The bank's own cost, for ${conv.costed} of ${k.positions} lines, in ${usd}; the rest not in bank file`)
-          : k.averageHoldingYears == null ? "No tax lots on file" : `Average holding period ${k.averageHoldingYears} years${k.costed < k.positions ? ` · ${k.costed} of ${k.positions} lines costed` : ""}`} />
+          : k.averageHoldingYears == null
+            ? (k.costBasis == null ? "No cost on file" : `Units × each bank's cost price · ${k.costed} of ${k.positions} lines costed`)
+            : `Average holding period ${k.averageHoldingYears} years${k.costed < k.positions ? ` · ${k.costed} of ${k.positions} lines costed` : ""}`} />
       <Kpi label="Unrealised P&L"
         onPick={file ? undefined : open("unrealised", "Unrealised P&L", {
           label: "Gains", value: k.unrealised == null ? "—" : signedCompact(k.unrealised, cur), note: "Market value less cost basis, for the costed lines.",
@@ -187,7 +192,7 @@ function Kpis({ data, reconciliation }: { data: ClientHoldingsBook; reconciliati
         })}
         tone={file ? (fileGain == null ? undefined : toneOf(fileGain)) : toneOf(k.unrealised ?? 0)}
         value={file ? (fileGain == null ? <NotInFile /> : signedCompact(fileGain, usd)) : k.unrealised == null ? "—" : signedCompact(k.unrealised, cur)}
-        note={file ? (fileGain == null ? null : `Value less the bank's cost, for the ${conv?.costed} costed lines`) : k.unrealisedPercent == null ? null : `${k.unrealisedPercent > 0 ? "+" : ""}${k.unrealisedPercent}% on cost`} />
+        note={file ? (fileGain == null ? null : `Value less the bank's cost, for the ${conv?.costed} costed lines`) : k.unrealisedPercent == null ? null : `${signedPct(k.unrealisedPercent, 2)} on cost`} />
       <Kpi label="Realised P&L · YTD"
         onPick={file ? undefined : open("realised", "Realised P&L · YTD", {
           label: "Gains", value: signedCompact(k.realisedYearToDate ?? 0, cur), note: "Gains and losses taken on sales this year, short and long term.",
@@ -323,7 +328,7 @@ function PnlCard({ data, chart }: { data: ClientHoldingsBook; chart: CardChart }
   const classes = data.unrealisedByClass;
   return (
     <Card title="Unrealised P&L by Asset Class" lead="Market value less cost basis" picker={!data.bankFile && classes.length > 0 && chart.picker}>
-      {data.bankFile ? <FileBlock /> : classes.length === 0 ? <Empty>No tax lots on file.</Empty> : !chart.own ? (
+      {data.bankFile ? <FileBlock /> : classes.length === 0 ? <Empty>No cost on file.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => signedCompact(value, data.currency)} height={240}
           label={chart.kind === "waterfall" ? "Each class's unrealised gain or loss, walked to the total" : "Unrealised gain or loss in each asset class"}
           data={{ shape: "series", categories: classes.map((one) => one.name), series: [{ name: "Unrealised P&L", values: classes.map((one) => one.amount) }] }}
@@ -333,7 +338,7 @@ function PnlCard({ data, chart }: { data: ClientHoldingsBook; chart: CardChart }
           {data.unrealisedByClass.map((one) => (
             <li key={one.key}>
               <button type="button" onClick={() => drill?.({ by: "class", key: one.key, name: one.name })}
-                className="grid w-full grid-cols-[1fr_5rem_5rem] items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-canvas">
+                className="grid w-full grid-cols-[1fr_minmax(5rem,max-content)_minmax(5rem,max-content)] items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-canvas">
               <span className="truncate">{one.name}</span>
               <span className="relative block h-2" aria-hidden="true">
                 <span className="absolute top-0 left-1/2 h-2 w-px bg-line" />
@@ -374,7 +379,7 @@ function Bars({ slices, currency, by }: { slices: HoldingsSlice[]; currency: str
       {slices.map((one) => (
         <li key={one.key}>
           <button type="button" onClick={() => drill?.({ by, key: one.key, name: one.name })}
-            className="grid w-full grid-cols-[1fr_6rem_5rem] items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-canvas">
+            className="grid w-full grid-cols-[1fr_minmax(6rem,max-content)_minmax(5rem,max-content)] items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm hover:bg-canvas">
             <span className="truncate">{one.name}</span>
             <span className="block h-2 rounded-full bg-slate-100" aria-hidden="true">
               <span className="block h-full rounded-full bg-primary-600" style={{ width: `${(one.amount / largest) * 100}%` }} />
@@ -552,9 +557,13 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
   const usd = conv?.file.currency ?? "USD";
   const inUsd = (amount: number | null | undefined, ccy: string | null | undefined) => (amount == null ? null : usdOf(amount, ccy, conv));
   const drill = useDrill();
+  const prices = usePriceSource();
   const [by, setBy] = useState<Grouping>("assetClass");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // A class's sub-asset groups (Country of Domicile, or the group saying why there is none) start closed and open on a
+  // click (2 Dec 2026, the user's "by default sub asset close rhnge click p kholo").
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const [opened, setOpened] = useState<Set<string>>(new Set());
   // The columns are saved with the reader's layout of the screen, under "positions:"; the firm's choice until they change it.
   const saved = useContext(CardColumnsContext);
@@ -589,12 +598,94 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
   });
   const columns = 1 + COLUMNS.filter(([id]) => on(id)).length;
   const filtered = Object.values(filters).some(Boolean);
+  // One position's row, and its funds' parts where looking through.
+  const lineRows = (one: HoldingsPosition, deep = false) => (
+    <Fragment key={one.id}>
+    <tr onClick={() => onPick(one)}
+      className={cn("cursor-pointer hover:bg-slate-50", picked?.id === one.id && "bg-primary-50")}>
+      <td className={cn("py-2 pr-3 font-medium", deep ? "pl-16" : "pl-8")}>
+        {file ? one.name : (
+          <button type="button" className="text-left hover:text-primary-700 hover:underline" title="Open its breakdown"
+            onClick={(event) => { event.stopPropagation(); onPick(one); drill?.({ by: "position", key: one.id, name: one.name }); }}>
+            {one.name}
+          </button>
+        )}
+        {one.subClass && <span className="block text-xs font-normal text-ink-muted">{one.subClass}</span>}</td>
+      {on("identifier") && (
+        <td className="px-1.5 py-2 font-mono text-xs text-ink-muted">
+          {one.identifier ?? (file ? <NotInFile tight /> : "—")}
+          {/* The Security master's ISIN with its Bloomberg ticker; a bank's ISIN it does not list is marked (2 Dec 2026). */}
+          {one.identifierFrom === "BANK" && <BankPriceTag title="The Security master does not list this ISIN; it is the bank's" />}
+          {one.ticker && <span className="block font-sans text-2xs">{one.ticker}</span>}
+        </td>
+      )}
+      {on("entity") && <td className="px-1.5 py-2 text-xs">{file ? <NotInFile tight /> : one.entity ?? "—"}</td>}
+      {on("custodian") && <td className="px-1.5 py-2 text-xs whitespace-nowrap">{one.custodian ?? "—"}</td>}
+      {on("currency") && <td className="px-1.5 py-2 text-xs">{one.currency ?? "—"}</td>}
+      {on("quantity") && <td className="px-1.5 py-2 text-right tabular-nums">{one.quantity == null ? (file ? <NotInFile tight /> : "—") : plain(one.quantity)}</td>}
+      {on("price") && (
+        <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">
+          {one.price == null ? (file ? <NotInFile tight /> : "—") : priceText(one.price, one.priceCurrency)}
+          {/* A bank's price standing where the Security master has none (2 Dec 2026). */}
+          {!file && prices === "SECURITY_MASTER" && one.priceFrom === "BANK" && <BankPriceTag />}
+        </td>
+      )}
+      {on("value") && (
+        <td className="px-1.5 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
+          {conv ? (inUsd(one.value, one.currency) == null ? <NoRate /> : exact(inUsd(one.value, one.currency)!, usd))
+            : file ? exact(one.value, one.currency ?? "") : compact(one.value, data.currency)}
+        </td>
+      )}
+      {on("weight") && <td className="px-1.5 py-2 text-right tabular-nums">{conv
+        ? (inUsd(one.value, one.currency) == null || conv.file.total === 0 ? "—" : `${((inUsd(one.value, one.currency)! / Math.abs(conv.file.total)) * 100).toFixed(2)}%`)
+        : file ? <NotInFile tight /> : one.weight == null ? "—" : `${one.weight.toFixed(2)}%`}</td>}
+      {on("cost") && <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">{conv
+        ? (inUsd(one.bankCostTotal, one.currency) == null ? <NotInFile tight /> : exact(inUsd(one.bankCostTotal, one.currency)!, usd))
+        : file ? <NotInFile tight /> : one.cost == null ? "—" : compact(one.cost, data.currency)}</td>}
+      {on("unrealised") && (
+        <td className={cn("px-1.5 py-2 text-right whitespace-nowrap tabular-nums", toneOf(one.unrealised ?? 0))}>
+          {conv ? (gainOf(one, conv) == null ? <NotInFile tight /> : signedCompact(gainOf(one, conv)!.amount, usd))
+            : file ? <NotInFile tight /> : one.unrealised == null ? "—" : signedCompact(one.unrealised, data.currency)}
+        </td>
+      )}
+      {on("pnl") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf((conv ? gainOf(one, conv)?.percent : one.unrealisedPercent) ?? 0))}>
+        {conv ? (gainOf(one, conv) == null ? <NotInFile tight /> : signedPct(gainOf(one, conv)!.percent, 2)) : file ? <NotInFile tight /> : signedPct(one.unrealisedPercent, 2)}</td>}
+      {on("oneDay") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf(one.oneDay ?? 0))}>{file ? <NotInFile tight /> : signedPct(one.oneDay)}</td>}
+      {on("ytd") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf(one.yearToDate ?? 0))}>{file ? <NotInFile tight /> : signedPct(one.yearToDate)}</td>}
+      {on("accrued") && <td className="px-1.5 py-2 text-right tabular-nums">{one.accruedInterest == null ? (file ? <NotInFile tight /> : "—") : exact(one.accruedInterest, one.currency ?? "")}</td>}
+      {on("bankCostPrice") && (
+        <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">
+          {one.bankCostPrice == null ? (file ? <NotInFile tight /> : "—") : exact(one.bankCostPrice, one.currency ?? "")}
+        </td>
+      )}
+      {on("bankCostTotal") && (
+        <td className="py-2 pr-5 pl-2 text-right whitespace-nowrap tabular-nums">
+          {one.bankCostTotal == null ? (file ? <NotInFile tight /> : "—") : exact(one.bankCostTotal, one.currency ?? "")}
+        </td>
+      )}
+    </tr>
+    {lookingThrough && (partsOf.get(one.id) ?? []).map((part, at) => (
+      <tr key={`${one.id}-${at}`} className="bg-primary-50/20 text-xs">
+        <td className={cn("py-1.5 pr-3 pl-14", part.rest ? "text-ink-muted italic" : "text-ink-soft")}>
+          ↳ {part.name}{part.sovereign && <span className="ml-1 text-3xs text-ink-muted">(sovereign)</span>}
+        </td>
+        {COLUMNS.filter(([id]) => on(id)).map(([id]) => (
+          <td key={id} className="px-1.5 py-1.5 text-right whitespace-nowrap tabular-nums text-ink-soft">
+            {id === "value" ? compact(part.value, data.currency)
+              : id === "weight" && data.total && data.total.value !== 0 ? `${((part.value / data.total.value) * 100).toFixed(2)}%` : ""}
+          </td>
+        ))}
+      </tr>
+    ))}
+    </Fragment>
+
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-ink-muted">Group by</span>
-        <Toggle label="Group by" value={by} onChange={(next) => { setBy(next); setCollapsed(new Set()); setOpened(new Set()); }}
+        <Toggle label="Group by" value={by} onChange={(next) => { setBy(next); setCollapsed(new Set()); setOpened(new Set()); setOpenGroups(new Set()); }}
           options={GROUPINGS.filter(([id]) => !(file && id === "entity")).map(([id, label]) => [id, label])} />
         {!file && <Filter label="Entity" field="entity" values={options.entity} filters={filters} onChange={setFilters} />}
         <Filter label="Custodian" field="custodian" values={options.custodian} filters={filters} onChange={setFilters} />
@@ -649,79 +740,27 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
               const all = opened.has(group);
               const visible = all ? lines : lines.slice(0, SHOWN_PER_GROUP);
               const rest = lines.length - visible.length;
+              // Grouped by asset class, a class splits by the Security master's Country of Domicile first (2 Dec 2026).
+              const countries = by === "assetClass" && !file ? byCountry(lines) : null;
               return (
                 <Fragment key={group}>
                   <GroupRow group={group} by={by} lines={lines} closed={closed} file={file} currency={data.currency} on={on} conv={conv}
                     summary={filtered ? undefined : data.groups.find((one) => one.grouping === GROUPING_KEYS[by] && one.key === group)}
                     onToggle={() => setCollapsed((was) => toggled(was, group))} />
-                  {!closed && visible.map((one) => (
-                    <Fragment key={one.id}>
-                    <tr onClick={() => onPick(one)}
-                      className={cn("cursor-pointer hover:bg-slate-50", picked?.id === one.id && "bg-primary-50")}>
-                      <td className="py-2 pr-3 pl-8 font-medium">
-                        {file ? one.name : (
-                          <button type="button" className="text-left hover:text-primary-700 hover:underline" title="Open its breakdown"
-                            onClick={(event) => { event.stopPropagation(); onPick(one); drill?.({ by: "position", key: one.id, name: one.name }); }}>
-                            {one.name}
-                          </button>
-                        )}
-                        {one.subClass && <span className="block text-xs font-normal text-ink-muted">{one.subClass}</span>}</td>
-                      {on("identifier") && <td className="px-1.5 py-2 font-mono text-xs text-ink-muted">{one.identifier ?? (file ? <NotInFile tight /> : "—")}</td>}
-                      {on("entity") && <td className="px-1.5 py-2 text-xs">{file ? <NotInFile tight /> : one.entity ?? "—"}</td>}
-                      {on("custodian") && <td className="px-1.5 py-2 text-xs whitespace-nowrap">{one.custodian ?? "—"}</td>}
-                      {on("currency") && <td className="px-1.5 py-2 text-xs">{one.currency ?? "—"}</td>}
-                      {on("quantity") && <td className="px-1.5 py-2 text-right tabular-nums">{one.quantity == null ? (file ? <NotInFile tight /> : "—") : plain(one.quantity)}</td>}
-                      {on("price") && <td className="px-1.5 py-2 text-right tabular-nums">{one.price == null ? (file ? <NotInFile tight /> : "—") : plain(one.price)}</td>}
-                      {on("value") && (
-                        <td className="px-1.5 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
-                          {conv ? (inUsd(one.value, one.currency) == null ? <NoRate /> : exact(inUsd(one.value, one.currency)!, usd))
-                            : file ? exact(one.value, one.currency ?? "") : compact(one.value, data.currency)}
-                        </td>
-                      )}
-                      {on("weight") && <td className="px-1.5 py-2 text-right tabular-nums">{conv
-                        ? (inUsd(one.value, one.currency) == null || conv.file.total === 0 ? "—" : `${((inUsd(one.value, one.currency)! / Math.abs(conv.file.total)) * 100).toFixed(2)}%`)
-                        : file ? <NotInFile tight /> : one.weight == null ? "—" : `${one.weight.toFixed(2)}%`}</td>}
-                      {on("cost") && <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">{conv
-                        ? (inUsd(one.bankCostTotal, one.currency) == null ? <NotInFile tight /> : exact(inUsd(one.bankCostTotal, one.currency)!, usd))
-                        : file ? <NotInFile tight /> : one.cost == null ? "—" : compact(one.cost, data.currency)}</td>}
-                      {on("unrealised") && (
-                        <td className={cn("px-1.5 py-2 text-right whitespace-nowrap tabular-nums", toneOf(one.unrealised ?? 0))}>
-                          {conv ? (gainOf(one, conv) == null ? <NotInFile tight /> : signedCompact(gainOf(one, conv)!.amount, usd))
-                            : file ? <NotInFile tight /> : one.unrealised == null ? "—" : signedCompact(one.unrealised, data.currency)}
-                        </td>
-                      )}
-                      {on("pnl") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf((conv ? gainOf(one, conv)?.percent : one.unrealisedPercent) ?? 0))}>
-                        {conv ? (gainOf(one, conv) == null ? <NotInFile tight /> : signedPct(gainOf(one, conv)!.percent)) : file ? <NotInFile tight /> : signedPct(one.unrealisedPercent)}</td>}
-                      {on("oneDay") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf(one.oneDay ?? 0))}>{file ? <NotInFile tight /> : signedPct(one.oneDay)}</td>}
-                      {on("ytd") && <td className={cn("px-1.5 py-2 text-right tabular-nums", toneOf(one.yearToDate ?? 0))}>{file ? <NotInFile tight /> : signedPct(one.yearToDate)}</td>}
-                      {on("accrued") && <td className="px-1.5 py-2 text-right tabular-nums">{one.accruedInterest == null ? (file ? <NotInFile tight /> : "—") : exact(one.accruedInterest, one.currency ?? "")}</td>}
-                      {on("bankCostPrice") && (
-                        <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">
-                          {one.bankCostPrice == null ? (file ? <NotInFile tight /> : "—") : exact(one.bankCostPrice, one.currency ?? "")}
-                        </td>
-                      )}
-                      {on("bankCostTotal") && (
-                        <td className="py-2 pr-5 pl-2 text-right whitespace-nowrap tabular-nums">
-                          {one.bankCostTotal == null ? (file ? <NotInFile tight /> : "—") : exact(one.bankCostTotal, one.currency ?? "")}
-                        </td>
-                      )}
-                    </tr>
-                    {lookingThrough && (partsOf.get(one.id) ?? []).map((part, at) => (
-                      <tr key={`${one.id}-${at}`} className="bg-primary-50/20 text-xs">
-                        <td className={cn("py-1.5 pr-3 pl-14", part.rest ? "text-ink-muted italic" : "text-ink-soft")}>
-                          ↳ {part.name}{part.sovereign && <span className="ml-1 text-3xs text-ink-muted">(sovereign)</span>}
-                        </td>
-                        {COLUMNS.filter(([id]) => on(id)).map(([id]) => (
-                          <td key={id} className="px-1.5 py-1.5 text-right whitespace-nowrap tabular-nums text-ink-soft">
-                            {id === "value" ? compact(part.value, data.currency)
-                              : id === "weight" && data.total && data.total.value !== 0 ? `${((part.value / data.total.value) * 100).toFixed(2)}%` : ""}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                    </Fragment>
-                  ))}
-                  {!closed && rest > 0 && (
+                  {!closed && (countries
+                    ? countries.map(([country, its]) => {
+                      const at = `${group}/${country}`;
+                      const shut = !openGroups.has(at);
+                      return (
+                        <Fragment key={at}>
+                          <CountryRow name={country} lines={its} closed={shut} on={on} currency={data.currency}
+                            onToggle={() => setOpenGroups((was) => toggled(was, at))} />
+                          {!shut && its.map((one) => lineRows(one, true))}
+                        </Fragment>
+                      );
+                    })
+                    : visible.map((one) => lineRows(one)))}
+                  {!closed && !countries && rest > 0 && (
                     <tr>
                       <td colSpan={columns} className="py-2 pr-3 pl-8">
                         <button type="button" className="text-xs font-semibold text-primary-700 hover:underline"
@@ -752,7 +791,7 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
                       : id === "weight" ? "100.00%"
                       : id === "cost" ? (data.total!.cost == null ? "—" : compact(data.total!.cost, data.currency))
                       : id === "unrealised" ? (data.total!.unrealised == null ? "—" : signedCompact(data.total!.unrealised, data.currency))
-                      : id === "pnl" ? signedPct(data.total!.unrealisedPercent)
+                      : id === "pnl" ? signedPct(data.total!.unrealisedPercent, 2)
                       : id === "oneDay" ? signedPct(data.total!.oneDay)
                       : id === "ytd" ? signedPct(data.total!.yearToDate) : ""}
                   </td>
@@ -765,9 +804,55 @@ function Positions({ data, onPick, picked }: { data: ClientHoldingsBook; onPick:
       {!file && filtered && <p className="mt-2 text-3xs text-ink-muted italic">Group totals are the server's for the whole table, so they are not shown while a filter is on.</p>}
       <p className="mt-2 text-3xs text-ink-muted italic">
         {file ? "Lines exactly as the bank's files state them, under the bank's own class labels. The bank's cost price and total cost are its own figures, in each line's currency; unrealised P&L is not in the bank file and is not worked out from them. A dash (—) is a figure the bank's file does not hold."
-          : "Select a line to see its tax lots. Price is the value over the units held."}
+          : prices === "BANK"
+            ? "Select a line to see its tax lots. Price and value are each bank's own; a line no bank prices shows its value over the units held."
+            : "Select a line to see its tax lots. Price is the Security master's Last Price where it has one, else the bank's (marked bank); a line neither prices shows its value over the units held."}
       </p>
     </>
+  );
+}
+
+/**
+ * A class's lines by the Security master's Country of Domicile, named the way the Security master screen names them
+ * (US Equities - S&P 500 as written; Switzerland as Switzerland Equities), largest first, the unstated last.
+ */
+function byCountry(lines: HoldingsPosition[]): [string, HoldingsPosition[]][] {
+  const groups = new Map<string, HoldingsPosition[]>();
+  lines.forEach((one) => {
+    const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass));
+    groups.set(name, [...(groups.get(name) ?? []), one]);
+  });
+  const worth = (some: HoldingsPosition[]) => some.reduce((sum, one) => sum + one.value, 0);
+  return [...groups.entries()].sort(([a, one], [b, other]) =>
+    (a === DOMICILE_NOT_STATED ? 1 : b === DOMICILE_NOT_STATED ? -1 : worth(other) - worth(one)));
+}
+
+/** A country's own row inside a class: its name and count, what its lines are worth and their share. */
+function CountryRow({ name, lines, closed, on, currency, onToggle }: {
+  name: string;
+  lines: HoldingsPosition[];
+  closed: boolean;
+  on: (column: Column) => boolean;
+  currency: string;
+  onToggle: () => void;
+}) {
+  const value = lines.reduce((sum, one) => sum + one.value, 0);
+  const weight = lines.reduce((sum, one) => sum + (one.weight ?? 0), 0);
+  return (
+    <tr className="bg-white font-semibold">
+      <th scope="rowgroup" className="py-2 pr-3 pl-9 text-left">
+        <button type="button" aria-expanded={!closed} className="flex items-center gap-1.5 text-left text-sm font-semibold whitespace-nowrap" onClick={onToggle}>
+          {closed ? <ChevronRight className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
+          {name}
+          <span className="font-medium text-ink-muted tabular-nums">{lines.length}</span>
+        </button>
+      </th>
+      {COLUMNS.filter(([id]) => on(id)).map(([id]) => (
+        <td key={id} className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">
+          {id === "value" ? compact(value, currency) : id === "weight" ? `${weight.toFixed(2)}%` : ""}
+        </td>
+      ))}
+    </tr>
   );
 }
 
@@ -828,7 +913,7 @@ function GroupRow({ group, by, lines, closed, file, currency, on, summary, onTog
             : id === "weight" ? `${g.weight.toFixed(1)}%`
             : id === "cost" ? (g.cost == null ? "—" : compact(g.cost, currency))
             : id === "unrealised" ? (g.unrealised == null ? "—" : signedCompact(g.unrealised, currency))
-            : id === "pnl" ? signedPct(g.unrealisedPercent)
+            : id === "pnl" ? signedPct(g.unrealisedPercent, 2)
             : id === "oneDay" ? signedPct(g.oneDay)
             : id === "ytd" ? signedPct(g.yearToDate) : ""}
         </td>
@@ -887,9 +972,10 @@ function breaksNote(summary: ClientHoldingsCheck["summary"]): ReactNode {
   );
 }
 
-function signedPct(value: number | null | undefined) {
+/** A signed percent; P&L % to 2 decimals, as the side panel shows it (2 Dec 2026), the rest to 1. */
+function signedPct(value: number | null | undefined, places = 1) {
   if (value == null) return "—";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+  return `${value > 0 ? "+" : ""}${value.toFixed(places)}%`;
 }
 
 function LotsTable({ data, position }: { data: ClientHoldingsBook; position: HoldingsPosition | null }) {
@@ -1171,9 +1257,9 @@ function unique(values: (string | null | undefined)[]) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 
@@ -1183,7 +1269,7 @@ function signedCompact(amount: number, currency: string) {
 
 /** A bank's figure in full, as the bank wrote it. */
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 8 })}`.trim();
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 8 })}`.trim();
 }
 
 function plain(value: number) {

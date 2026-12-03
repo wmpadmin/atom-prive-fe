@@ -1,6 +1,13 @@
-import { ApiError } from "@atomprive/api-client";
-import { useGetBankHoldingsBanks, type BankHoldingsBanks } from "@atomprive/api-client/backoffice";
-import { ChevronRight, FileText, Landmark, Search } from "lucide-react";
+import { ApiError, http } from "@atomprive/api-client";
+import {
+  getGetBankHoldingsFileUrl,
+  useGetBankHoldingsBanks,
+  type BankHoldingsBank,
+  type BankHoldingsBanks,
+} from "@atomprive/api-client/backoffice";
+import { Alert, Button, Dialog } from "@atomprive/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, FileText, Landmark, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatDateTime } from "../../lib/labels";
@@ -12,6 +19,7 @@ export function BankHoldingsClientPage() {
   const { clientKey = "" } = useParams();
   const list = useGetBankHoldingsBanks<BankHoldingsBanks, ApiError>();
   const [query, setQuery] = useState("");
+  const [removing, setRemoving] = useState<BankHoldingsBank | null>(null);
   const navigate = useNavigate();
   const client = useMemo(() => byClient(list.data?.banks ?? []).find((one) => one.key === clientKey), [list.data, clientKey]);
   const shown = useMemo(() => {
@@ -89,12 +97,19 @@ export function BankHoldingsClientPage() {
                           </span>
                         </span>
                       </td>
-                      <td className="py-4 pr-6 pl-3 text-right">
-                        <Link to={`/bank-holdings/${one.id}`} onClick={(event) => event.stopPropagation()}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-primary-600 px-4 text-sm font-semibold whitespace-nowrap text-primary-700 hover:bg-primary-50">
-                          View holdings
-                          <ChevronRight aria-hidden="true" className="size-4" />
-                        </Link>
+                      <td className="py-4 pr-6 pl-3">
+                        <div className="flex items-center justify-end gap-2">
+                          <button type="button" onClick={(event) => { event.stopPropagation(); setRemoving(one); }}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-red-600 hover:bg-red-50">
+                            <Trash2 aria-hidden="true" className="size-4" />
+                            Remove
+                          </button>
+                          <Link to={`/bank-holdings/${one.id}`} onClick={(event) => event.stopPropagation()}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-primary-600 px-4 text-sm font-semibold whitespace-nowrap text-primary-700 hover:bg-primary-50">
+                            View holdings
+                            <ChevronRight aria-hidden="true" className="size-4" />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -104,6 +119,59 @@ export function BankHoldingsClientPage() {
           </section>
         </>
       )}
+      {removing && <RemoveFileDialog file={removing} onClose={() => setRemoving(null)} />}
     </div>
+  );
+}
+
+/**
+ * Taking a bank's file away (2 Dec 2026, "Build a Remove button"): the file goes and, for the client it names, what it
+ * stated comes off their figures. Nothing happens until Remove file is pressed.
+ */
+function RemoveFileDialog({ file, onClose }: { file: BankHoldingsBank; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function remove() {
+    setSending(true);
+    setProblem(null);
+    try {
+      await http<void>(getGetBankHoldingsFileUrl(file.id), { method: "DELETE" });
+      // The client's figures changed with it: every screen reads them afresh.
+      await queryClient.invalidateQueries();
+      onClose();
+    }
+    catch (caught) {
+      setProblem(caught instanceof ApiError ? caught.message : "The file could not be removed. Try again.");
+      setSending(false);
+    }
+  }
+
+  return (
+    <Dialog open title={`Remove ${file.bankName}'s file?`} onClose={sending ? () => undefined : onClose}>
+      <div className="space-y-4">
+        {problem && <Alert tone="danger">{problem}</Alert>}
+        {file.clientName ? (
+          <>
+            <p className="text-sm">
+              {file.fileName} for {file.clientName} is deleted, and its {file.lines} {file.lines === 1 ? "line comes" : "lines come"} off
+              the client's figures.
+            </p>
+            <p className="text-sm text-ink-muted">
+              A holding another bank's file also states stays, at that bank's value. To bring this back, upload the file again.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm">{file.fileName} is deleted. It names no client, so no client's figures change.</p>
+        )}
+        <div className="flex justify-end gap-3 pt-1">
+          <Button variant="secondary" onClick={onClose} disabled={sending}>Cancel</Button>
+          <Button variant="danger" disabled={sending} onClick={() => void remove()}>
+            {sending ? "Removing…" : "Remove file"}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }

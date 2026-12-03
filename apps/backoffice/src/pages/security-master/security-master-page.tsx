@@ -12,13 +12,14 @@ import {
 import { Alert, Button, cn, Pagination } from "@atomprive/ui";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CloudUpload, Database, Download, History, Home, Search } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { saveApiFile } from "../../lib/download";
 import { formatDate } from "../../lib/labels";
 import { PAGE_SIZES } from "../../lib/page-sizes";
 import { ASSET_CLASSES, applies, bands, cellText, isNumeric } from "./security-master-format";
+import { SecurityTree } from "./security-master-tree";
 import { UploadSecurityMasterDialog } from "./upload-security-master-dialog";
 
 /** The widths of the frozen columns A to F, so each knows where the one before it ends. */
@@ -104,8 +105,8 @@ export function SecurityMasterPage() {
           </span>
           <h2 className="mt-4 text-base font-bold">No security master uploaded yet</h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
-            Upload the day's file in the client's template (sheet "Holdings Data"). One file per day; all four asset
-            classes go in the same sheet.
+            Upload the day's file in the client's template (sheet "Holdings Data"). One file per day; every asset
+            class goes in the same sheet.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button variant="secondary" onClick={download}>
@@ -168,8 +169,34 @@ export function SecurityMasterUploadPage() {
   );
 }
 
-/** One upload's securities: a tab per asset class, a search of the identifiers, the table and its pages. */
+type DayTab = "classes" | "all";
+
+const DAY_TABS: [DayTab, string][] = [["classes", "By asset class"], ["all", "All data"]];
+
+/**
+ * One upload's securities in two tabs, like Bank holdings (1 Dec 2026): By asset class, a tree of asset class, sub-asset
+ * and the one under it; and All data, every column of the template.
+ */
 function SecurityDay({ uploadId, columns }: { uploadId: string; columns: SecurityMasterColumn[] }) {
+  const [tab, setTab] = useState<DayTab>("classes");
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="View" className="flex w-fit gap-1 rounded-xl border border-line bg-white p-1">
+        {DAY_TABS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold",
+              tab === id ? "bg-primary-50 text-primary-700 ring-1 ring-primary-100" : "text-ink-muted hover:text-ink")}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "classes" ? <SecurityTree uploadId={uploadId} columns={columns} /> : <AllData uploadId={uploadId} columns={columns} />}
+    </div>
+  );
+}
+
+/** One upload's securities: a tab per asset class, a search of the identifiers, the table and its pages. */
+function AllData({ uploadId, columns }: { uploadId: string; columns: SecurityMasterColumn[] }) {
   const [assetClass, setAssetClass] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -185,6 +212,25 @@ function SecurityDay({ uploadId, columns }: { uploadId: string; columns: Securit
   const rows = useGetSecurityMasterRows<SecurityMasterRows, ApiError>(uploadId,
     { assetClass: assetClass === "ALL" ? undefined : assetClass, search: search || undefined, page, size },
     { query: { placeholderData: keepPreviousData } });
+
+  // The table fits the window under the page's heading (1 Dec 2026, "table heading bhi freeze kro"): only its rows scroll,
+  // under its own frozen heading. Taller than the window, the page scrolled it up under the screen's sticky heading and
+  // its heading went out of sight.
+  const box = useRef<HTMLDivElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  const shownRows = rows.data?.rows.length ?? 0;
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!box.current) return;
+      const top = box.current.getBoundingClientRect().top + window.scrollY;
+      const under = below.current?.getBoundingClientRect().height ?? 0;
+      setFit(Math.max(240, Math.floor(window.innerHeight - top - under - 40)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [shownRows]);
 
   return (
     <section className="rounded-2xl border border-line bg-white p-4">
@@ -211,8 +257,9 @@ function SecurityDay({ uploadId, columns }: { uploadId: string; columns: Securit
 
       {rows.isError && <div className="mt-4"><Alert tone="danger">{rows.error.message}</Alert></div>}
       <div className="mt-4">
-        <SecurityTable columns={columns} rows={rows.data} loading={rows.isPending} />
+        <SecurityTable columns={columns} rows={rows.data} loading={rows.isPending} boxRef={box} maxHeight={fit} />
       </div>
+      <div ref={below}>
       <p className="mt-2 text-xs text-ink-muted">
         Blank: the column does not apply to that asset class. —: it applies, but the file left it blank.
         Figures as sent: percentages in percent points, spreads in bp, (mn) in millions.
@@ -224,6 +271,7 @@ function SecurityDay({ uploadId, columns }: { uploadId: string; columns: Securit
             noun={["security", "securities"]} />
         </div>
       )}
+      </div>
     </section>
   );
 }
@@ -269,8 +317,11 @@ export function SecurityMasterCrumbs({ here, also }: { here?: string; also?: str
  * The day's securities under the template's 180 columns: its bands on top, the labels under them, A to F held at
  * the left while the rest scroll sideways, and both heading rows held at the top while the rows scroll down.
  */
-function SecurityTable({ columns, rows, loading }: {
+function SecurityTable({ columns, rows, loading, boxRef, maxHeight }: {
   columns: SecurityMasterColumn[]; rows: SecurityMasterRows | undefined; loading: boolean;
+  boxRef?: RefObject<HTMLDivElement | null>;
+  /** How tall the box may be to fit the window; the old fixed limit until it is measured. */
+  maxHeight?: number | null;
 }) {
   const frozen = columns.filter((one) => one.frozen);
   const rest = columns.filter((one) => !one.frozen);
@@ -283,7 +334,10 @@ function SecurityTable({ columns, rows, loading }: {
   const lastFrozen = "shadow-[6px_0_6px_-4px_rgba(15,23,42,0.18)] border-r border-slate-300";
 
   return (
-    <div className="max-h-[calc(100vh-17rem)] min-h-48 overflow-auto rounded-xl border border-line">
+    // Its own layer (isolate): the frozen header and columns stack only against the rest of this table, so a page scrolled
+    // under the sticky heading no longer shows them painted over the title (1 Dec 2026).
+    <div ref={boxRef} style={maxHeight ? { maxHeight } : undefined}
+      className={cn("isolate min-h-48 overflow-auto rounded-xl border border-line", !maxHeight && "max-h-[calc(100vh-17rem)]")}>
       <table className="border-separate border-spacing-0 text-sm whitespace-nowrap">
         <thead>
           <tr className="text-[0.6875rem] font-bold tracking-wide text-ink-soft uppercase">

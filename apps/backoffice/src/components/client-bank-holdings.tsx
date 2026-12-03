@@ -6,7 +6,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "../lib/labels";
 import { ColumnPicker } from "./column-picker";
 import { FileViewToggle, type FileView } from "./converted-usd";
+import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../pages/security-master/security-master-format";
 import { useInShownCurrency, useShownCurrency } from "./shown-currency";
+import { priceText } from "../lib/money";
 
 const NOT_STATED = "Not stated in the file";
 
@@ -29,14 +31,7 @@ const COLUMNS: { id: Column; label: string }[] = [
 const EVERY_COLUMN: ReadonlySet<string> = new Set(COLUMNS.map((one) => one.id));
 
 function money(value: number) {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function short(value: number) {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return value.toFixed(0);
+  return value.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 }
 
 function plain(value: number | null | undefined) {
@@ -66,8 +61,10 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
   const total = lines.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
 
   const tree = useMemo(() => {
+    // Asset class, then the Security master's Country of Domicile found by the line's ISIN, then the lines (2 Dec 2026,
+    // "isko bhi same vaise show kro"), as Consolidated Holdings groups its positions.
     const levels: ((line: ClientBankLine) => string | null | undefined)[] = [
-      (line) => line.assetClass, (line) => line.productType, (line) => line.subAssetClass,
+      (line) => line.assetClass, (line) => domicileGroup(line.countryDomicile, classWordOf(line.assetClass)),
     ];
     const worth = (some: ClientBankLine[]) => some.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
     function group(some: ClientBankLine[], level: number, parent: string): Group[] {
@@ -79,7 +76,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
       }
       return [...named.entries()]
         .map(([label, own]) => ({ key: `${parent}/${label}`, name: label, level, lines: own, children: group(own, level + 1, `${parent}/${label}`) }))
-        .sort((a, b) => worth(b.lines) - worth(a.lines));
+        .sort((a, b) => (a.name === DOMICILE_NOT_STATED ? 1 : b.name === DOMICILE_NOT_STATED ? -1 : worth(b.lines) - worth(a.lines)));
     }
     return group(lines, 0, "");
   }, [lines]);
@@ -180,7 +177,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
           {on("isin") && <td className="px-3 py-2">{isin(line.isin)}</td>}
           {on("ccy") && <td className="px-3 py-2">{line.currency ?? ""}</td>}
           {on("holding") && <td className="px-3 py-2 text-right tabular-nums">{plain(line.holding)}</td>}
-          {on("price") && <td className="px-3 py-2 text-right tabular-nums">{plain(line.lastPrice)}</td>}
+          {on("price") && <td className="px-3 py-2 text-right tabular-nums">{line.lastPrice == null ? "" : priceText(line.lastPrice)}</td>}
           {on("value") && <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{value(line)}</td>}
           {on("share") && <td className="py-2 pr-5 pl-3 text-right tabular-nums">{line.marketValueUsd == null || total === 0 ? "" : `${((line.marketValueUsd / total) * 100).toFixed(2)}%`}</td>}
         </tr>
@@ -228,7 +225,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
                   <span className="truncate">{bank.name}</span>
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-muted">
-                  {code} {short(bank.totalUsd)} · {bank.source === "FEED" ? "bank feed" : "Excel"}
+                  {code} {money(bank.totalUsd)} · {bank.source === "FEED" ? "bank feed" : "Excel"}
                   {bank.asOf ? ` · ${formatDate(bank.asOf)}` : ""}
                 </span>
               </button>
@@ -277,9 +274,9 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
         </div>
       )}
       <p className="mt-3 text-xs text-ink-muted">
-        Grouped by Asset Class, then Product Type, then Sub-Asset Class 1. A bank feed's own classes are shown under the Excel files' names
-        (EQUITIES as Equity, BONDS as Fixed Income, CASH AND CASH EQUIVALENTS as Cash &amp; Cash Equivalents, Miscellaneous as Alternative);
-        a feed states no product type or sub-asset class. The Excel files state every line in USD.
+        Grouped by Asset Class, then the Security master's Country of Domicile for each line's ISIN. A bank feed's own classes are shown under the Excel files' names
+        (EQUITIES as Equity, BONDS as Fixed Income, CASH AND CASH EQUIVALENTS as Cash &amp; Cash Equivalents, Miscellaneous as Alternative).
+        The Excel files state every line in USD.
       </p>
     </section>
   );

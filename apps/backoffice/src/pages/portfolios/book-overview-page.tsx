@@ -28,6 +28,7 @@ import { useCardLabel } from "../layout/card-settings";
 import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { seriesFigure, sharesFigure, type Figures } from "../layout/own-cards";
 import { INK } from "./asset-classes";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
 
 echarts.use([ScatterChart]);
 
@@ -312,7 +313,7 @@ function AumCard({ data, chart }: { data: BookOverview; chart: CardChart }) {
       yAxis: {
         type: "value",
         scale: true,
-        axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+        axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } },
       },
       series: [{
@@ -700,7 +701,7 @@ function InTheirCurrencies({ amounts }: { amounts: BookCurrencyAmount[] }) {
   return (
     <span className="flex flex-col items-end gap-0.5 text-xs">
       {amounts.map((one) => (
-        <span key={one.currency} title={`${one.currency} ${one.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} as the bank states it`}>
+        <span key={one.currency} title={`${one.currency} ${one.amount.toLocaleString("en-US", { minimumFractionDigits: 3 })} as the bank states it`}>
           {compact(one.amount, one.currency)}
         </span>
       ))}
@@ -952,7 +953,7 @@ function DispersionCard({ data, chart }: { data: BookOverview; chart: CardChart 
           <ul className="flex flex-1 flex-col justify-around gap-3">
             {rows.map((one, index) => (
               <li key={one.mandate} {...pressable(pick && (() => pick(index)))}
-                className={cn("grid grid-cols-[8rem_1fr_6.5rem] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}>
+                className={cn("grid grid-cols-[8rem_1fr_minmax(6.5rem,max-content)] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}>
                 <span className="leading-snug break-words" title={`${one.mandate} · ${one.clients} ${plural(one.clients, "client", "clients")}`}>{one.mandate}</span>
                 <span className="relative h-4" aria-hidden="true">
                   <span className="absolute top-1/2 h-px w-full bg-line" />
@@ -1392,9 +1393,9 @@ function plural(count: number, one: string, many: string) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 

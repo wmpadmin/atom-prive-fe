@@ -654,10 +654,10 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
         open={assigning !== null}
         clients={assigning ?? []}
         onClose={() => setAssigning(null)}
-        onAssigned={(result) => {
+        onAssigned={(results) => {
           setAssigning(null);
           setSelected(new Set());
-          setNotice(assignmentNotice(result));
+          setNotice(results.map(assignmentNotice).join(" "));
         }}
       />
 
@@ -665,10 +665,10 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
         open={assigningManager !== null}
         clients={assigningManager ?? []}
         onClose={() => setAssigningManager(null)}
-        onAssigned={(result) => {
+        onAssigned={(results) => {
           setAssigningManager(null);
           setSelected(new Set());
-          setNotice(managerAssignmentNotice(result));
+          setNotice(results.map(managerAssignmentNotice).join(" "));
         }}
       />
 

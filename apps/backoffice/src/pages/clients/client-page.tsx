@@ -416,9 +416,9 @@ export function ClientPage() {
         open={assigning}
         clients={[client]}
         onClose={() => setAssigning(false)}
-        onAssigned={(result) => {
+        onAssigned={(results) => {
           setAssigning(false);
-          setNotice(assignmentNotice(result));
+          setNotice(results.map(assignmentNotice).join(" "));
         }}
       />
       <ConfirmDialog
@@ -435,9 +435,9 @@ export function ClientPage() {
         open={assigningManager}
         clients={[client]}
         onClose={() => setAssigningManager(false)}
-        onAssigned={(result) => {
+        onAssigned={(results) => {
           setAssigningManager(false);
-          setNotice(managerAssignmentNotice(result));
+          setNotice(results.map(managerAssignmentNotice).join(" "));
         }}
       />
       <ConfirmDialog
