@@ -9,12 +9,12 @@ import {
   useGetClientWorkspaceCollectibles,
   useGetClientWorkspaceFixedIncome,
   useGetClientWorkspacePrivateMarkets,
-  useGetClientWorkspacePositionSources,
+  useGetPositionSources,
   useGetBankLineSources,
   useGetClientBanks,
   type ClientBanks,
   type PositionSources,
-  type PositionAnalytics,
+  type Analytics as PositionAnalytics,
   type SourceCell,
   type ClientCollectibles,
   type ClientEquity,
@@ -36,19 +36,21 @@ import {
   type ClientWorkspace,
   type HoldingsPosition,
 } from "@atomprive/api-client/backoffice";
-import { Button, cn } from "@atomprive/ui";
-import { ArrowLeft, Download, Maximize2, Minimize2, X } from "lucide-react";
+import { cn, useProtectFile, type ProtectedFile } from "@atomprive/ui";
+import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { formatDate } from "../../lib/labels";
 import { HoldingTrail } from "../../components/holding-trail";
 import { FileViewToggle, inUsd, type FileView } from "../../components/converted-usd";
 import { Chart, ink } from "../book/overview-charts";
+import { column as exportColumn, downloadWorkbook, row as exportRow } from "../book/overview-export";
 import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../security-master/security-master-format";
 import { FigureBody, type FigureDetail } from "./figure-panel";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
 import { useInReal } from "./real-space";
+import { ReportMenu } from "../layout/report";
 
 /**
  * What a click on a PPM screen opens: one slice of the client's holdings — an asset class, a sub-class, a currency,
@@ -349,6 +351,7 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
 }) {
   const target = trail[trail.length - 1]!;
   const onHoldings = useLocation().pathname.endsWith("/holdings");
+  const protect = useProtectFile();
   const book = useGetClientHoldingsBook<ClientHoldingsBook, ApiError>(customerId, useCurrencyParam());
   const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId, useCurrencyParam());
   const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, useCurrencyParam(), { query: { enabled: target.by === "class" && trail.length === 1 } });
@@ -395,9 +398,8 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
             See all in Consolidated Holdings
           </Link>
         )}
-        <Button size="sm" variant="secondary" onClick={() => download(target, positions, currency)}>
-          <Download className="size-4" aria-hidden="true" /> Download CSV
-        </Button>
+        <ReportMenu size="sm" excelOnly busy={null} problem={null}
+          onPick={() => download(customerId, target, positions, currency, protect)} />
       </div>
 
       <dl className={cn("grid gap-3", wide ? "grid-cols-4" : "grid-cols-2")}>
@@ -1883,7 +1885,7 @@ function FileDrill({ book, target }: { book: ClientHoldingsBook; target: DrillTa
  * cost, worked out on the server; never a bank's P&L column.
  */
 function PositionPnlTile({ customerId, one }: { customerId: string; one: HoldingsPosition }) {
-  const sources = useGetClientWorkspacePositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
+  const sources = useGetPositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
   const s = sources.data;
   if (!s) return <Tile label="P&L %" value="…" note={sources.isError ? "could not be worked out" : "working it out"} />;
   // Only the percent on the tile (2 Dec 2026, the user: "sirf p&l % rkho"); the amount stays in the facts below.
@@ -1896,7 +1898,7 @@ function PositionPnlTile({ customerId, one }: { customerId: string; one: Holding
 
 /** Everything the book holds on one position, when the panel is down to one, and where each figure comes from. */
 function PositionFacts({ customerId, one }: { customerId: string; one: HoldingsPosition }) {
-  const sources = useGetClientWorkspacePositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
+  const sources = useGetPositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
   const s = sources.data;
   const facts: [string, string][] = [
     ["Asset class", one.assetClassName],
@@ -2178,20 +2180,23 @@ function SourceCells({ cells }: { cells: SourceCell[] }) {
   );
 }
 
-function download(target: DrillTarget, positions: HoldingsPosition[], currency: string) {
-  const head = ["Position", "Identifier", "Asset class", "Sub-class", "Entity", "Custodian", "Account", "Currency", "Quantity", "Price", `Value (${currency})`, `Cost (${currency})`, "YTD %"];
-  const cell = (one: unknown) => {
-    const text = one == null ? "" : String(one);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const rows = positions.map((one) => [one.name, one.identifier, one.assetClassName, one.subClass, one.entity, one.custodian, one.account,
-    one.currency, one.quantity, one.price, one.value, one.cost, one.yearToDate]);
-  const blob = new Blob([[head, ...rows].map((row) => row.map(cell).join(",")).join("\n")], { type: "text/csv" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${target.name.replace(/[^\w-]+/g, "-")}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+/**
+ * The positions behind the panel as an Excel workbook locked with the client's own password, where it was a CSV, which
+ * can't carry one (3 and 4 Dec 2026). Laid out by the API as the client's own export, and on the audit trail as one.
+ */
+function download(customerId: string, target: DrillTarget, positions: HoldingsPosition[], currency: string,
+  protect: (file: ProtectedFile) => void) {
+  const columns = [
+    ...["Position", "Identifier", "Asset class", "Sub-class", "Entity", "Custodian", "Account", "Currency"].map((label) => exportColumn(label)),
+    exportColumn("Quantity", "NUMBER"), exportColumn("Price", "NUMBER"),
+    exportColumn(`Value (${currency})`, "MONEY"), exportColumn(`Cost (${currency})`, "MONEY"), exportColumn("YTD %", "PERCENT"),
+  ];
+  const rows = positions.slice(0, 5_000).map((one) => exportRow([one.name, one.identifier, one.assetClassName, one.subClass, one.entity, one.custodian,
+    one.account, one.currency, one.quantity, one.price, one.value, one.cost, one.yearToDate]));
+  const title = target.name.length > 80 ? `${target.name.slice(0, 77)}...` : target.name;
+  const name = `${target.name.replace(/[^\w-]+/g, "-")}.xlsx`;
+  const about = [`${positions.length} ${positions.length === 1 ? "position" : "positions"} · ${currency}`];
+  protect({ name, of: { customerId }, save: () => downloadWorkbook(customerId, name, title, about, [{ name: title, columns, rows }]) });
 }
 
 function money(amount: number, currency: string) {

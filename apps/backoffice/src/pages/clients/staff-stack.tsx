@@ -145,3 +145,24 @@ export function StaffStack({ people: advisors, desk = "people", empty }: {
     </div>
   );
 }
+
+/**
+ * The faces with the first person's name beside them, and how many more (4 Dec 2026: the Operations column on
+ * Prospective Clients and All clients reads like Assigned to).
+ */
+export function StaffWithName({ people, desk, empty }: {
+  people: StaffMember[];
+  desk: string;
+  empty: { label: string; title: string };
+}) {
+  if (people.length === 0) return <StaffStack people={[]} desk={desk} empty={empty} />;
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <StaffStack people={people} desk={desk} />
+      <span>
+        {people[0]!.fullName}
+        {people.length > 1 && <span className="text-ink-muted"> +{people.length - 1}</span>}
+      </span>
+    </span>
+  );
+}

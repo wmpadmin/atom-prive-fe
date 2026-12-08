@@ -1,10 +1,10 @@
 import { ApiError } from "@atomprive/api-client";
 import { getExportHoldingHistoryUrl, useGetHoldingHistory, type HoldingHistory, type TrailRow } from "@atomprive/api-client/backoffice";
-import { Button, cn } from "@atomprive/ui";
-import { Download } from "lucide-react";
+import { cn, useProtectFile } from "@atomprive/ui";
 import { useState } from "react";
-import { saveApiFile } from "../lib/download";
+import { saveLockedFile } from "../lib/download";
 import { formatDate } from "../lib/labels";
+import { ReportMenu } from "../pages/layout/report";
 
 type Show = "all" | "changes" | "values";
 
@@ -33,7 +33,7 @@ export function HoldingTrail({ customerId, isin, name, positionId }: {
   const params = { isin: isin ?? undefined, name: isin ? undefined : name, positionId: isin ? undefined : positionId ?? undefined };
   const history = useGetHoldingHistory<HoldingHistory, ApiError>(customerId, params);
   const [show, setShow] = useState<Show>("all");
-  const [saving, setSaving] = useState(false);
+  const protect = useProtectFile();
 
   const rows = history.data?.trail ?? [];
   const shown = rows.filter((one) => show === "all" || (show === "values" ? one.kind === "VALUE" : one.kind !== "VALUE"));
@@ -51,14 +51,13 @@ export function HoldingTrail({ customerId, isin, name, positionId }: {
             </button>
           ))}
         </div>
-        <Button variant="secondary" size="sm" disabled={saving || rows.length === 0}
-          onClick={() => {
-            setSaving(true);
-            void saveApiFile(getExportHoldingHistoryUrl(customerId, params), `${name.replace(/[^\w-]+/g, "-")}-history.xlsx`)
-              .finally(() => setSaving(false));
-          }}>
-          <Download aria-hidden="true" /> Excel
-        </Button>
+        <ReportMenu size="sm" excelOnly disabled={rows.length === 0} busy={null} problem={null}
+          onPick={() => {
+            // Locked with the client's own password (3 and 4 Dec 2026).
+            const file = `${name.replace(/[^\w-]+/g, "-")}-history.xlsx`;
+            const url = getExportHoldingHistoryUrl(customerId, params);
+            protect({ name: file, of: { customerId }, save: () => saveLockedFile(url, file) });
+          }} />
       </div>
 
       {history.isError ? (

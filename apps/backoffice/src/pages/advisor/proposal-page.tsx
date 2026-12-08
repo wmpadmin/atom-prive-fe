@@ -20,14 +20,14 @@ import {
   type ProposalDetail,
   type ProposalRowStatus,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Avatar, Badge, Button, cn, describedBy, Dialog, Field, RequiredMark, SelectInput, TextArea, TextInput } from "@atomprive/ui";
+import { Alert, Avatar, Badge, Button, cn, describedBy, Dialog, Field, RequiredMark, SelectInput, TextArea, TextInput, useProtectFile } from "@atomprive/ui";
 import { ChevronLeft } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { noErrors, toFormErrors, type FormErrors } from "../../lib/api-errors";
 import { useShowFirstError } from "../../lib/show-first-error";
-import { saveApiFile } from "../../lib/download";
+import { saveLockedFile } from "../../lib/download";
 import { asFigure } from "../../lib/figures";
 import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { ProposalsHeader } from "./proposals-header";
@@ -96,7 +96,7 @@ export function ProposalPage() {
   // Which client the legs are picked from, held rather than read off the form at save time: the pickers
   // list that client's own allocation, so they have to change the moment the choice does.
   const [chosenClient, setChosenClient] = useState<string | null>(startedFor);
-  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+  const protect = useProtectFile();
 
   /**
    * What Export means above an open proposal: that proposal, on paper.
@@ -105,16 +105,13 @@ export function ProposalPage() {
    * strange thing to be handed by a button sitting over one open document. Somebody reading PR-2026-0003
    * and pressing Export wants PR-2026-0003.
    */
-  async function printThisOne(kind: "pdf" | "excel") {
+  function printThisOne(kind: "pdf" | "excel") {
     if (proposalId === undefined || !detail.data) return;
-    setExporting(kind);
-    try {
-      // On the letterhead, or the same tables as an Excel workbook, a sheet each.
-      await saveApiFile(kind === "pdf" ? getPrintProposalUrl(proposalId) : getProposalAsExcelUrl(proposalId),
-        `${detail.data.summary.reference}.${kind === "pdf" ? "pdf" : "xlsx"}`);
-    } finally {
-      setExporting(null);
-    }
+    // On the letterhead, or the same tables as an Excel workbook, a sheet each: locked with the password of the client
+    // it is for (3 and 4 Dec 2026).
+    const url = kind === "pdf" ? getPrintProposalUrl(proposalId) : getProposalAsExcelUrl(proposalId);
+    const file = `${detail.data.summary.reference}.${kind === "pdf" ? "pdf" : "xlsx"}`;
+    protect({ name: file, of: { customerId: detail.data.summary.customerId }, save: () => saveLockedFile(url, file) });
   }
   const user = useStaffUser();
   const answersProposals = hasAnyAuthority(user, ...APPROVES_PROPOSALS);
@@ -341,7 +338,7 @@ export function ProposalPage() {
 
       {/* The screen is the list; a proposal is read within it, so the way back is never off the page. */}
       {!writing && (
-        <ProposalsHeader onExport={(kind) => void printThisOne(kind)} exporting={exporting} />
+        <ProposalsHeader onExport={(kind) => printThisOne(kind)} exporting={null} />
       )}
 
       {/* Back a screen, not back to a place. Somebody who opened this from Trade logs, or from a search,

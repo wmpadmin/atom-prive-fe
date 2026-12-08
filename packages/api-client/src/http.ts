@@ -113,12 +113,31 @@ export function onPriceSourceChange(listener: () => void) {
   };
 }
 
+/**
+ * The password picked in the download box (4 Dec 2026), sent with the file request(s) made while it is set: the server
+ * locks that one download with it instead of the client's saved choice.
+ */
+let downloadPassword: string | null = null;
+
+/** Runs a download with the password picked in the download box; nothing else is sent with it afterwards. */
+export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>): Promise<T> {
+  downloadPassword = picked;
+  try {
+    return await run();
+  } finally {
+    downloadPassword = null;
+  }
+}
+
 function send(url: string, options: RequestInit) {
   const headers = new Headers(options.headers);
   // The bank's own price is asked for on the client workspace's own reads only: every other screen, the firm's AUM and
   // its alerts among them, stays on the Security master's whatever is picked here.
   if (priceSource === "BANK" && url.includes("/api/backoffice/client-workspace/")) {
     headers.set("X-Price-Source", "BANK");
+  }
+  if (downloadPassword) {
+    headers.set("X-Download-Password", downloadPassword);
   }
   const token = auth.getAccessToken();
   if (token && !isPublicAuthEndpoint(url)) {

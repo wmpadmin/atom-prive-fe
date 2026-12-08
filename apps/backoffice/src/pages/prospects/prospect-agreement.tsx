@@ -21,8 +21,8 @@ import { AgreementSelfCertification, AgreementWord } from "./agreement-word";
 
 /**
  * A prospect's Agreement tab (23 Nov 2026). Once Compliance approve everything, the firm's published agreement filled in
- * with the client's details; the Admin signs here and the prospect becomes a client on All clients. The client's own
- * signature on the portal comes later.
+ * with the client's details; the Admin signs here and the prospect becomes a client on All clients. Only the Admin
+ * signs for now (8 Dec 2026, the user: clients don't know of the portal yet), so no client signature is shown.
  */
 export function ProspectAgreement({ prospectId, entity = false }: { prospectId: string; entity?: boolean }) {
   const agreement = useGetProspectAgreement<AgreementView, ApiError>(prospectId);
@@ -54,11 +54,6 @@ export function ProspectAgreement({ prospectId, entity = false }: { prospectId: 
             <Step done={Boolean(view.adminSignedAt)} label="The Admin, for the firm"
               said={view.adminSignedAt ? `Signed by ${view.adminSignedBy ?? "the Admin"}, ${formatDateTime(view.adminSignedAt)}`
                 : view.preview ? "Signs once Compliance approve" : "Ready to sign"} />
-            <Step done={Boolean(view.clientSignedAt)} label={entity ? "An authorised signatory" : "The client"}
-              said={view.clientSignedAt ? `Signed on the portal, ${formatDateTime(view.clientSignedAt)}`
-                // An entity's agreement is final once any one of its authorised signatories signs (23 Nov 2026).
-                : entity ? "Any one of the entity's authorised signatories signs on the portal, and that is final. Comes later."
-                : "Signs on the portal, which comes later. Not needed for now."} />
           </ol>
         </section>
         {view.mayAdminSign && <AdminSign prospectId={prospectId} entity={entity} onCopied={setCopy} />}

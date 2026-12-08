@@ -217,6 +217,7 @@ const STAGES: { label: string; at: OnboardingStage[] }[] = [
   { label: "Met", at: [] },
   { label: "Documents", at: ["FILLING_FORMS", "DOCUMENTS_PENDING", "INCOME_CHECK", "MORE_DOCUMENTS"] },
   { label: "Compliance", at: ["WITH_COMPLIANCE", "COMPLIANCE_REVIEW", "REJECTED"] },
+  { label: "Admin sign-off", at: ["ADMIN_REVIEW"] },
   { label: "Agreement signed", at: ["AGREEMENT_PENDING"] },
   { label: "Client", at: [] },
 ];
@@ -242,9 +243,14 @@ function OnboardingStages({ stage, prospectId, onDocuments }: { stage: Onboardin
           {open}
         </Body>
       )}
+      {stage === "ADMIN_REVIEW" && (
+        <Body icon={ShieldCheck} title="Approved by Compliance: waiting for the Admin's sign-off" lead="The Admin approves or rejects it on the Documents tab.">
+          {open}
+        </Body>
+      )}
       {stage === "AGREEMENT_PENDING" && (
-        <Body icon={ShieldCheck} title="Approved by Compliance"
-          lead="Next: the agreement, signed by the client on the portal and then by the Admin on the Agreement tab." />
+        <Body icon={ShieldCheck} title="Signed off by the Admin"
+          lead="Next: the Admin signs the agreement on the Agreement tab." />
       )}
       {stage === "ONBOARDED" && <Body title="A client" lead="They are a client now, under All clients." />}
       </Eyebrow.Provider>
@@ -255,9 +261,12 @@ function OnboardingStages({ stage, prospectId, onDocuments }: { stage: Onboardin
 /** Sent back by Compliance: why, and what to do. Read from the history, whose last rejection it is. */
 function Rejected({ prospectId, final }: { prospectId: string; final: boolean }) {
   const history = useGetProspectReviewHistory<ReviewEvent[], ApiError>(prospectId);
-  const last = [...(history.data ?? [])].reverse().find((one) => one.kind === "REJECTED" || one.kind === "MORE_DOCUMENTS");
+  const last = [...(history.data ?? [])].reverse()
+    .find((one) => one.kind === "REJECTED" || one.kind === "MORE_DOCUMENTS" || (one.kind as string) === "ADMIN_REJECTED");
+  // Sent back by Compliance's Reject or the Admin's (4 Dec 2026) reads as what it was.
+  const by = (last?.kind as string) === "ADMIN_REJECTED" ? "Rejected by the Admin" : last?.kind === "REJECTED" ? "Rejected by Compliance" : null;
   return (
-    <Body title={final ? "Rejected by Compliance" : "Additional documents required — put it right and send again"}
+    <Body title={final ? "Rejected by Compliance" : by ? `${by} — put it right and send again` : "Additional documents required — put it right and send again"}
       lead={final ? "It stays a prospect. Admin or Compliance can reopen it if it is to be looked at again."
         : "Upload what Compliance asked for on the Documents tab, then send it to Compliance again."}
       detail={last && (
@@ -270,7 +279,7 @@ function Rejected({ prospectId, final }: { prospectId: string; final: boolean })
   );
 }
 
-function PlanDialog({ detail, onClose }: { detail: ProspectDetail; onClose: () => void }) {
+export function PlanDialog({ detail, onClose }: { detail: ProspectDetail; onClose: () => void }) {
   const row = detail.prospect;
   const queryClient = useQueryClient();
   const [at, setAt] = useState(row.plannedMeetingAt ? localDateTime(row.plannedMeetingAt) : "");
@@ -307,7 +316,7 @@ function PlanDialog({ detail, onClose }: { detail: ProspectDetail; onClose: () =
   );
 }
 
-function MetDialog({ detail, onClose }: { detail: ProspectDetail; onClose: () => void }) {
+export function MetDialog({ detail, onClose }: { detail: ProspectDetail; onClose: () => void }) {
   const row = detail.prospect;
   const queryClient = useQueryClient();
   const [on, setOn] = useState(row.plannedMeetingAt ? localDateTime(row.plannedMeetingAt).slice(0, 10) : new Date().toLocaleDateString("en-CA"));

@@ -113,8 +113,8 @@ export function SayClearancePanel({
       return;
     }
     const confirmed = answer === "GO_AHEAD" && checked;
-    // The ticked lines go with a Go ahead (read by cast until the API client is next generated).
-    const lines = answer === "GO_AHEAD" ? { ticked } : {};
+    // The ticked lines go with a Go ahead; none with any other answer.
+    const lines = { ticked: answer === "GO_AHEAD" ? ticked : null };
     const after = {
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: getReadClearanceQueryKey(customerId) });
@@ -133,7 +133,7 @@ export function SayClearancePanel({
         {
           customerId,
           data: { file },
-          params: { standing: answer, comments: comments.trim() || undefined, role: mine?.role, confirmed, ...lines },
+          params: { standing: answer, comments: comments.trim() || undefined, role: mine?.role, confirmed, ticked: lines.ticked ?? undefined },
         },
         after,
       );

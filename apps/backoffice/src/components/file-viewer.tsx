@@ -1,14 +1,15 @@
 import { httpFile } from "@atomprive/api-client";
-import { Button, Dialog } from "@atomprive/ui";
+import { Button, Dialog, useProtectFile, type DownloadOf } from "@atomprive/ui";
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
-import { saveApiFile } from "../lib/download";
+import { lockedPaperName, saveLockedUpload } from "../lib/download";
 
 /**
  * A file shown on the same screen (24 Nov 2026), not in a new tab: fetched with the session's token, then drawn in a
  * box over the page. Pictures and PDFs show inside it; anything else offers the download.
  */
-export function FileViewer({ url, fileName, onClose }: { url: string; fileName: string; onClose: () => void }) {
+export function FileViewer({ url, fileName, of, onClose }: { url: string; fileName: string; of?: DownloadOf; onClose: () => void }) {
+  const protect = useProtectFile();
   const [file, setFile] = useState<{ href: string; type: string }>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -39,7 +40,7 @@ export function FileViewer({ url, fileName, onClose }: { url: string; fileName: 
             : <p className="text-sm text-ink-muted">This kind of file can't be shown here. Download it to open it.</p>}
         </div>
         <div className="flex justify-end">
-          <Button variant="secondary" onClick={() => void saveApiFile(url, fileName)}><Download aria-hidden="true" />Download</Button>
+          <Button variant="secondary" onClick={() => protect({ name: lockedPaperName(fileName), of, save: () => saveLockedUpload(url, fileName) })}><Download aria-hidden="true" />Download</Button>
         </div>
       </div>
     </Dialog>

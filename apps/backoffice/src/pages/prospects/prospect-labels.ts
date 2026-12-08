@@ -7,7 +7,8 @@ import type {
   ProspectRowStatus,
 } from "@atomprive/api-client/backoffice";
 
-export type OnboardingStage = NonNullable<ProspectRowOnboardingStage>;
+// ADMIN_REVIEW (4 Dec 2026): Compliance approved, the Admin signs off next; read by name until the API client is regenerated.
+export type OnboardingStage = NonNullable<ProspectRowOnboardingStage> | "ADMIN_REVIEW";
 
 /** Where a converted prospect has got to on the way to being a client (23 Nov 2026), in the firm's words. */
 export const ONBOARDING_STAGE_LABELS: Record<OnboardingStage, string> = {
@@ -18,6 +19,7 @@ export const ONBOARDING_STAGE_LABELS: Record<OnboardingStage, string> = {
   COMPLIANCE_REVIEW: "Compliance review",
   MORE_DOCUMENTS: "Additional documents required",
   REJECTED: "Rejected",
+  ADMIN_REVIEW: "Admin sign-off",
   AGREEMENT_PENDING: "Agreement pending",
   ONBOARDED: "Onboarded",
 };
@@ -31,6 +33,7 @@ export const ONBOARDING_STAGE_STEP: Record<OnboardingStage, string> = {
   COMPLIANCE_REVIEW: "Step 4 of 5",
   MORE_DOCUMENTS: "Step 4 of 5",
   REJECTED: "Step 4 of 5",
+  ADMIN_REVIEW: "Step 4 of 5",
   AGREEMENT_PENDING: "Step 5 of 5",
   ONBOARDED: "Step 5 of 5",
 };
@@ -43,6 +46,7 @@ export const ONBOARDING_STAGE_PILLS: Record<OnboardingStage, string> = {
   COMPLIANCE_REVIEW: "bg-amber-50 text-amber-700",
   MORE_DOCUMENTS: "bg-orange-50 text-orange-700",
   REJECTED: "bg-red-50 text-red-700",
+  ADMIN_REVIEW: "bg-sky-50 text-sky-700",
   AGREEMENT_PENDING: "bg-violet-50 text-violet-700",
   ONBOARDED: "bg-emerald-50 text-emerald-700",
 };

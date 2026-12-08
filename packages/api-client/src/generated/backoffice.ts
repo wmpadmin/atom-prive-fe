@@ -27,25 +27,6 @@ import { http } from '../http';
 export type LayoutCardWidth = typeof LayoutCardWidth[keyof typeof LayoutCardWidth];
 
 
-export type AttachToOwnedAssetBody = {
-  file: Blob | File;
-};
-
-export type AttachToOwnedAssetParams = {
-kind: string;
-};
-
-export interface OwnedAssetFileRow {
-  id: string;
-  kind: string;
-  fileName: string;
-  contentType: string;
-  size: number;
-  /** @nullable */
-  uploadedBy: string | null;
-  uploadedAt: string;
-}
-
 export const LayoutCardWidth = {
   HALF: 'HALF',
   FULL: 'FULL',
@@ -342,6 +323,10 @@ export interface ProspectRequest {
      * @pattern [A-Z]{2}
      */
   country: string | null;
+  /** @nullable */
+  operations: string[] | null;
+  /** @nullable */
+  relationshipManagers: string[] | null;
 }
 
 export interface Assignee {
@@ -467,6 +452,13 @@ export const ProspectRowOnboardingStage = {
   ONBOARDED: 'ONBOARDED',
 } as const;
 
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  /** @nullable */
+  photo: string | null;
+}
+
 export interface ProspectRow {
   id: string;
   reference: string;
@@ -515,6 +507,7 @@ export interface ProspectRow {
   /** @nullable */
   documentsRequired: number | null;
   toCheck: number;
+  relationshipManagers: StaffMember[];
 }
 
 export interface ProspectDetail {
@@ -963,6 +956,7 @@ export interface PaperLine {
   uploads: boolean;
   /** @nullable */
   serialLabel: string | null;
+  afterOnboarding: boolean;
 }
 
 export interface HolderPapers {
@@ -1024,6 +1018,27 @@ export interface DocumentsView {
   /** @nullable */
   completedAt: string | null;
   checks: KycCheck[];
+}
+
+export interface AgreementFieldChange {
+  /** @nullable */
+  kind: string | null;
+  /** @nullable */
+  key: string | null;
+  /** @nullable */
+  value: null;
+}
+
+export type AgreementFieldsViewValues = {[key: string]: unknown};
+
+export interface AgreementFieldsView {
+  kind: string;
+  values: AgreementFieldsViewValues;
+  editable: boolean;
+  /** @nullable */
+  changedAt: string | null;
+  /** @nullable */
+  changedBy: string | null;
 }
 
 export interface MoveLegRequest {
@@ -1418,63 +1433,6 @@ export interface PreTradeLimitRow {
   updatedBy: string | null;
 }
 
-export interface PanelConfig {
-  /**
-     * @minLength 0
-     * @maxLength 80
-     * @nullable
-     */
-  title: string | null;
-  /** @nullable */
-  attribute: string | null;
-  /** @nullable */
-  grouping: string | null;
-  /** @nullable */
-  timeRange: string | null;
-  /** @nullable */
-  chartType: string | null;
-  /** @nullable */
-  figures: string[] | null;
-  /** @nullable */
-  columns: string[] | null;
-  /** @nullable */
-  groupings: string[] | null;
-  /** @nullable */
-  tableType: string | null;
-}
-
-export interface ViewCell {
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  id: string;
-  /** @minLength 1 */
-  kind: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  config: PanelConfig | null;
-}
-
-export interface ViewSettings {
-  /** @nullable */
-  assetClasses: string[] | null;
-  /** @nullable */
-  sectors: string[] | null;
-  /** @nullable */
-  countries: string[] | null;
-  hideEmptyRows: boolean;
-  /** @nullable */
-  benchmarks: string[] | null;
-}
-
-export interface ViewDefinition {
-  cells: ViewCell[];
-  settings: ViewSettings | null;
-}
-
 export interface MovePlanAsked {
   /**
      * @minItems 1
@@ -1715,30 +1673,6 @@ export interface ModelRow {
   updatedAt: string;
 }
 
-export interface NonFinancialAssetRequest {
-  /**
-     * @minLength 0
-     * @maxLength 200
-     */
-  item: string;
-  /**
-     * @minLength 0
-     * @maxLength 2000
-     * @nullable
-     */
-  description: string | null;
-  /** @minimum 0 */
-  valueAmount: number;
-}
-
-export interface NonFinancialAssetRow {
-  id: string;
-  item: string;
-  /** @nullable */
-  description: string | null;
-  valueAmount: number;
-}
-
 export interface ModelChoice {
   /** @nullable */
   modelPortfolioId: string | null;
@@ -1853,29 +1787,6 @@ export interface PortfolioStanding {
   /** @nullable */
   bandUsedPercent: number | null;
   nearEdge: boolean;
-}
-
-export type LoanRequestSecuredOn = typeof LoanRequestSecuredOn[keyof typeof LoanRequestSecuredOn];
-
-
-export const LoanRequestSecuredOn = {
-  PORTFOLIO: 'PORTFOLIO',
-  NON_FINANCIAL: 'NON_FINANCIAL',
-} as const;
-
-export type LoanRowSecuredOn = typeof LoanRowSecuredOn[keyof typeof LoanRowSecuredOn];
-
-
-export const LoanRowSecuredOn = {
-  PORTFOLIO: 'PORTFOLIO',
-  NON_FINANCIAL: 'NON_FINANCIAL',
-} as const;
-
-export interface LoanRow {
-  id: string;
-  description: string;
-  valueAmount: number;
-  securedOn: LoanRowSecuredOn;
 }
 
 export type HoldingsRequestHoldings = {[key: string]: number};
@@ -2898,10 +2809,10 @@ export interface Shareholder {
 
 export interface CompanyDetails {
   /**
-   * @minLength 0
-   * @maxLength 200
-   * @nullable
-   */
+     * @minLength 0
+     * @maxLength 200
+     * @nullable
+     */
   form: string | null;
   /**
      * @minLength 0
@@ -3501,10 +3412,10 @@ export interface RiskProfiling {
   /** @nullable */
   agrees: boolean | null;
   /**
-   * @minLength 0
-   * @maxLength 200
-   * @nullable
-   */
+     * @minLength 0
+     * @maxLength 200
+     * @nullable
+     */
   preferredProfile: string | null;
   /**
      * @minItems 0
@@ -3570,9 +3481,10 @@ export interface OnboardingApplication {
      */
   beneficialOwners: AccountHolder[] | null;
   /**
-   * @maxItems 10
-   * @nullable
-   */
+     * @minItems 0
+     * @maxItems 10
+     * @nullable
+     */
   otherRelationshipManagers: string[] | null;
 }
 
@@ -3583,13 +3495,6 @@ export const CaseSummaryClientType = {
   INDIVIDUAL: 'INDIVIDUAL',
   ENTITY: 'ENTITY',
 } as const;
-
-export interface StaffMember {
-  id: string;
-  fullName: string;
-  /** @nullable */
-  photo: string | null;
-}
 
 export type CaseSummaryStatus = typeof CaseSummaryStatus[keyof typeof CaseSummaryStatus];
 
@@ -3677,24 +3582,24 @@ export const JsonNodeNodeType = {
 
 export interface JsonNode {
   floatingPointNumber?: boolean;
+  number?: boolean;
+  container?: boolean;
+  valueNode?: boolean;
+  missingNode?: boolean;
   nodeType?: JsonNodeNodeType;
-  binary?: boolean;
+  string?: boolean;
+  integralNumber?: boolean;
+  pojo?: boolean;
+  short?: boolean;
+  int?: boolean;
   long?: boolean;
+  double?: boolean;
+  bigDecimal?: boolean;
+  bigInteger?: boolean;
   /** @deprecated */
   textual?: boolean;
   boolean?: boolean;
-  bigInteger?: boolean;
-  double?: boolean;
-  bigDecimal?: boolean;
-  int?: boolean;
-  short?: boolean;
-  pojo?: boolean;
-  valueNode?: boolean;
-  missingNode?: boolean;
-  container?: boolean;
-  string?: boolean;
-  integralNumber?: boolean;
-  number?: boolean;
+  binary?: boolean;
   empty?: boolean;
   array?: boolean;
   null?: boolean;
@@ -3727,6 +3632,51 @@ export interface MyDeclaration {
   /** @nullable */
   signedOn: string | null;
   complete: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type FrequencyRequestFrequency = typeof FrequencyRequestFrequency[keyof typeof FrequencyRequestFrequency] | null;
+
+
+export const FrequencyRequestFrequency = {
+  ONCE_BEFORE_ONBOARDING: 'ONCE_BEFORE_ONBOARDING',
+  ONCE_AFTER_ONBOARDING: 'ONCE_AFTER_ONBOARDING',
+  MONTHLY: 'MONTHLY',
+  QUARTERLY: 'QUARTERLY',
+  HALF_YEARLY: 'HALF_YEARLY',
+  YEARLY: 'YEARLY',
+} as const;
+
+export interface FrequencyRequest {
+  /** @nullable */
+  frequency: FrequencyRequestFrequency;
+}
+
+export type ChoiceFrequency = typeof ChoiceFrequency[keyof typeof ChoiceFrequency];
+
+
+export const ChoiceFrequency = {
+  ONCE_BEFORE_ONBOARDING: 'ONCE_BEFORE_ONBOARDING',
+  ONCE_AFTER_ONBOARDING: 'ONCE_AFTER_ONBOARDING',
+  MONTHLY: 'MONTHLY',
+  QUARTERLY: 'QUARTERLY',
+  HALF_YEARLY: 'HALF_YEARLY',
+  YEARLY: 'YEARLY',
+} as const;
+
+export interface Choice {
+  frequency: ChoiceFrequency;
+  clientsWithACopy: number;
+  /** @nullable */
+  nextDue: string | null;
+}
+
+export type FrequenciesViewPapers = {[key: string]: {[key: string]: Choice}};
+
+export interface FrequenciesView {
+  papers: FrequenciesViewPapers;
 }
 
 /**
@@ -4488,6 +4438,37 @@ export interface ClientAccessView {
   staff: StaffWithAccess[];
 }
 
+/**
+ * @nullable
+ */
+export type ClientDownloadPasswordRequestKind = typeof ClientDownloadPasswordRequestKind[keyof typeof ClientDownloadPasswordRequestKind] | null;
+
+
+export const ClientDownloadPasswordRequestKind = {
+  DATE_OF_BIRTH: 'DATE_OF_BIRTH',
+  TRADE_LICENCE: 'TRADE_LICENCE',
+} as const;
+
+export interface ClientDownloadPasswordRequest {
+  /** @nullable */
+  kind: ClientDownloadPasswordRequestKind;
+}
+
+export type ClientDownloadPasswordKind = typeof ClientDownloadPasswordKind[keyof typeof ClientDownloadPasswordKind];
+
+
+export const ClientDownloadPasswordKind = {
+  DATE_OF_BIRTH: 'DATE_OF_BIRTH',
+  TRADE_LICENCE: 'TRADE_LICENCE',
+} as const;
+
+export interface ClientDownloadPassword {
+  kind: ClientDownloadPasswordKind;
+  dateOfBirthOnFile: boolean;
+  tradeLicenceOnFile: boolean;
+  mayChange: boolean;
+}
+
 export interface ChangeAccountRequest {
   /**
      * @minLength 0
@@ -4738,6 +4719,20 @@ export interface TemplateDetail {
   sentByThePortal: boolean;
 }
 
+export interface FirmDownloadPasswordRequest {
+  /** @nullable */
+  password: string | null;
+}
+
+export interface FirmDownloadPassword {
+  set: boolean;
+  /** @nullable */
+  setBy: string | null;
+  /** @nullable */
+  setAt: string | null;
+  mayChange: boolean;
+}
+
 export type BankRequestConnectionType = typeof BankRequestConnectionType[keyof typeof BankRequestConnectionType];
 
 
@@ -4967,6 +4962,18 @@ export interface AgreementTemplateDetail {
   latestBody: string | null;
 }
 
+export interface EarlierWording {
+  happenedOn: string;
+  mode: string;
+  /** @nullable */
+  place: string | null;
+  /** @nullable */
+  attendees: string | null;
+  discussion: string;
+  replacedAt: string;
+  replacedBy: string;
+}
+
 export interface CallNoteRow {
   id: string;
   subjectKind: string;
@@ -5006,6 +5013,11 @@ export interface CallNoteRow {
   mayEdit: boolean;
   mayVet: boolean;
   maySign: boolean;
+  /** @nullable */
+  editedBy: string | null;
+  /** @nullable */
+  editedAt: string | null;
+  earlier: EarlierWording[];
 }
 
 export type FactorRequestGroup = typeof FactorRequestGroup[keyof typeof FactorRequestGroup];
@@ -5318,6 +5330,8 @@ export interface StaffUserRequest {
      * @maxLength 40
      */
   passportNumber: string;
+  /** @nullable */
+  headOfOperations: boolean | null;
 }
 
 export type ActivityEntryOutcome = typeof ActivityEntryOutcome[keyof typeof ActivityEntryOutcome];
@@ -5428,6 +5442,7 @@ export interface StaffUserDetail {
   completeness: ProfileCompleteness;
   assignedClients: number;
   recentActivity: ActivityEntry[];
+  headOfOperations: boolean;
 }
 
 export type UpdateRoleScreenRequestLevel = typeof UpdateRoleScreenRequestLevel[keyof typeof UpdateRoleScreenRequestLevel];
@@ -6796,6 +6811,17 @@ export interface ScreenReportRequest {
   panels: ReportPanel[];
 }
 
+export interface OwnedAssetFileRow {
+  id: string;
+  kind: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  /** @nullable */
+  uploadedBy: string | null;
+  uploadedAt: string;
+}
+
 export interface OverviewReportRequest {
   /**
      * @minLength 0
@@ -6897,18 +6923,6 @@ export interface OverviewExportRequest {
   sheets: ExportSheet[];
 }
 
-export interface CashflowRow {
-  id: string;
-  happenedOn: string;
-  amount: number;
-  currency: string;
-  /** @nullable */
-  note: string | null;
-  /** @nullable */
-  recordedBy: string | null;
-  recordedAt: string;
-}
-
 export interface AllocationLine {
   /** @nullable */
   id: string | null;
@@ -6930,6 +6944,22 @@ export interface AllocationLine {
 export interface AllocationClass {
   assetClass: string;
   lines: AllocationLine[];
+}
+
+export interface NonFinancialAssetRequest {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  item: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     * @nullable
+     */
+  description: string | null;
+  /** @minimum 0 */
+  valueAmount: number;
 }
 
 export interface AllocationRequest {
@@ -7076,6 +7106,20 @@ export interface BenchmarkRow {
 
 export interface NameRequest {
   name: string;
+}
+
+export interface AssignRequest {
+  /** @nullable */
+  customerIds: string[] | null;
+  /** @nullable */
+  prospectIds: string[] | null;
+  /** @nullable */
+  staffIds: string[] | null;
+}
+
+export interface AssignOutcome {
+  assigned: number;
+  unchanged: number;
 }
 
 export interface SentForSignOff {
@@ -7658,6 +7702,7 @@ export interface AnswerRow {
   comments: string | null;
   /** @nullable */
   attachmentName: string | null;
+  ticked: string[];
 }
 
 export type ClearanceRowRole = typeof ClearanceRowRole[keyof typeof ClearanceRowRole];
@@ -7682,6 +7727,14 @@ export const ClearanceRowStanding = {
   BLOCKED: 'BLOCKED',
 } as const;
 
+export interface DeskCheckRow {
+  key: string;
+  says: string;
+  /** @nullable */
+  seen: string | null;
+  open: boolean;
+}
+
 export interface ClearanceRow {
   id: string;
   role: ClearanceRowRole;
@@ -7697,6 +7750,8 @@ export interface ClearanceRow {
   attachmentName: string | null;
   hasAttachment: boolean;
   mine: boolean;
+  checks: DeskCheckRow[];
+  ticked: string[];
 }
 
 export interface DeadlineChangeRow {
@@ -7779,6 +7834,8 @@ export interface SayClearanceRequest {
   role: SayClearanceRequestRole;
   /** @nullable */
   confirmed: boolean | null;
+  /** @nullable */
+  ticked: string[] | null;
 }
 
 export interface ChangeDeadlineRequest {
@@ -8041,6 +8098,10 @@ export interface Preview {
   unknownPlaceholders: string[];
 }
 
+export interface FirmDownloadPasswordShown {
+  password: string;
+}
+
 export interface AgreementBodyRequest {
   /** @nullable */
   body: string | null;
@@ -8211,6 +8272,7 @@ export interface StaffProfile {
   space: StaffProfileSpace;
   canSwitchSpace: boolean;
   screens: StaffProfileScreens;
+  headOfOperations: boolean;
 }
 
 export interface SignInResponse {
@@ -8944,6 +9006,11 @@ export interface TimelineEntry {
   details: TimelineEntryDetails;
 }
 
+export interface ApprovalReadiness {
+  toApprove: string[];
+  wealthSent: boolean;
+}
+
 export interface DuplicateCheck {
   /** @nullable */
   clientName: string | null;
@@ -8951,6 +9018,15 @@ export interface DuplicateCheck {
   prospectName: string | null;
   /** @nullable */
   prospectReference: string | null;
+}
+
+export interface AssigneeChoice {
+  id: string;
+  fullName: string;
+  role: string;
+  /** @nullable */
+  photo: string | null;
+  prospects: number;
 }
 
 export interface ProposalCounts {
@@ -9283,18 +9359,6 @@ export interface StandingsPage {
   items: PortfolioStanding[];
 }
 
-export type ReturnOverPeriodPeriod = typeof ReturnOverPeriodPeriod[keyof typeof ReturnOverPeriodPeriod];
-
-
-export const ReturnOverPeriodPeriod = {
-  WEEK: 'WEEK',
-  MONTH: 'MONTH',
-  QUARTER: 'QUARTER',
-  HALF_YEAR: 'HALF_YEAR',
-  YEAR: 'YEAR',
-  SINCE_INCEPTION: 'SINCE_INCEPTION',
-} as const;
-
 export interface ClassChange {
   assetClass: string;
   name: string;
@@ -9352,22 +9416,6 @@ export interface ClientOverview {
   portfolioValue: LinePoint[];
   positionChanges: PositionChange[];
   rates: LinePoint[];
-}
-
-export interface ClientNonFinancialAssets {
-  customerId: string;
-  currency: string;
-  total: number;
-  items: NonFinancialAssetRow[];
-}
-
-export interface ClientLoans {
-  customerId: string;
-  currency: string;
-  total: number;
-  againstThePortfolio: number;
-  againstNonFinancial: number;
-  loans: LoanRow[];
 }
 
 export interface CreditBand {
@@ -9453,15 +9501,6 @@ export interface ExposureTable {
   currency: string;
 }
 
-export interface CashflowList {
-  items: CashflowRow[];
-  paidIn: number;
-  takenOut: number;
-  currency: string;
-  /** @nullable */
-  joinedOn: string | null;
-}
-
 export interface ClassContribution {
   assetClass: string;
   name: string;
@@ -9489,6 +9528,11 @@ export interface Attribution {
   takenOut: number;
   rebalancedWithin: boolean;
   observations: number;
+}
+
+export interface MovePlanQueue {
+  waiting: MovePlanRow[];
+  answered: MovePlanRow[];
 }
 
 export interface AllocationChangeLine {
@@ -9548,11 +9592,6 @@ export interface AllocationChangeRow {
   nobodyCloserCanAnswer: boolean;
 }
 
-export interface MovePlanQueue {
-  waiting: MovePlanRow[];
-  answered: MovePlanRow[];
-}
-
 export interface AllocationChangeQueue {
   waiting: AllocationChangeRow[];
   decided: AllocationChangeRow[];
@@ -9566,6 +9605,24 @@ export interface PlaceState {
 export interface PostalCodeOption {
   code: string;
   area: string;
+}
+
+export interface OperationsPerson {
+  id: string;
+  fullName: string;
+  /** @nullable */
+  photo: string | null;
+  looksAfter: number;
+}
+
+export type AssignedClients = {[key: string]: StaffMember[]};
+
+export type AssignedProspects = {[key: string]: StaffMember[]};
+
+export interface Assigned {
+  clients: AssignedClients;
+  prospects: AssignedProspects;
+  mayAssign: boolean;
 }
 
 export interface CasePage {
@@ -9789,6 +9846,54 @@ export interface ExpiredClient {
   advisorName: string | null;
   lapsed: LapsedPaper[];
   lastReminder: KycReminder | null;
+}
+
+export type FreshCopyClientType = typeof FreshCopyClientType[keyof typeof FreshCopyClientType];
+
+
+export const FreshCopyClientType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  ENTITY: 'ENTITY',
+} as const;
+
+export type FreshCopyFrequency = typeof FreshCopyFrequency[keyof typeof FreshCopyFrequency];
+
+
+export const FreshCopyFrequency = {
+  ONCE_BEFORE_ONBOARDING: 'ONCE_BEFORE_ONBOARDING',
+  ONCE_AFTER_ONBOARDING: 'ONCE_AFTER_ONBOARDING',
+  MONTHLY: 'MONTHLY',
+  QUARTERLY: 'QUARTERLY',
+  HALF_YEARLY: 'HALF_YEARLY',
+  YEARLY: 'YEARLY',
+} as const;
+
+export type FreshCopyDue = typeof FreshCopyDue[keyof typeof FreshCopyDue];
+
+
+export const FreshCopyDue = {
+  NONE: 'NONE',
+  UPCOMING: 'UPCOMING',
+  DUE_SOON: 'DUE_SOON',
+  OVERDUE: 'OVERDUE',
+  AFTER_ONBOARDING: 'AFTER_ONBOARDING',
+} as const;
+
+export interface FreshCopy {
+  customerId: string;
+  clientName: string;
+  clientCode: string;
+  clientType: FreshCopyClientType;
+  paperId: string;
+  paper: string;
+  frequency: FreshCopyFrequency;
+  /** @nullable */
+  lastApproved: string | null;
+  /** @nullable */
+  dueOn: string | null;
+  due: FreshCopyDue;
+  rms: string[];
+  reminded: string[];
 }
 
 export interface KycQueue {
@@ -10127,6 +10232,7 @@ export interface MyClearanceRow {
   instructions: string | null;
   /** @nullable */
   comments: string | null;
+  checks: DeskCheckRow[];
 }
 
 export interface MyClearances {
@@ -12191,6 +12297,99 @@ export interface ClientPrivateMarkets {
   converted: WorkspaceConverted | null;
 }
 
+export interface Move {
+  period: string;
+  /** @nullable */
+  percent: number | null;
+  /** @nullable */
+  column: string | null;
+  label: string;
+}
+
+export interface Range {
+  /** @nullable */
+  low: number | null;
+  /** @nullable */
+  lowOn: string | null;
+  /** @nullable */
+  high: number | null;
+  /** @nullable */
+  highOn: string | null;
+  /** @nullable */
+  last: number | null;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  belowHigh: number | null;
+  /** @nullable */
+  aboveLow: number | null;
+}
+
+export interface Swing {
+  label: string;
+  /** @nullable */
+  value: number | null;
+  unit: string;
+  /** @nullable */
+  column: string | null;
+}
+
+export interface Analytics {
+  moves: Move[];
+  range: Range;
+  swings: Swing[];
+}
+
+export interface SourceCell {
+  /** @nullable */
+  column: string | null;
+  /** @nullable */
+  group: string | null;
+  label: string;
+  /** @nullable */
+  value: string | null;
+}
+
+export interface BankSource {
+  bank: string;
+  kind: string;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  received: string | null;
+  cells: SourceCell[];
+}
+
+export interface MasterSource {
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  asOf: string | null;
+  filled: number;
+  columns: number;
+  cells: SourceCell[];
+  analytics: Analytics;
+}
+
+export interface PositionSources {
+  positionId: string;
+  name: string;
+  /** @nullable */
+  identifier: string | null;
+  currency: string;
+  value: number;
+  /** @nullable */
+  cost: number | null;
+  /** @nullable */
+  pnl: number | null;
+  /** @nullable */
+  pnlPercent: number | null;
+  /** @nullable */
+  costNote: string | null;
+  banks: BankSource[];
+  securityMaster: MasterSource | null;
+}
+
 export interface AttributionRow {
   key: string;
   name: string;
@@ -13878,6 +14077,10 @@ export type UpdateProspectParams = {
 draft?: boolean;
 };
 
+export type GetProspectAgreementFieldsParams = {
+kind: string;
+};
+
 export type SwitchReportScheduleParams = {
 on: boolean;
 };
@@ -13938,6 +14141,7 @@ complianceStatus?: string;
 documentsPending?: boolean;
 createdFrom?: string;
 createdTo?: string;
+operationsId?: string;
 };
 
 export type ListProspectsStatusItem = typeof ListProspectsStatusItem[keyof typeof ListProspectsStatusItem];
@@ -14047,6 +14251,24 @@ export const ListModelChangesStatus = {
   REJECTED: 'REJECTED',
   WITHDRAWN: 'WITHDRAWN',
 } as const;
+
+export type AttachToOwnedAssetParams = {
+kind: string;
+};
+
+export type AttachToOwnedAssetBody = {
+  file: Blob | File;
+};
+
+export type LockPaperParams = {
+caseId?: string;
+prospectId?: string;
+};
+
+export type GetOperationsAssignmentsParams = {
+customerIds?: string[];
+prospectIds?: string[];
+};
 
 export type ListOnboardingCasesParams = {
 status?: ListOnboardingCasesStatus;
@@ -14160,6 +14382,7 @@ standing: SayClearanceWithDocumentStanding;
 comments?: string;
 role?: SayClearanceWithDocumentRole;
 confirmed?: boolean;
+ticked?: string[];
 };
 
 export type SayClearanceWithDocumentStanding = typeof SayClearanceWithDocumentStanding[keyof typeof SayClearanceWithDocumentStanding];
@@ -14524,6 +14747,7 @@ advisorId?: string;
 registeredFrom?: string;
 registeredTo?: string;
 everyHolder?: boolean;
+operationsId?: string;
 page?: number;
 size?: number;
 };
@@ -14620,6 +14844,10 @@ export type GetClientWorkspacePrivateMarketsParams = {
 currency?: string;
 };
 
+export type GetPositionSourcesParams = {
+currency?: string;
+};
+
 export type GetClientPerformanceParams = {
 currency?: string;
 };
@@ -14654,6 +14882,12 @@ currency?: string;
 };
 
 export type GetClientWorkspaceCollectiblesParams = {
+currency?: string;
+};
+
+export type GetBankLineSourcesParams = {
+isin?: string;
+name: string;
 currency?: string;
 };
 
@@ -16676,6 +16910,199 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getMarkProspectKycCheckMutationOptions(options), queryClient);
+    }
+
+export const getGetProspectAgreementFieldsUrl = (id: string,
+    params: GetProspectAgreementFieldsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/agreement/fields?${stringifiedParams}` : `/api/backoffice/prospects/${id}/agreement/fields`
+}
+
+export const getProspectAgreementFields = async (id: string,
+    params: GetProspectAgreementFieldsParams, options?: Parameters<typeof http>[1]): Promise<AgreementFieldsView> => {
+
+  return http<AgreementFieldsView>(getGetProspectAgreementFieldsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProspectAgreementFieldsQueryKey = (id: string,
+    params?: GetProspectAgreementFieldsParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/agreement/fields`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetProspectAgreementFieldsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectAgreementFields>>, TError = unknown>(id: string,
+    params: GetProspectAgreementFieldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectAgreementFieldsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectAgreementFields>>> = ({ signal }) => getProspectAgreementFields(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectAgreementFieldsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectAgreementFields>>>
+export type GetProspectAgreementFieldsQueryError = unknown
+
+
+export function useGetProspectAgreementFields<TData = Awaited<ReturnType<typeof getProspectAgreementFields>>, TError = unknown>(
+ id: string,
+    params: GetProspectAgreementFieldsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectAgreementFields>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectAgreementFields>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectAgreementFields<TData = Awaited<ReturnType<typeof getProspectAgreementFields>>, TError = unknown>(
+ id: string,
+    params: GetProspectAgreementFieldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectAgreementFields>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectAgreementFields>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectAgreementFields<TData = Awaited<ReturnType<typeof getProspectAgreementFields>>, TError = unknown>(
+ id: string,
+    params: GetProspectAgreementFieldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProspectAgreementFields<TData = Awaited<ReturnType<typeof getProspectAgreementFields>>, TError = unknown>(
+ id: string,
+    params: GetProspectAgreementFieldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectAgreementFields>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectAgreementFieldsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getChangeProspectAgreementFieldUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/agreement/fields`
+}
+
+export const changeProspectAgreementField = async (id: string,
+    agreementFieldChange: AgreementFieldChange, options?: Parameters<typeof http>[1]): Promise<AgreementFieldsView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<AgreementFieldsView>(getChangeProspectAgreementFieldUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agreementFieldChange)
+  }
+);}
+
+
+
+
+
+export const getChangeProspectAgreementFieldMutationKey = () => ['changeProspectAgreementField'] as const;
+
+export const getChangeProspectAgreementFieldMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProspectAgreementField>>, TError,ChangeProspectAgreementFieldMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeProspectAgreementField>>, TError,ChangeProspectAgreementFieldMutationVariables, TContext> => {
+
+const mutationKey = getChangeProspectAgreementFieldMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeProspectAgreementField>>, ChangeProspectAgreementFieldMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeProspectAgreementField(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeProspectAgreementFieldMutationResult = NonNullable<Awaited<ReturnType<typeof changeProspectAgreementField>>>
+    export type ChangeProspectAgreementFieldMutationBody = AgreementFieldChange
+    export type ChangeProspectAgreementFieldMutationError = unknown
+    export type ChangeProspectAgreementFieldMutationVariables = {id: string;data: AgreementFieldChange}
+
+    export const useChangeProspectAgreementField = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeProspectAgreementField>>, TError,ChangeProspectAgreementFieldMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeProspectAgreementField>>,
+        TError,
+        ChangeProspectAgreementFieldMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeProspectAgreementFieldMutationOptions(options), queryClient);
     }
 
 export const getGetProposalUrl = (id: string,) => {
@@ -18962,6 +19389,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveMineMutationOptions(options), queryClient);
     }
 
+export const getChangeKycPaperFrequencyUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',
+    paperId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/frequencies/${clientType}/${paperId}`
+}
+
+export const changeKycPaperFrequency = async (clientType: 'INDIVIDUAL' | 'ENTITY',
+    paperId: string,
+    frequencyRequest: FrequencyRequest, options?: Parameters<typeof http>[1]): Promise<FrequenciesView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<FrequenciesView>(getChangeKycPaperFrequencyUrl(clientType,paperId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(frequencyRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeKycPaperFrequencyMutationKey = () => ['changeKycPaperFrequency'] as const;
+
+export const getChangeKycPaperFrequencyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeKycPaperFrequency>>, TError,ChangeKycPaperFrequencyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeKycPaperFrequency>>, TError,ChangeKycPaperFrequencyMutationVariables, TContext> => {
+
+const mutationKey = getChangeKycPaperFrequencyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeKycPaperFrequency>>, ChangeKycPaperFrequencyMutationVariables> = (props) => {
+          const {clientType,paperId,data} = props ?? {};
+
+          return  changeKycPaperFrequency(clientType,paperId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeKycPaperFrequencyMutationResult = NonNullable<Awaited<ReturnType<typeof changeKycPaperFrequency>>>
+    export type ChangeKycPaperFrequencyMutationBody = FrequencyRequest
+    export type ChangeKycPaperFrequencyMutationError = unknown
+    export type ChangeKycPaperFrequencyMutationVariables = {clientType: 'INDIVIDUAL' | 'ENTITY';paperId: string;data: FrequencyRequest}
+
+    export const useChangeKycPaperFrequency = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeKycPaperFrequency>>, TError,ChangeKycPaperFrequencyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeKycPaperFrequency>>,
+        TError,
+        ChangeKycPaperFrequencyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeKycPaperFrequencyMutationOptions(options), queryClient);
+    }
+
 export const getChangeChecklistPaperSettingsUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',
     paperId: string,) => {
 
@@ -20104,6 +20616,184 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSetClientAccessMutationOptions(options), queryClient);
     }
 
+export const getGetClientDownloadPasswordUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/download-password`
+}
+
+export const getClientDownloadPassword = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<ClientDownloadPassword> => {
+
+  return http<ClientDownloadPassword>(getGetClientDownloadPasswordUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClientDownloadPasswordQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/customers/${customerId}/download-password`
+    ] as const;
+    }
+
+
+export const getGetClientDownloadPasswordQueryOptions = <TData = Awaited<ReturnType<typeof getClientDownloadPassword>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientDownloadPasswordQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientDownloadPassword>>> = ({ signal }) => getClientDownloadPassword(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetClientDownloadPasswordQueryResult = NonNullable<Awaited<ReturnType<typeof getClientDownloadPassword>>>
+export type GetClientDownloadPasswordQueryError = unknown
+
+
+export function useGetClientDownloadPassword<TData = Awaited<ReturnType<typeof getClientDownloadPassword>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientDownloadPassword>>,
+          TError,
+          Awaited<ReturnType<typeof getClientDownloadPassword>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientDownloadPassword<TData = Awaited<ReturnType<typeof getClientDownloadPassword>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientDownloadPassword>>,
+          TError,
+          Awaited<ReturnType<typeof getClientDownloadPassword>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientDownloadPassword<TData = Awaited<ReturnType<typeof getClientDownloadPassword>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetClientDownloadPassword<TData = Awaited<ReturnType<typeof getClientDownloadPassword>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetClientDownloadPasswordQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getChooseClientDownloadPasswordUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/download-password`
+}
+
+export const chooseClientDownloadPassword = async (customerId: string,
+    clientDownloadPasswordRequest: ClientDownloadPasswordRequest, options?: Parameters<typeof http>[1]): Promise<ClientDownloadPassword> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<ClientDownloadPassword>(getChooseClientDownloadPasswordUrl(customerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(clientDownloadPasswordRequest)
+  }
+);}
+
+
+
+
+
+export const getChooseClientDownloadPasswordMutationKey = () => ['chooseClientDownloadPassword'] as const;
+
+export const getChooseClientDownloadPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseClientDownloadPassword>>, TError,ChooseClientDownloadPasswordMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseClientDownloadPassword>>, TError,ChooseClientDownloadPasswordMutationVariables, TContext> => {
+
+const mutationKey = getChooseClientDownloadPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseClientDownloadPassword>>, ChooseClientDownloadPasswordMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  chooseClientDownloadPassword(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseClientDownloadPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof chooseClientDownloadPassword>>>
+    export type ChooseClientDownloadPasswordMutationBody = ClientDownloadPasswordRequest
+    export type ChooseClientDownloadPasswordMutationError = unknown
+    export type ChooseClientDownloadPasswordMutationVariables = {customerId: string;data: ClientDownloadPasswordRequest}
+
+    export const useChooseClientDownloadPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseClientDownloadPassword>>, TError,ChooseClientDownloadPasswordMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chooseClientDownloadPassword>>,
+        TError,
+        ChooseClientDownloadPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChooseClientDownloadPasswordMutationOptions(options), queryClient);
+    }
+
 export const getChangeClientBankAccountUrl = (customerId: string,
     accountId: string,) => {
 
@@ -20614,6 +21304,183 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRenameEmailTemplateMutationOptions(options), queryClient);
+    }
+
+export const getGetFirmDownloadPasswordUrl = () => {
+
+
+
+
+  return `/api/backoffice/config/download-password`
+}
+
+export const getFirmDownloadPassword = async ( options?: Parameters<typeof http>[1]): Promise<FirmDownloadPassword> => {
+
+  return http<FirmDownloadPassword>(getGetFirmDownloadPasswordUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFirmDownloadPasswordQueryKey = () => {
+    return [
+    `/api/backoffice/config/download-password`
+    ] as const;
+    }
+
+
+export const getGetFirmDownloadPasswordQueryOptions = <TData = Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFirmDownloadPasswordQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFirmDownloadPassword>>> = ({ signal }) => getFirmDownloadPassword({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFirmDownloadPasswordQueryResult = NonNullable<Awaited<ReturnType<typeof getFirmDownloadPassword>>>
+export type GetFirmDownloadPasswordQueryError = unknown
+
+
+export function useGetFirmDownloadPassword<TData = Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirmDownloadPassword>>,
+          TError,
+          Awaited<ReturnType<typeof getFirmDownloadPassword>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFirmDownloadPassword<TData = Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirmDownloadPassword>>,
+          TError,
+          Awaited<ReturnType<typeof getFirmDownloadPassword>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFirmDownloadPassword<TData = Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetFirmDownloadPassword<TData = Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirmDownloadPassword>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFirmDownloadPasswordQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetFirmDownloadPasswordUrl = () => {
+
+
+
+
+  return `/api/backoffice/config/download-password`
+}
+
+export const setFirmDownloadPassword = async (firmDownloadPasswordRequest: FirmDownloadPasswordRequest, options?: Parameters<typeof http>[1]): Promise<FirmDownloadPassword> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<FirmDownloadPassword>(getSetFirmDownloadPasswordUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(firmDownloadPasswordRequest)
+  }
+);}
+
+
+
+
+
+export const getSetFirmDownloadPasswordMutationKey = () => ['setFirmDownloadPassword'] as const;
+
+export const getSetFirmDownloadPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFirmDownloadPassword>>, TError,SetFirmDownloadPasswordMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFirmDownloadPassword>>, TError,SetFirmDownloadPasswordMutationVariables, TContext> => {
+
+const mutationKey = getSetFirmDownloadPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFirmDownloadPassword>>, SetFirmDownloadPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setFirmDownloadPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFirmDownloadPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof setFirmDownloadPassword>>>
+    export type SetFirmDownloadPasswordMutationBody = FirmDownloadPasswordRequest
+    export type SetFirmDownloadPasswordMutationError = unknown
+    export type SetFirmDownloadPasswordMutationVariables = {data: FirmDownloadPasswordRequest}
+
+    export const useSetFirmDownloadPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFirmDownloadPassword>>, TError,SetFirmDownloadPasswordMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setFirmDownloadPassword>>,
+        TError,
+        SetFirmDownloadPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetFirmDownloadPasswordMutationOptions(options), queryClient);
     }
 
 export const getUpdateSupportedBankUrl = (id: string,) => {
@@ -29075,6 +29942,82 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRetireContactMethodMutationOptions(options), queryClient);
     }
 
+export const getLockPaperUrl = (params?: LockPaperParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/paper-locks?${stringifiedParams}` : `/api/backoffice/paper-locks`
+}
+
+export const lockPaper = async (lockPaperBody: Blob | string,
+    params?: LockPaperParams, options?: Parameters<typeof http>[1]): Promise<Blob | string> => {
+
+  return http<Blob | string>(getLockPaperUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: lockPaperBody
+  }
+);}
+
+
+
+
+
+export const getLockPaperMutationKey = () => ['lockPaper'] as const;
+
+export const getLockPaperMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lockPaper>>, TError,LockPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof lockPaper>>, TError,LockPaperMutationVariables, TContext> => {
+
+const mutationKey = getLockPaperMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lockPaper>>, LockPaperMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  lockPaper(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LockPaperMutationResult = NonNullable<Awaited<ReturnType<typeof lockPaper>>>
+    export type LockPaperMutationBody = Blob | string
+    export type LockPaperMutationError = unknown
+    export type LockPaperMutationVariables = {data: Blob | string;params?: LockPaperParams}
+
+    export const useLockPaper = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lockPaper>>, TError,LockPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lockPaper>>,
+        TError,
+        LockPaperMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLockPaperMutationOptions(options), queryClient);
+    }
+
 export const getListOwnCardsUrl = (key: string,) => {
 
 
@@ -29251,6 +30194,196 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateOwnCardMutationOptions(options), queryClient);
+    }
+
+export const getGetOperationsAssignmentsUrl = (params?: GetOperationsAssignmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["customerIds","prospectIds"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/operations/assignments?${stringifiedParams}` : `/api/backoffice/operations/assignments`
+}
+
+export const getOperationsAssignments = async (params?: GetOperationsAssignmentsParams, options?: Parameters<typeof http>[1]): Promise<Assigned> => {
+
+  return http<Assigned>(getGetOperationsAssignmentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationsAssignmentsQueryKey = (params?: GetOperationsAssignmentsParams,) => {
+    return [
+    `/api/backoffice/operations/assignments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOperationsAssignmentsQueryOptions = <TData = Awaited<ReturnType<typeof getOperationsAssignments>>, TError = unknown>(params?: GetOperationsAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationsAssignmentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationsAssignments>>> = ({ signal }) => getOperationsAssignments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOperationsAssignmentsQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationsAssignments>>>
+export type GetOperationsAssignmentsQueryError = unknown
+
+
+export function useGetOperationsAssignments<TData = Awaited<ReturnType<typeof getOperationsAssignments>>, TError = unknown>(
+ params: undefined |  GetOperationsAssignmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOperationsAssignments>>,
+          TError,
+          Awaited<ReturnType<typeof getOperationsAssignments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOperationsAssignments<TData = Awaited<ReturnType<typeof getOperationsAssignments>>, TError = unknown>(
+ params?: GetOperationsAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOperationsAssignments>>,
+          TError,
+          Awaited<ReturnType<typeof getOperationsAssignments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOperationsAssignments<TData = Awaited<ReturnType<typeof getOperationsAssignments>>, TError = unknown>(
+ params?: GetOperationsAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetOperationsAssignments<TData = Awaited<ReturnType<typeof getOperationsAssignments>>, TError = unknown>(
+ params?: GetOperationsAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationsAssignments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOperationsAssignmentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAssignOperationsUrl = () => {
+
+
+
+
+  return `/api/backoffice/operations/assignments`
+}
+
+export const assignOperations = async (assignRequest: AssignRequest, options?: Parameters<typeof http>[1]): Promise<AssignOutcome> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<AssignOutcome>(getAssignOperationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assignRequest)
+  }
+);}
+
+
+
+
+
+export const getAssignOperationsMutationKey = () => ['assignOperations'] as const;
+
+export const getAssignOperationsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOperations>>, TError,AssignOperationsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignOperations>>, TError,AssignOperationsMutationVariables, TContext> => {
+
+const mutationKey = getAssignOperationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignOperations>>, AssignOperationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignOperations(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignOperationsMutationResult = NonNullable<Awaited<ReturnType<typeof assignOperations>>>
+    export type AssignOperationsMutationBody = AssignRequest
+    export type AssignOperationsMutationError = unknown
+    export type AssignOperationsMutationVariables = {data: AssignRequest}
+
+    export const useAssignOperations = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOperations>>, TError,AssignOperationsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignOperations>>,
+        TError,
+        AssignOperationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignOperationsMutationOptions(options), queryClient);
     }
 
 export const getListOnboardingCasesUrl = (params?: ListOnboardingCasesParams,) => {
@@ -32890,6 +34023,14 @@ export const getSayClearanceWithDocumentUrl = (customerId: string,
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["ticked"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -35259,6 +36400,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getPreviewEmailTemplateMutationOptions(options), queryClient);
+    }
+
+export const getShowFirmDownloadPasswordUrl = () => {
+
+
+
+
+  return `/api/backoffice/config/download-password/show`
+}
+
+export const showFirmDownloadPassword = async ( options?: Parameters<typeof http>[1]): Promise<FirmDownloadPasswordShown> => {
+
+  return http<FirmDownloadPasswordShown>(getShowFirmDownloadPasswordUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getShowFirmDownloadPasswordMutationKey = () => ['showFirmDownloadPassword'] as const;
+
+export const getShowFirmDownloadPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof showFirmDownloadPassword>>, TError,void, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof showFirmDownloadPassword>>, TError,void, TContext> => {
+
+const mutationKey = getShowFirmDownloadPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof showFirmDownloadPassword>>, void> = () => {
+
+
+          return  showFirmDownloadPassword(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShowFirmDownloadPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof showFirmDownloadPassword>>>
+
+    export type ShowFirmDownloadPasswordMutationError = unknown
+
+
+    export const useShowFirmDownloadPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof showFirmDownloadPassword>>, TError,void, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof showFirmDownloadPassword>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getShowFirmDownloadPasswordMutationOptions(options), queryClient);
     }
 
 export const getListSupportedBanksUrl = (params?: ListSupportedBanksParams,) => {
@@ -42631,6 +43840,101 @@ export function useGetProspectDocuments<TData = Awaited<ReturnType<typeof getPro
 
 
 
+export const getGetProspectApprovalReadinessUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/compliance/readiness`
+}
+
+export const getProspectApprovalReadiness = async (id: string, options?: Parameters<typeof http>[1]): Promise<ApprovalReadiness> => {
+
+  return http<ApprovalReadiness>(getGetProspectApprovalReadinessUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProspectApprovalReadinessQueryKey = (id: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/compliance/readiness`
+    ] as const;
+    }
+
+
+export const getGetProspectApprovalReadinessQueryOptions = <TData = Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectApprovalReadinessQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectApprovalReadiness>>> = ({ signal }) => getProspectApprovalReadiness(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectApprovalReadinessQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectApprovalReadiness>>>
+export type GetProspectApprovalReadinessQueryError = unknown
+
+
+export function useGetProspectApprovalReadiness<TData = Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectApprovalReadiness>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectApprovalReadiness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectApprovalReadiness<TData = Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectApprovalReadiness>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectApprovalReadiness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectApprovalReadiness<TData = Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProspectApprovalReadiness<TData = Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectApprovalReadiness>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectApprovalReadinessQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetProspectAgreementUrl = (id: string,) => {
 
 
@@ -42836,9 +44140,9 @@ export const getListProspectAssigneesUrl = () => {
   return `/api/backoffice/prospects/assignees`
 }
 
-export const listProspectAssignees = async ( options?: Parameters<typeof http>[1]): Promise<Assignee[]> => {
+export const listProspectAssignees = async ( options?: Parameters<typeof http>[1]): Promise<AssigneeChoice[]> => {
 
-  return http<Assignee[]>(getListProspectAssigneesUrl(),
+  return http<AssigneeChoice[]>(getListProspectAssigneesUrl(),
   {
     ...options,
     method: 'GET'
@@ -43705,9 +45009,9 @@ export const getDownloadReportUrl = (id: string,) => {
   return `/api/backoffice/portfolios/reports/${id}/download`
 }
 
-export const downloadReport = async (id: string, options?: Parameters<typeof http>[1]): Promise<string | Blob> => {
+export const downloadReport = async (id: string, options?: Parameters<typeof http>[1]): Promise<Blob | string> => {
 
-  return http<string | Blob>(getDownloadReportUrl(id),
+  return http<Blob | string>(getDownloadReportUrl(id),
   {
     ...options,
     method: 'GET'
@@ -46096,6 +47400,101 @@ export function useGetPartySettings<TData = Awaited<ReturnType<typeof getPartySe
 
 
 
+export const getListOperationsPeopleUrl = () => {
+
+
+
+
+  return `/api/backoffice/operations/people`
+}
+
+export const listOperationsPeople = async ( options?: Parameters<typeof http>[1]): Promise<OperationsPerson[]> => {
+
+  return http<OperationsPerson[]>(getListOperationsPeopleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOperationsPeopleQueryKey = () => {
+    return [
+    `/api/backoffice/operations/people`
+    ] as const;
+    }
+
+
+export const getListOperationsPeopleQueryOptions = <TData = Awaited<ReturnType<typeof listOperationsPeople>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperationsPeopleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperationsPeople>>> = ({ signal }) => listOperationsPeople({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOperationsPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listOperationsPeople>>>
+export type ListOperationsPeopleQueryError = unknown
+
+
+export function useListOperationsPeople<TData = Awaited<ReturnType<typeof listOperationsPeople>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperationsPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOperationsPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOperationsPeople<TData = Awaited<ReturnType<typeof listOperationsPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperationsPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOperationsPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOperationsPeople<TData = Awaited<ReturnType<typeof listOperationsPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListOperationsPeople<TData = Awaited<ReturnType<typeof listOperationsPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperationsPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOperationsPeopleQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListRelationshipManagersUrl = () => {
 
 
@@ -46585,6 +47984,101 @@ export function useListProspectsForReview<TData = Awaited<ReturnType<typeof list
 
 
 
+export const getGetKycPaperFrequenciesUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/frequencies`
+}
+
+export const getKycPaperFrequencies = async ( options?: Parameters<typeof http>[1]): Promise<FrequenciesView> => {
+
+  return http<FrequenciesView>(getGetKycPaperFrequenciesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKycPaperFrequenciesQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/frequencies`
+    ] as const;
+    }
+
+
+export const getGetKycPaperFrequenciesQueryOptions = <TData = Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKycPaperFrequenciesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKycPaperFrequencies>>> = ({ signal }) => getKycPaperFrequencies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetKycPaperFrequenciesQueryResult = NonNullable<Awaited<ReturnType<typeof getKycPaperFrequencies>>>
+export type GetKycPaperFrequenciesQueryError = unknown
+
+
+export function useGetKycPaperFrequencies<TData = Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getKycPaperFrequencies>>,
+          TError,
+          Awaited<ReturnType<typeof getKycPaperFrequencies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetKycPaperFrequencies<TData = Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getKycPaperFrequencies>>,
+          TError,
+          Awaited<ReturnType<typeof getKycPaperFrequencies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetKycPaperFrequencies<TData = Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetKycPaperFrequencies<TData = Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKycPaperFrequencies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetKycPaperFrequenciesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListExpiredClientsUrl = () => {
 
 
@@ -46668,6 +48162,101 @@ export function useListExpiredClients<TData = Awaited<ReturnType<typeof listExpi
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListExpiredClientsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListKycDueAgainUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/due-again`
+}
+
+export const listKycDueAgain = async ( options?: Parameters<typeof http>[1]): Promise<FreshCopy[]> => {
+
+  return http<FreshCopy[]>(getListKycDueAgainUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKycDueAgainQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/due-again`
+    ] as const;
+    }
+
+
+export const getListKycDueAgainQueryOptions = <TData = Awaited<ReturnType<typeof listKycDueAgain>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKycDueAgainQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKycDueAgain>>> = ({ signal }) => listKycDueAgain({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListKycDueAgainQueryResult = NonNullable<Awaited<ReturnType<typeof listKycDueAgain>>>
+export type ListKycDueAgainQueryError = unknown
+
+
+export function useListKycDueAgain<TData = Awaited<ReturnType<typeof listKycDueAgain>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycDueAgain>>,
+          TError,
+          Awaited<ReturnType<typeof listKycDueAgain>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycDueAgain<TData = Awaited<ReturnType<typeof listKycDueAgain>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycDueAgain>>,
+          TError,
+          Awaited<ReturnType<typeof listKycDueAgain>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycDueAgain<TData = Awaited<ReturnType<typeof listKycDueAgain>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListKycDueAgain<TData = Awaited<ReturnType<typeof listKycDueAgain>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDueAgain>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListKycDueAgainQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -47062,6 +48651,101 @@ export function useGetClientKycFile<TData = Awaited<ReturnType<typeof getClientK
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetClientKycFileQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetClientFreshCopiesUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/fresh-copies`
+}
+
+export const getClientFreshCopies = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<FreshCopy[]> => {
+
+  return http<FreshCopy[]>(getGetClientFreshCopiesUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClientFreshCopiesQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/clients/${customerId}/fresh-copies`
+    ] as const;
+    }
+
+
+export const getGetClientFreshCopiesQueryOptions = <TData = Awaited<ReturnType<typeof getClientFreshCopies>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientFreshCopiesQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientFreshCopies>>> = ({ signal }) => getClientFreshCopies(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetClientFreshCopiesQueryResult = NonNullable<Awaited<ReturnType<typeof getClientFreshCopies>>>
+export type GetClientFreshCopiesQueryError = unknown
+
+
+export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getClientFreshCopies>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientFreshCopies>>,
+          TError,
+          Awaited<ReturnType<typeof getClientFreshCopies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getClientFreshCopies>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientFreshCopies>>,
+          TError,
+          Awaited<ReturnType<typeof getClientFreshCopies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getClientFreshCopies>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getClientFreshCopies>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientFreshCopies>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetClientFreshCopiesQueryOptions(customerId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -52938,6 +54622,124 @@ export function useGetClientWorkspacePrivateMarkets<TData = Awaited<ReturnType<t
 
 
 
+export const getGetPositionSourcesUrl = (customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources?${stringifiedParams}` : `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`
+}
+
+export const getPositionSources = async (customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
+
+  return http<PositionSources>(getGetPositionSourcesUrl(customerId,positionId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPositionSourcesQueryKey = (customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams,) => {
+    return [
+    `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPositionSourcesQueryOptions = <TData = Awaited<ReturnType<typeof getPositionSources>>, TError = unknown>(customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPositionSourcesQueryKey(customerId,positionId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPositionSources>>> = ({ signal }) => getPositionSources(customerId,positionId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined && positionId !== null && positionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPositionSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof getPositionSources>>>
+export type GetPositionSourcesQueryError = unknown
+
+
+export function useGetPositionSources<TData = Awaited<ReturnType<typeof getPositionSources>>, TError = unknown>(
+ customerId: string,
+    positionId: string,
+    params: undefined |  GetPositionSourcesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPositionSources>>,
+          TError,
+          Awaited<ReturnType<typeof getPositionSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPositionSources<TData = Awaited<ReturnType<typeof getPositionSources>>, TError = unknown>(
+ customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPositionSources>>,
+          TError,
+          Awaited<ReturnType<typeof getPositionSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPositionSources<TData = Awaited<ReturnType<typeof getPositionSources>>, TError = unknown>(
+ customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPositionSources<TData = Awaited<ReturnType<typeof getPositionSources>>, TError = unknown>(
+ customerId: string,
+    positionId: string,
+    params?: GetPositionSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPositionSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPositionSourcesQueryOptions(customerId,positionId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetClientPerformanceUrl = (customerId: string,
     params?: GetClientPerformanceParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -53913,194 +55715,6 @@ export function useGetClientWorkspaceCard<TData = Awaited<ReturnType<typeof getC
 
 
 
-/** One cell of a holding's source line, as the file gives it (2 Dec 2026). */
-export interface SourceCell {
-  /** @nullable */
-  column: string | null;
-  /** @nullable */
-  group: string | null;
-  label: string;
-  /** @nullable */
-  value: string | null;
-}
-
-/** One bank's line for a holding: FILE for an Excel file, FEED for an SFTP feed. */
-export interface BankSource {
-  bank: string;
-  kind: string;
-  /** @nullable */
-  fileName: string | null;
-  /** @nullable */
-  received: string | null;
-  cells: SourceCell[];
-}
-
-/** One period's price change from the Security master, in percent; null where the file leaves it empty. */
-export interface PositionMove {
-  period: string;
-  /** @nullable */
-  percent: number | null;
-  /** @nullable */
-  column: string | null;
-  label: string;
-}
-
-/** The 52-week range and where the last price sits in it. */
-export interface PositionRange {
-  /** @nullable */
-  low: number | null;
-  /** @nullable */
-  lowOn: string | null;
-  /** @nullable */
-  high: number | null;
-  /** @nullable */
-  highOn: string | null;
-  /** @nullable */
-  last: number | null;
-  /** @nullable */
-  currency: string | null;
-  /** @nullable */
-  belowHigh: number | null;
-  /** @nullable */
-  aboveLow: number | null;
-}
-
-/** A volatility in percent, or the beta, as the Security master gives it. */
-export interface PositionSwing {
-  label: string;
-  /** @nullable */
-  value: number | null;
-  unit: string;
-  /** @nullable */
-  column: string | null;
-}
-
-/** How far a holding's price has moved, from its Security master row. */
-export interface PositionAnalytics {
-  moves: PositionMove[];
-  range: PositionRange;
-  swings: PositionSwing[];
-}
-
-/** A holding's Security master row: the columns the file fills, in the template's order. */
-export interface MasterSource {
-  /** @nullable */
-  fileName: string | null;
-  /** @nullable */
-  asOf: string | null;
-  filled: number;
-  columns: number;
-  cells: SourceCell[];
-  analytics: PositionAnalytics;
-}
-
-/** Where one holding's figures come from, with its P&L worked out as value less the banks' own cost. */
-export interface PositionSources {
-  positionId: string;
-  name: string;
-  /** @nullable */
-  identifier: string | null;
-  currency: string;
-  value: number;
-  /** @nullable */
-  cost: number | null;
-  /** @nullable */
-  pnl: number | null;
-  /** @nullable */
-  pnlPercent: number | null;
-  /** @nullable */
-  costNote: string | null;
-  banks: BankSource[];
-  /** @nullable */
-  securityMaster: MasterSource | null;
-}
-
-export type GetClientWorkspacePositionSourcesParams = {
-  currency?: string;
-};
-
-export const getGetClientWorkspacePositionSourcesUrl = (customerId: string, positionId: string,
-    params?: GetClientWorkspacePositionSourcesParams,) => {
-  const normalizedParams = new URLSearchParams();
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-  const stringifiedParams = normalizedParams.toString();
-  return stringifiedParams.length > 0
-    ? `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources?${stringifiedParams}`
-    : `/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`
-}
-
-export const getClientWorkspacePositionSources = async (customerId: string, positionId: string,
-    params?: GetClientWorkspacePositionSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
-  return http<PositionSources>(getGetClientWorkspacePositionSourcesUrl(customerId, positionId, params), { ...options, method: 'GET' });
-}
-
-export const getGetClientWorkspacePositionSourcesQueryKey = (customerId: string, positionId: string,
-    params?: GetClientWorkspacePositionSourcesParams,) => {
-  return [`/api/backoffice/client-workspace/${customerId}/positions/${positionId}/sources`, ...(params ? [params] : [])] as const;
-}
-
-export function useGetClientWorkspacePositionSources<TData = PositionSources, TError = unknown>(
-  customerId: string, positionId: string, params?: GetClientWorkspacePositionSourcesParams,
-  options?: { query?: Partial<UseQueryOptions<PositionSources, TError, TData>>, request?: SecondParameter<typeof http> },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetClientWorkspacePositionSourcesQueryKey(customerId, positionId, params);
-  const queryFn: QueryFunction<PositionSources> = ({ signal }) =>
-    getClientWorkspacePositionSources(customerId, positionId, params, { signal, ...requestOptions });
-  const options2 = { queryKey, queryFn, enabled: !!customerId && !!positionId, ...queryOptions } as UseQueryOptions<PositionSources, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> };
-  const query = useQuery(options2, queryClient) as UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-  return withQueryKey(query, options2.queryKey);
-}
-
-export type GetBankLineSourcesParams = {
-  isin?: string;
-  name: string;
-  currency?: string;
-};
-
-export const getGetBankLineSourcesUrl = (customerId: string,
-    params: GetBankLineSourcesParams,) => {
-  const normalizedParams = new URLSearchParams();
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-  const stringifiedParams = normalizedParams.toString();
-  return stringifiedParams.length > 0
-    ? `/api/backoffice/client-workspace/${customerId}/bank-lines/sources?${stringifiedParams}`
-    : `/api/backoffice/client-workspace/${customerId}/bank-lines/sources`
-}
-
-export const getBankLineSources = async (customerId: string,
-    params: GetBankLineSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
-  return http<PositionSources>(getGetBankLineSourcesUrl(customerId, params), { ...options, method: 'GET' });
-}
-
-export const getGetBankLineSourcesQueryKey = (customerId: string,
-    params: GetBankLineSourcesParams,) => {
-  return [`/api/backoffice/client-workspace/${customerId}/bank-lines/sources`, ...(params ? [params] : [])] as const;
-}
-
-export function useGetBankLineSources<TData = PositionSources, TError = unknown>(
-  customerId: string, params: GetBankLineSourcesParams,
-  options?: { query?: Partial<UseQueryOptions<PositionSources, TError, TData>>, request?: SecondParameter<typeof http> },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetBankLineSourcesQueryKey(customerId, params);
-  const queryFn: QueryFunction<PositionSources> = ({ signal }) =>
-    getBankLineSources(customerId, params, { signal, ...requestOptions });
-  const options2 = { queryKey, queryFn, enabled: !!customerId && !!params.name, ...queryOptions } as UseQueryOptions<PositionSources, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> };
-  const query = useQuery(options2, queryClient) as UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-  return withQueryKey(query, options2.queryKey);
-}
-
 export const getGetClientBanksUrl = (customerId: string,) => {
 
 
@@ -54184,6 +55798,116 @@ export function useGetClientBanks<TData = Awaited<ReturnType<typeof getClientBan
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetClientBanksQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBankLineSourcesUrl = (customerId: string,
+    params: GetBankLineSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/client-workspace/${customerId}/bank-lines/sources?${stringifiedParams}` : `/api/backoffice/client-workspace/${customerId}/bank-lines/sources`
+}
+
+export const getBankLineSources = async (customerId: string,
+    params: GetBankLineSourcesParams, options?: Parameters<typeof http>[1]): Promise<PositionSources> => {
+
+  return http<PositionSources>(getGetBankLineSourcesUrl(customerId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBankLineSourcesQueryKey = (customerId: string,
+    params?: GetBankLineSourcesParams,) => {
+    return [
+    `/api/backoffice/client-workspace/${customerId}/bank-lines/sources`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBankLineSourcesQueryOptions = <TData = Awaited<ReturnType<typeof getBankLineSources>>, TError = unknown>(customerId: string,
+    params: GetBankLineSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBankLineSourcesQueryKey(customerId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBankLineSources>>> = ({ signal }) => getBankLineSources(customerId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBankLineSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof getBankLineSources>>>
+export type GetBankLineSourcesQueryError = unknown
+
+
+export function useGetBankLineSources<TData = Awaited<ReturnType<typeof getBankLineSources>>, TError = unknown>(
+ customerId: string,
+    params: GetBankLineSourcesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankLineSources>>,
+          TError,
+          Awaited<ReturnType<typeof getBankLineSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankLineSources<TData = Awaited<ReturnType<typeof getBankLineSources>>, TError = unknown>(
+ customerId: string,
+    params: GetBankLineSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankLineSources>>,
+          TError,
+          Awaited<ReturnType<typeof getBankLineSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankLineSources<TData = Awaited<ReturnType<typeof getBankLineSources>>, TError = unknown>(
+ customerId: string,
+    params: GetBankLineSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetBankLineSources<TData = Awaited<ReturnType<typeof getBankLineSources>>, TError = unknown>(
+ customerId: string,
+    params: GetBankLineSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankLineSources>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBankLineSourcesQueryOptions(customerId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -54867,6 +56591,74 @@ export function useGetBankHoldingsFile<TData = Awaited<ReturnType<typeof getBank
 
 
 
+
+export const getRemoveBankHoldingsFileUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/bank-holdings/${id}`
+}
+
+export const removeBankHoldingsFile = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getRemoveBankHoldingsFileUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveBankHoldingsFileMutationKey = () => ['removeBankHoldingsFile'] as const;
+
+export const getRemoveBankHoldingsFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBankHoldingsFile>>, TError,RemoveBankHoldingsFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeBankHoldingsFile>>, TError,RemoveBankHoldingsFileMutationVariables, TContext> => {
+
+const mutationKey = getRemoveBankHoldingsFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBankHoldingsFile>>, RemoveBankHoldingsFileMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeBankHoldingsFile(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveBankHoldingsFileMutationResult = NonNullable<Awaited<ReturnType<typeof removeBankHoldingsFile>>>
+
+    export type RemoveBankHoldingsFileMutationError = unknown
+    export type RemoveBankHoldingsFileMutationVariables = {id: string}
+
+    export const useRemoveBankHoldingsFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBankHoldingsFile>>, TError,RemoveBankHoldingsFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeBankHoldingsFile>>,
+        TError,
+        RemoveBankHoldingsFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveBankHoldingsFileMutationOptions(options), queryClient);
+    }
 
 export const getGetBankHoldingsClientsUrl = () => {
 
@@ -57020,6 +58812,146 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRemoveSharedDocumentMutationOptions(options), queryClient);
+    }
+
+export const getRemoveOperationsFromProspectUrl = (prospectId: string,
+    staffId: string,) => {
+
+
+
+
+  return `/api/backoffice/operations/prospects/${prospectId}/people/${staffId}`
+}
+
+export const removeOperationsFromProspect = async (prospectId: string,
+    staffId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getRemoveOperationsFromProspectUrl(prospectId,staffId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveOperationsFromProspectMutationKey = () => ['removeOperationsFromProspect'] as const;
+
+export const getRemoveOperationsFromProspectMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromProspect>>, TError,RemoveOperationsFromProspectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromProspect>>, TError,RemoveOperationsFromProspectMutationVariables, TContext> => {
+
+const mutationKey = getRemoveOperationsFromProspectMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeOperationsFromProspect>>, RemoveOperationsFromProspectMutationVariables> = (props) => {
+          const {prospectId,staffId} = props ?? {};
+
+          return  removeOperationsFromProspect(prospectId,staffId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveOperationsFromProspectMutationResult = NonNullable<Awaited<ReturnType<typeof removeOperationsFromProspect>>>
+
+    export type RemoveOperationsFromProspectMutationError = unknown
+    export type RemoveOperationsFromProspectMutationVariables = {prospectId: string;staffId: string}
+
+    export const useRemoveOperationsFromProspect = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromProspect>>, TError,RemoveOperationsFromProspectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeOperationsFromProspect>>,
+        TError,
+        RemoveOperationsFromProspectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveOperationsFromProspectMutationOptions(options), queryClient);
+    }
+
+export const getRemoveOperationsFromClientUrl = (customerId: string,
+    staffId: string,) => {
+
+
+
+
+  return `/api/backoffice/operations/clients/${customerId}/people/${staffId}`
+}
+
+export const removeOperationsFromClient = async (customerId: string,
+    staffId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getRemoveOperationsFromClientUrl(customerId,staffId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveOperationsFromClientMutationKey = () => ['removeOperationsFromClient'] as const;
+
+export const getRemoveOperationsFromClientMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromClient>>, TError,RemoveOperationsFromClientMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromClient>>, TError,RemoveOperationsFromClientMutationVariables, TContext> => {
+
+const mutationKey = getRemoveOperationsFromClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeOperationsFromClient>>, RemoveOperationsFromClientMutationVariables> = (props) => {
+          const {customerId,staffId} = props ?? {};
+
+          return  removeOperationsFromClient(customerId,staffId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveOperationsFromClientMutationResult = NonNullable<Awaited<ReturnType<typeof removeOperationsFromClient>>>
+
+    export type RemoveOperationsFromClientMutationError = unknown
+    export type RemoveOperationsFromClientMutationVariables = {customerId: string;staffId: string}
+
+    export const useRemoveOperationsFromClient = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOperationsFromClient>>, TError,RemoveOperationsFromClientMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeOperationsFromClient>>,
+        TError,
+        RemoveOperationsFromClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveOperationsFromClientMutationOptions(options), queryClient);
     }
 
 export const getBackToTheListUrl = (customerId: string,

@@ -7,19 +7,19 @@ import {
   getGetProspectDocumentsQueryKey,
   getGetProspectWealthQueryKey,
   sendProspectToCompliance,
-  sendProspectWealthToClient,
   uploadProspectWealth,
   useGetProspectWealth,
   type WealthView,
 } from "@atomprive/api-client/backoffice";
-import { Button, Dialog, cn } from "@atomprive/ui";
+import { Button, Dialog, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, PenLine, Save, Send, Upload } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { FileSpreadsheet, Save, Send, Upload } from "lucide-react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
-import { saveApiFile } from "../../lib/download";
+import { saveLockedFile } from "../../lib/download";
 import { formatDate } from "../../lib/labels";
 import { WealthGrid, WealthText, type SaveRegister } from "./wealth-grid";
+import { ReportMenu } from "../layout/report";
 
 const usd = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const api = (url: string) => `/api${url.replace("/api", "")}`;
@@ -28,7 +28,7 @@ const api = (url: string) => `/api${url.replace("/api", "")}`;
  * The firm's Wealth Accumulation template (23 Nov 2026), a table per holder, on every prospect from the day it is
  * added: filled in bit by bit after meetings, on screen or from the Excel template uploaded. Earnings, expenses,
  * savings and net worth are worked out on the server with the corrected formulas. It goes to Compliance from here,
- * who check it as proof of the source of funds; approved, it goes to the client to sign.
+ * who check it as proof of the source of funds.
  */
 export function ProspectWealth({ prospectId, prospectName, mayChange }: { prospectId: string; prospectName?: string; mayChange: boolean }) {
   const wealth = useGetProspectWealth<WealthView, ApiError>(prospectId);
@@ -42,7 +42,9 @@ export function ProspectWealth({ prospectId, prospectName, mayChange }: { prospe
     queryClient.setQueryData(getGetProspectWealthQueryKey(prospectId), next);
     void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(prospectId) });
   };
-  const filled = Boolean(view.holders.find((one) => one.primary)?.periods.length);
+  // Each holder's table is a document of its own (8 Dec 2026): any filled in and not with Compliance can go, and one
+  // Compliance rejected goes again.
+  const filled = view.holders.some((one) => one.periods.length > 0 && (!sentAtOf(one) || decisionOf(one).decision === "REJECTED"));
 
   return (
     <div className="space-y-4">
@@ -52,9 +54,58 @@ export function ProspectWealth({ prospectId, prospectName, mayChange }: { prospe
   );
 }
 
+/** When a holder's table last went to Compliance (8 Dec 2026). Read by shape until the API client is next generated. */
+const sentAtOf = (holder: WealthView["holders"][number]) => (holder as { sentAt?: string | null }).sentAt ?? null;
+
+/** Compliance's decision on a holder's table since it was last sent (8 Dec 2026). Read by shape, as above. */
+export type WealthDecision = { decision?: "APPROVED" | "REJECTED" | null; decidedAt?: string | null; decidedBy?: string | null; reason?: string | null };
+const decisionOf = (holder: WealthView["holders"][number]) => holder as WealthView["holders"][number] & WealthDecision;
+
+/** Where one holder's table stands (8 Dec 2026), for their tab and the send. */
+function standsOf(holder: WealthView["holders"][number], approved: boolean): { label: string; tone: string } {
+  const decided = decisionOf(holder).decision;
+  if (approved || decided === "APPROVED") return { label: "Approved", tone: "bg-emerald-50 text-emerald-700" };
+  if (decided === "REJECTED") return { label: "Rejected", tone: "bg-red-50 text-red-700" };
+  if (sentAtOf(holder)) return { label: "With Compliance", tone: "bg-primary-50 text-primary-700" };
+  return { label: holder.periods.length > 0 ? "Not sent" : "Not filled", tone: "bg-amber-50 text-amber-800" };
+}
+
+/** Compliance have approved the tables: the agreement stages and the Admin's sign-off. */
+const approvedOf = (view: WealthView) =>
+  view.stage === "AGREEMENT_PENDING" || view.stage === "ONBOARDED" || (view.stage as string) === "ADMIN_REVIEW";
+
+/** One tab per holder (8 Dec 2026), as on Documents: name, main or joint holder, where their own table stands. */
+function WealthHolderTabs({ view, chosen, onChoose }: {
+  view: WealthView;
+  chosen: WealthView["holders"][number];
+  onChoose: (index: number) => void;
+}) {
+  const approved = approvedOf(view);
+  return (
+    <div role="tablist" aria-label="Whose wealth table" className="-mx-5 -mt-4 mb-4 flex flex-wrap border-b border-line px-5">
+      {view.holders.map((one, i) => {
+        const on = one.holderId === chosen.holderId;
+        const stands = standsOf(one, approved);
+        return (
+          <button key={one.holderId} type="button" role="tab" aria-selected={on} onClick={() => onChoose(i)}
+            className={cn("-mb-px border-b-[3px] px-4 pt-3 pb-2.5 text-left",
+              on ? "border-primary-600" : "border-transparent hover:border-line")}>
+            <span className={cn("block text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>{one.name}</span>
+            <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+              <span>{one.primary ? "main holder" : "joint holder"} ·</span>
+              <span className={cn("rounded-md px-1.5 py-px font-semibold", stands.tone)}>{stands.label}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
- * Where the wealth table stands, and its two sends (23 Nov 2026): to Compliance first, from here; once they approve it,
- * to the client to sign. The client's signing on the portal comes later, so that send is only marked for now.
+ * Where the wealth table stands, and its send to Compliance (23 Nov 2026). The send to the client to sign was taken
+ * off (8 Dec 2026, the user: clients don't know of the portal yet; only the Admin signs for now). With
+ * several holders, where each holder's own table stands (8 Dec 2026); Send to Compliance sends every one filled in.
  */
 function WealthSend({ prospectId, view, filled, mayChange, onSent }: {
   prospectId: string;
@@ -66,7 +117,7 @@ function WealthSend({ prospectId, view, filled, mayChange, onSent }: {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const approved = view.stage === "AGREEMENT_PENDING" || view.stage === "ONBOARDED";
+  const approved = approvedOf(view);
   const run = async (work: () => Promise<WealthView>) => {
     setBusy(true);
     setProblem(undefined);
@@ -85,38 +136,39 @@ function WealthSend({ prospectId, view, filled, mayChange, onSent }: {
     void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
     return sent.wealth;
   });
-  const toClient = () => run(() => sendProspectWealthToClient(prospectId));
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3 text-sm">
       <div className="space-y-0.5">
-        <p className="text-ink-muted">
-          {approved ? (view.sentToClientAt
-            ? `Approved by Compliance. Sent to the client to sign on ${formatDate(view.sentToClientAt)}${view.sentToClientBy ? ` by ${view.sentToClientBy}` : ""}.`
-            : "Approved by Compliance. Next: send it to the client to sign.")
-            : view.checkedAt ? `With Compliance since ${formatDate(view.checkedAt)}. Changing it now means sending it again.`
-            : filled ? "Filled in, not sent to Compliance yet."
-            : "Fill this in any time, on screen or from the Excel template, then send it to Compliance."}
-        </p>
+        {(approved || view.holders.length === 1) && (
+          <p className="text-ink-muted">
+            {approved ? "Approved by Compliance."
+              : decisionOf(view.holders[0]).decision === "REJECTED" ? "Rejected by Compliance."
+              : decisionOf(view.holders[0]).decision === "APPROVED" ? "Approved by Compliance."
+              : view.checkedAt ? `With Compliance since ${formatDate(view.checkedAt)}.`
+              : filled ? "Not sent to Compliance yet."
+              : "Not filled in yet."}
+          </p>
+        )}
         {problem && <p className="text-red-700">{problem}</p>}
       </div>
-      {mayChange && !approved && view.editable && filled && !view.checkedAt && (
+      {mayChange && !approved && view.editable && filled && (
         <Button disabled={busy} onClick={() => void toCompliance()}><Send aria-hidden="true" />{busy ? "Sending…" : "Send to Compliance"}</Button>
-      )}
-      {mayChange && approved && !view.sentToClientAt && (
-        <Button disabled={busy} onClick={() => void toClient()}><PenLine aria-hidden="true" />{busy ? "Sending…" : "Send to client to sign"}</Button>
       )}
     </div>
   );
 }
 
 /** The tables themselves, one holder at a time. Read-only for Compliance; editable by the desk while it is the step. */
-export function WealthTables({ prospectId, prospectName, view, editable, onSaved }: {
+export function WealthTables({ prospectId, prospectName, view, editable, onSaved, aside }: {
   prospectId: string;
   prospectName?: string;
   view: WealthView;
   editable: boolean;
   onSaved?: (next: WealthView) => void;
+  /** Beside the heading's buttons (8 Dec 2026): Compliance's Approve and Reject, or their decision. */
+  aside?: ReactNode;
 }) {
+  const protect = useProtectFile();
   const [holderAt, setHolderAt] = useState(0);
   // Save (23 Nov 2026): the rows, brief profile and note on screen, all at once; each still saves on leaving it too.
   const savers = useRef(new Set<() => Promise<boolean>>());
@@ -137,33 +189,35 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
   }
   const saved = (next: WealthView) => onSaved?.(next);
   const t = holder.totals;
-  const download = () => void saveApiFile(api(getDownloadProspectWealthUrl(prospectId)),
-    `Wealth accumulation - ${prospectName ?? "prospect"}.xlsx`);
-  const template = () => void saveApiFile(api(getDownloadProspectWealthTemplateUrl(prospectId)),
-    `Wealth accumulation template - ${prospectName ?? "prospect"}.xlsx`);
+  // Locked (4 Dec 2026): the sheet with the firm password until the prospect is a client, the blank template with the firm password.
+  const sheetName = `Wealth accumulation - ${prospectName ?? "prospect"}.xlsx`;
+  const blankName = `Wealth accumulation template - ${prospectName ?? "prospect"}.xlsx`;
+  const download = () => protect({ name: sheetName, of: { prospectId }, save: () => saveLockedFile(api(getDownloadProspectWealthUrl(prospectId)), sheetName) });
+  const template = () => protect({ name: blankName, save: () => saveLockedFile(api(getDownloadProspectWealthTemplateUrl(prospectId)), blankName) });
   return (
     <section className="rounded-2xl border border-line bg-white px-5 py-4" aria-labelledby="wealth-title">
+      {view.holders.length > 1 && <WealthHolderTabs view={view} chosen={holder} onChoose={setHolderAt} />}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 id="wealth-title" className="text-base font-bold">Source of income and wealth accumulation · {holder.name}</h3>
-          <p className="text-xs text-ink-muted">All figures in USD. Type in the yellow cells; the grey ones work themselves out.</p>
+          <p className="text-xs text-ink-muted">All figures in USD</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {aside}
           {editable && <Button size="sm" variant="secondary" onClick={template}><FileSpreadsheet aria-hidden="true" />Blank template</Button>}
           {editable && <UploadButton prospectId={prospectId} onSaved={saved} />}
-          <Button size="sm" variant="secondary" onClick={download}><Download aria-hidden="true" />Download Excel</Button>
+          <ReportMenu size="sm" excelOnly busy={null} problem={null} onPick={download} />
         </div>
       </div>
 
-      {view.holders.length > 1 && (
-        <div role="tablist" aria-label="Whose wealth" className="mt-3 flex flex-wrap gap-1">
-          {view.holders.map((one, i) => (
-            <button key={one.holderId} type="button" role="tab" aria-selected={one === holder} onClick={() => setHolderAt(i)}
-              className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium",
-                one === holder ? "border-primary-600 bg-primary-50 text-primary-700" : "border-line text-ink-soft hover:border-primary-200")}>
-              {one.name} · {one.primary ? "main" : "joint"}{one.periods.length === 0 ? " · not filled" : ""}
-            </button>
-          ))}
+      {/* Compliance's decision (8 Dec 2026): a reject's reason until the desk sends it again, an approval's remark. */}
+      {decisionOf(holder).decision && (
+        <div className={cn("mt-3 rounded-xl border px-4 py-2.5 text-sm", decisionOf(holder).decision === "REJECTED"
+          ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
+          <p><span className="font-semibold">{decisionOf(holder).decision === "REJECTED" ? "Rejected" : "Approved"} by Compliance</span>
+            {decisionOf(holder).decidedAt && <> · {formatDate(decisionOf(holder).decidedAt as string)}</>}
+            {decisionOf(holder).decidedBy && <> · {decisionOf(holder).decidedBy}</>}</p>
+          {decisionOf(holder).reason && <p className="whitespace-pre-line">{decisionOf(holder).reason}</p>}
         </div>
       )}
 

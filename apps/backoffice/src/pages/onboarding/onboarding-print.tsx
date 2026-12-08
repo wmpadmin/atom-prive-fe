@@ -3,6 +3,7 @@ import { jsPDF } from "jspdf";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { countries, countryName } from "../../lib/countries";
+import { saveLockedPaper, type PaperOf } from "../../lib/download";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
 import type { Address } from "@atomprive/api-client/backoffice";
 import {
@@ -126,8 +127,12 @@ const PAGES_AT_A_TIME = Math.floor(16_384 / (PAGE_HEIGHT * SCALE));
  * declaration (VI) and the leverage notice (VII), signed. The chosen answers are ticked and written on the paper's
  * lines. Laid out off screen, cut into A4 pages where the paper would turn over, and saved as pictures of those pages.
  */
-export function OnboardingPdf({ application, fileName, onDone, selfCertificationOnly = false }: {
-  application: FormApplication; fileName: string; onDone: (failed: boolean) => void;
+export function OnboardingPdf({ application, fileName, of, onDone, selfCertificationOnly = false }: {
+  application: FormApplication; fileName: string;
+  /** Whose paper it is, which says what the saved PDF opens with (4 Dec 2026): it is locked before it is saved. */
+  of: PaperOf;
+  /** Called once it is saved, or with why it could not be (a date of birth not on file, say). */
+  onDone: (problem?: unknown) => void;
   /** Only the self-certification, as the prospect's Agreement tab downloads it (25 Nov 2026, local only). */
   selfCertificationOnly?: boolean;
 }) {
@@ -185,10 +190,12 @@ export function OnboardingPdf({ application, fileName, onDone, selfCertification
             pdf.text(`Page ${page + 1} of ${pages}`, 196, 288, { align: "right" });
           }
         }
-        pdf.save(fileName);
-        onDone(false);
-      } catch {
-        if (!cancelled) onDone(true);
+        // Locked before it reaches the downloads, like every report (3 Dec 2026), with whose it is (4 Dec 2026).
+        await saveLockedPaper(pdf.output("blob"), fileName, of);
+        if (cancelled) return;
+        onDone();
+      } catch (caught) {
+        if (!cancelled) onDone(caught ?? new Error("The PDF could not be made. Try again."));
       }
     })();
     return () => {

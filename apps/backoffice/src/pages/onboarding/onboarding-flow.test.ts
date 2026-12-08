@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyHolder, HOLDER_STEPS, newApplication, oneQuestionnaireEach, reviewApplication, tidy, type FormApplication } from "./application";
-import { buildFlow, openingStep, shownHolders, type FlowStep } from "./onboarding-flow";
+import { buildFlow, formParts, openingStep, shownHolders, type FlowStep } from "./onboarding-flow";
 import { emptyRiskProfile, RISK_STEPS } from "./risk-profiling";
 
 const REVIEW = { id: "review", group: "Finish", label: "Review & submit", complete: false, fields: [] };
@@ -70,5 +70,32 @@ describe("the onboarding pop-up's order (24 Nov 2026, the approved mockup)", () 
     const flow = flowOf(application, [1]).map((step) => (
       step.id.startsWith("holder-0-") || step.id === "holder-1-name" ? { ...step, complete: true } : step));
     expect(openingStep(application, flow)).toBe("holder-1-name");
+  });
+});
+
+describe("every part open from the start (4 Dec 2026, the client: not locked in sequence)", () => {
+  it("lists every part in the form's order, each opening on its first step, with no question among them", () => {
+    const parts = formParts(flowOf(oneQuestionnaireEach(fromProspect()), [1]));
+    expect(parts.map((part) => part.group)).toEqual([
+      "Client 1", "Client 2", "Risk questionnaire 1", "Risk questionnaire 2", "Self-certification · Client 1",
+      "Self-certification · Client 2", "Joint account", "Finish",
+    ]);
+    expect(parts.map((part) => part.first.id)).toEqual([
+      "holder-0-name", "holder-1-name", "risk-0-knowledge", "risk-1-knowledge", "holdercert-0-identification",
+      "holdercert-1-identification", "signing", "review",
+    ]);
+  });
+
+  it("counts a part's steps still to fill, ticks it once all are in, and never ticks Review", () => {
+    const application = oneQuestionnaireEach(fromProspect(false));
+    // Client 1 filled in out of order: their contact details and PEP answer before the rest.
+    const flow = flowOf(application).map((step) => (
+      step.id.startsWith("risk-0-") || step.id === "holder-0-contact" || step.id === "holder-0-pep" ? { ...step, complete: true, fields: [] } : step));
+    const parts = formParts(flow);
+    const client = parts.find((part) => part.group === "Client 1");
+    expect(client).toMatchObject({ complete: false, toFill: flow.filter((step) => step.id.startsWith("holder-0-") && !step.complete).length });
+    expect(client?.toFill).toBeLessThan(HOLDER_STEPS.length);
+    expect(parts.find((part) => part.first.id === "risk-0-knowledge")).toMatchObject({ complete: true, toFill: 0 });
+    expect(parts.at(-1)).toMatchObject({ group: "Finish", complete: false, toFill: 0 });
   });
 });

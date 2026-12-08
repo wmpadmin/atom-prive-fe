@@ -8,7 +8,6 @@ import { useStaffUser } from "../../auth/session";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
-import { countryName } from "../../lib/countries";
 import { formatRelative } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
 import { PagedFooter } from "../../lib/paged-rows";
@@ -23,7 +22,38 @@ const STANDINGS = [
   { id: "APPROVED", label: "Approved" },
 ] as const;
 
-type Column = { id: string; label: string; nowrap?: boolean; cell: (row: ProspectReviewRow) => ReactNode };
+/** What a cell may open (8 Dec 2026): one holder's KYC file, from the row's status. */
+type Acts = { open: (row: ProspectReviewRow, holder: string | null) => void };
+
+type Column = { id: string; label: string; nowrap?: boolean; cell: (row: ProspectReviewRow, act: Acts) => ReactNode };
+
+/** One holder's papers with nothing on file (8 Dec 2026). Read by shape until the API client is next generated. */
+type HolderStill = { customerId: string; name: string; papers: string[]; wealth?: string | null };
+const stillOf = (row: ProspectReviewRow) => (row as ProspectReviewRow & { stillByHolder?: HolderStill[] }).stillByHolder ?? [];
+
+/**
+ * One status for the whole prospect, every holder's papers and wealth tables together (8 Dec 2026, the user): Pending
+ * while anything sent waits on Compliance, else Rejected while a paper's latest copy is turned down, else Approved; with
+ * the holder it is about, whose file it opens.
+ */
+function standingOf(row: ProspectReviewRow): { label: string; tone: "warning" | "danger" | "success"; holder: string | null } | null {
+  // Whose paper it is, read by shape until the API client is next generated.
+  const whose = (paper: ProspectReviewRow["papers"][number]) =>
+    (paper as { customerId?: string | null }).customerId ?? row.customerId ?? null;
+  const waiting = row.papers.find((paper) => paper.reviewState === "AWAITING_REVIEW");
+  if (waiting || row.wealthWaiting) return { label: "Pending", tone: "warning", holder: waiting ? whose(waiting) : row.customerId ?? null };
+  const latest = new Map<string, ProspectReviewRow["papers"][number]>();
+  for (const paper of row.papers) {
+    const was = latest.get(paper.title);
+    if (!was || (paper.sentAt ?? "") > (was.sentAt ?? "")) latest.set(paper.title, paper);
+  }
+  const back = [...latest.values()].find((paper) => paper.reviewState === "REJECTED" || paper.reviewState === "RE_UPLOAD_REQUESTED");
+  if (back) return { label: "Rejected", tone: "danger", holder: whose(back) };
+  // A wealth table Compliance rejected (8 Dec 2026), back with the desk.
+  const table = stillOf(row).find((one) => one.wealth === "Rejected");
+  if (table) return { label: "Rejected", tone: "danger", holder: table.customerId };
+  return row.papers.length > 0 ? { label: "Approved", tone: "success", holder: row.customerId ?? null } : null;
+}
 
 const state = (value: string) => value as keyof typeof reviewStateTones;
 
@@ -33,17 +63,25 @@ const FOLDED_NAMES = 2;
 /** One thing the prospect sent: each paper, and the wealth table while it waits. */
 type Sent = { title: string; reviewState: string; sentAt?: string | null };
 
+/** The wealth table's own state in the lists (8 Dec 2026): sent, not a paper awaiting review. */
+const WEALTH_SENT = "WEALTH_SENT";
+
 function sentBy(row: ProspectReviewRow): Sent[] {
   const papers: Sent[] = row.papers.map((paper) => ({ title: paper.title, reviewState: paper.reviewState, sentAt: paper.sentAt }));
-  return row.wealthWaiting ? [...papers, { title: "Wealth accumulation", reviewState: "AWAITING_REVIEW", sentAt: null }] : papers;
+  return row.wealthWaiting ? [...papers, { title: "Wealth table", reviewState: WEALTH_SENT, sentAt: null }] : papers;
 }
 
 /**
- * "+N more" (24 Nov 2026): every paper the prospect sent, with its state and when it came, in a small list floating over
- * the table, so the row keeps its height however many papers there are. Fixed to the page rather than to the cell, so the
- * table's own scrolling does not cut it off; closed by a press elsewhere, Escape or a scroll.
+ * A small list floating over the table (24 Nov 2026), so the row keeps its height however long the list is. Fixed to the
+ * page rather than to the cell, so the table's own scrolling does not cut it off; closed by a press elsewhere, Escape or
+ * a scroll. Opening it does not open the row.
  */
-function MorePapers({ sent, more }: { sent: Sent[]; more: number }) {
+function Floating({ trigger, triggerClass, label, children }: {
+  trigger: ReactNode;
+  triggerClass: string;
+  label: string;
+  children: ReactNode;
+}) {
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -68,32 +106,87 @@ function MorePapers({ sent, more }: { sent: Sent[]; more: number }) {
           const place = event.currentTarget.getBoundingClientRect();
           setAt((was) => (was ? null : { left: Math.min(place.left, window.innerWidth - 440), top: place.bottom + 6 }));
         }}
-        className="shrink-0 font-semibold whitespace-nowrap text-primary-700 hover:underline">
-        +{more} more
+        className={triggerClass}>
+        {trigger}
       </button>
       {at && createPortal(
-        <div ref={box} role="dialog" aria-label="Every paper sent" onClick={(event) => event.stopPropagation()}
+        <div ref={box} role="dialog" aria-label={label} onClick={(event) => event.stopPropagation()}
           style={{ left: Math.max(8, at.left), top: at.top }}
           className="fixed z-50 max-h-80 w-[26rem] overflow-y-auto rounded-xl border border-line bg-white p-3 shadow-lg">
-          <ul className="divide-y divide-line text-sm">
-            {sent.map((one, index) => (
-              <li key={`${one.title}-${index}`} className="flex items-center justify-between gap-3 py-1.5">
-                <span className="min-w-0 truncate font-medium text-ink-soft" title={one.title}>{one.title}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <Badge tone={reviewStateTones[state(one.reviewState)] ?? "info"}>
-                    {reviewStateLabels[state(one.reviewState)] ?? one.reviewState}
-                  </Badge>
-                  <span className="w-20 text-right text-xs whitespace-nowrap text-ink-muted tabular-nums">
-                    {one.sentAt ? formatRelative(one.sentAt) : "—"}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          {children}
         </div>,
         document.body,
       )}
     </>
+  );
+}
+
+/** "+N more" (24 Nov 2026): every paper the prospect sent, with its state and when it came. */
+function MorePapers({ sent, more }: { sent: Sent[]; more: number }) {
+  return (
+    <Floating trigger={`+${more} more`} label="Every paper sent"
+      triggerClass="shrink-0 font-semibold whitespace-nowrap text-primary-700 hover:underline">
+      <ul className="divide-y divide-line text-sm">
+        {sent.map((one, index) => (
+          <li key={`${one.title}-${index}`} className="flex items-center justify-between gap-3 py-1.5">
+            <span className="min-w-0 truncate font-medium text-ink-soft" title={one.title}>{one.title}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              {one.reviewState === WEALTH_SENT ? <Badge tone="info">Sent</Badge> : (
+                <Badge tone={reviewStateTones[state(one.reviewState)] ?? "info"}>
+                  {reviewStateLabels[state(one.reviewState)] ?? one.reviewState}
+                </Badge>
+              )}
+              <span className="w-20 text-right text-xs whitespace-nowrap text-ink-muted tabular-nums">
+                {one.sentAt ? formatRelative(one.sentAt) : "—"}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Floating>
+  );
+}
+
+/**
+ * Still to upload (8 Dec 2026): each holder with papers that have nothing on file, and how many; every joint holder owes
+ * the whole checklist of their own. The list floats over the table, holder by holder.
+ */
+function StillToUpload({ still }: { still: HolderStill[] }) {
+  // Each holder's own wealth table is owed too (8 Dec 2026): it comes first in their list.
+  const one = (holder: HolderStill, short: boolean) => {
+    const count = holder.papers.length;
+    const papers = count === 0 ? "" : short ? `${count}` : `${count} paper${count === 1 ? "" : "s"}`;
+    const wealth = holder.wealth ? (short ? "wealth" : "wealth table") : "";
+    return `${holder.name} · ${[papers, wealth].filter(Boolean).join(" + ")}`;
+  };
+  const said = still.length === 1 ? one(still[0], false) : still.map((holder) => one(holder, true)).join(", ");
+  return (
+    <Floating trigger={said} label="Papers still to upload"
+      triggerClass="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-800 underline decoration-dotted underline-offset-2 hover:bg-amber-100">
+      <div className="space-y-3">
+        {still.map((holder) => (
+          <div key={holder.customerId}>
+            <p className="flex justify-between text-2xs font-semibold tracking-wider text-ink-muted uppercase">
+              <span>Still to upload · {holder.name}</span><span className="tabular-nums">{holder.papers.length + (holder.wealth ? 1 : 0)}</span>
+            </p>
+            <ul className="mt-1 divide-y divide-line text-sm">
+              {holder.wealth && (
+                <li className="flex items-center justify-between gap-3 py-1.5">
+                  <span className="min-w-0 truncate font-medium text-ink-soft">Wealth table</span>
+                  <Badge tone="warning">{holder.wealth}</Badge>
+                </li>
+              )}
+              {holder.papers.map((title, index) => (
+                <li key={`${title}-${index}`} className="flex items-center justify-between gap-3 py-1.5">
+                  <span className="min-w-0 truncate font-medium text-ink-soft" title={title}>{title}</span>
+                  <Badge tone="warning">Not uploaded</Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Floating>
   );
 }
 
@@ -110,7 +203,7 @@ const MOVABLE: Column[] = [
       if (sent.length === 0) return <span className="text-ink-muted">Nothing sent yet</span>;
       const more = sent.length - FOLDED_NAMES;
       return (
-        <span className="flex max-w-xl items-center gap-1.5">
+        <span className="flex max-w-xs items-center gap-1.5 xl:max-w-sm">
           <span className="truncate font-semibold text-ink-soft">{sent.slice(0, FOLDED_NAMES).map((one) => one.title).join(", ")}</span>
           {more > 0 && <MorePapers sent={sent} more={more} />}
         </span>
@@ -120,23 +213,25 @@ const MOVABLE: Column[] = [
   {
     id: "review",
     label: "This paper",
-    cell: (row) => {
-      const sent = sentBy(row);
-      if (sent.length === 0) return <span className="text-ink-muted">Nothing to look at</span>;
-      // A count per state, the ones waiting on Compliance first.
-      const counts = new Map<string, number>();
-      for (const one of sent) counts.set(one.reviewState, (counts.get(one.reviewState) ?? 0) + 1);
-      const order = ["AWAITING_REVIEW", "RE_UPLOAD_REQUESTED", "REJECTED", "APPROVED"];
-      const states = [...counts.keys()].sort((x, y) => (order.indexOf(x) + 99) % 99 - (order.indexOf(y) + 99) % 99);
+    cell: (row, act) => {
+      // One status for every holder together (8 Dec 2026); it opens the holder it is about.
+      const stands = standingOf(row);
+      if (!stands) return <span className="text-ink-muted">Nothing to look at</span>;
       return (
-        <span className="flex flex-nowrap gap-1">
-          {states.map((one) => (
-            <Badge key={one} tone={reviewStateTones[state(one)] ?? "info"}>
-              {counts.get(one)} {(reviewStateLabels[state(one)] ?? one).toLowerCase()}
-            </Badge>
-          ))}
-        </span>
+        <button type="button" onClick={(event) => { event.stopPropagation(); act.open(row, stands.holder); }}
+          className="rounded-md hover:opacity-80">
+          <Badge tone={stands.tone}>{stands.label}</Badge>
+        </button>
       );
+    },
+  },
+  {
+    id: "still",
+    label: "Still to upload",
+    nowrap: true,
+    cell: (row) => {
+      const still = stillOf(row);
+      return still.length === 0 ? <span className="text-ink-muted">—</span> : <StillToUpload still={still} />;
     },
   },
   {
@@ -155,9 +250,9 @@ const MOVABLE: Column[] = [
 const documentsOf = (row: ProspectReviewRow) =>
   row.customerId ? `/kyc/${row.customerId}?from=queue` : `/prospective-clients/${row.prospectId}?tab=documents`;
 
+/** Under the name, only what kind of client (8 Dec 2026, the user: the name and its category, nothing more). */
 function who(row: ProspectReviewRow) {
-  return [row.clientType === "ENTITY" ? "Entity" : "Individual", row.country && countryName(row.country),
-    row.relationshipManager && `RM ${row.relationshipManager}`].filter(Boolean).join(" · ");
+  return row.clientType === "ENTITY" ? "Entity" : "Individual";
 }
 
 /**
@@ -175,6 +270,7 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
   // Compliance do not see a prospect's Agreement tab (24 Nov 2026), so for them the approved box only says what is next.
   const compliance = user.activeRole === "COMPLIANCE";
   const [deciding, setDeciding] = useState<ProspectReviewRow | null>(null);
+  const acts: Acts = { open: (row, holder) => void navigate(holder ? `/kyc/${holder}?from=queue` : documentsOf(row)) };
   const [typed, setTyped] = useState("");
   const [standing, setStanding] = useState("");
   const [page, setPage] = useState(0);
@@ -385,13 +481,13 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
                     <div className="flex items-center gap-3">
                       <Avatar name={row.fullName} />
                       <div className="min-w-0">
-                        <span className="block font-semibold">{row.fullName}</span>
+                        <span className="block font-semibold whitespace-nowrap">{row.fullName}</span>
                         <span className="block text-xs text-ink-muted">{who(row)}</span>
                       </div>
                     </div>
                   </td>
                   {shownColumns.map((column) => (
-                    <td key={column.id} className={cn("px-4 py-3", column.nowrap && "whitespace-nowrap")}>{column.cell(row)}</td>
+                    <td key={column.id} className={cn("px-4 py-3", column.nowrap && "whitespace-nowrap")}>{column.cell(row, acts)}</td>
                   ))}
                   <td className="py-3 pr-5 pl-4 text-right">
                     <span className="inline-flex items-center gap-0.5 text-sm font-semibold whitespace-nowrap text-primary-700">

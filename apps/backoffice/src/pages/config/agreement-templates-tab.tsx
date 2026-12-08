@@ -16,13 +16,13 @@ import {
   type AgreementTemplateDetail,
   type AgreementTemplateRow,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Badge, Button, Dialog, Field, TextInput, cn } from "@atomprive/ui";
+import { Alert, Badge, Button, Dialog, Field, TextInput, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
-import { openApiFile } from "../../lib/download";
+import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { formatDateTime } from "../../lib/labels";
 import { SelectClientDialog } from "./select-client-dialog";
 import type { PreviewClient } from "./preview-client";
@@ -74,6 +74,7 @@ export function AgreementTemplatesTab() {
 }
 
 function Editor({ id, mayChange }: { id: string; mayChange: boolean }) {
+  const protect = useProtectFile();
   const detail = useGetAgreementTemplate<AgreementTemplateDetail, ApiError>(id);
   const fields = useListAgreementFields<AgreementField[], ApiError>();
   const queryClient = useQueryClient();
@@ -217,7 +218,7 @@ function Editor({ id, mayChange }: { id: string; mayChange: boolean }) {
               </span>
               <span className="flex items-center gap-2">
                 {one.version === data.publishedVersion && <Badge tone="success">In use</Badge>}
-                <Button size="sm" variant="ghost" onClick={() => void openApiFile(api(getReadAgreementTemplateFileUrl(id, one.version)), one.fileName ?? `Client agreement v${one.version}.docx`)}>
+                <Button size="sm" variant="ghost" onClick={() => { const name = one.fileName ?? `Client agreement v${one.version}.docx`; protect({ name: lockedPaperName(name), save: () => saveLockedUpload(api(getReadAgreementTemplateFileUrl(id, one.version)), name) }); }}>
                   <Download aria-hidden="true" />{one.kind === "FILE" ? "Open file" : "Download Word"}
                 </Button>
                 {mayChange && one.version !== data.publishedVersion && (

@@ -11,7 +11,8 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { Send } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { FileViewer } from "../../components/file-viewer";
 import { useAfterCompliance } from "./compliance-review";
@@ -25,17 +26,22 @@ export const api = (url: string) => `/api${url.replace("/api", "")}`;
  * Each file says where it stands: not sent yet, with Compliance, approved, or rejected and why. Documents are added one at a time
  * with Add a document.
  */
-export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAdding = false }: {
+export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAdding = false, holderAt: chosenAt, onHolder }: {
   prospectId: string;
   mayChange: boolean;
   mayDecide: boolean;
   /** Opens Add a document straight away: the first one was asked for before the documents were set up. */
   startAdding?: boolean;
+  /** The holder's tab chosen, kept by the page when the history below follows it (8 Dec 2026). */
+  holderAt?: number;
+  onHolder?: (index: number) => void;
 }) {
   const documents = useGetProspectDocuments<DocumentsView, ApiError>(prospectId);
   const queryClient = useQueryClient();
   const after = useAfterCompliance(prospectId);
-  const [holderAt, setHolderAt] = useState(0);
+  const [ownAt, setOwnAt] = useState(0);
+  const holderAt = chosenAt ?? ownAt;
+  const setHolderAt = onHolder ?? setOwnAt;
   const [adding, setAdding] = useState(startAdding);
   const [sending, setSending] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
@@ -49,7 +55,8 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   };
   const holder = view.holders[Math.min(holderAt, view.holders.length - 1)];
   // Open until Compliance approve everything, or reject it (23 Nov 2026).
-  const closed = view.stage === "AGREEMENT_PENDING" || view.stage === "REJECTED" || view.stage === "ONBOARDED";
+  const closed = view.stage === "AGREEMENT_PENDING" || view.stage === "REJECTED" || view.stage === "ONBOARDED"
+    || (view.stage as string) === "ADMIN_REVIEW";
   const editable = mayChange && !closed;
   // Each document goes to Compliance on its own, from its row (23 Nov 2026).
   async function send(documentId: string) {
@@ -64,30 +71,50 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
     }
   }
 
+  // Every uploaded file not sent yet (4 Dec 2026): Send all to Compliance sends them in one go, the wealth table staying
+  // on its own tab. With several holders, only the chosen tab's holder's (8 Dec 2026).
+  const several = view.holders.length > 1;
+  const unsent = (several && holder ? [holder] : view.holders).flatMap((one) => one.papers.flatMap((paper) => paper.files))
+    .filter((file) => !file.sentAt && file.reviewState === "AWAITING_REVIEW").length;
+  async function sendAll() {
+    setProblem(undefined);
+    setSending("ALL");
+    try {
+      // documentsOnly and holderId are read by cast until the API client is next generated.
+      const only = several && holder ? { documentsOnly: true, holderId: holder.customerId } : { documentsOnly: true };
+      after(await sendProspectToCompliance(prospectId, only as Parameters<typeof sendProspectToCompliance>[1]));
+    } catch (caught) {
+      setProblem(toFormErrors(caught).form ?? "They couldn't be sent.");
+    } finally {
+      setSending(null);
+    }
+  }
+
+  // In the holder tabs' row when there are several holders (8 Dec 2026), beside the heading when there is one.
+  const sendAllButton = editable && unsent > 0 && (
+    <Button size="sm" disabled={sending !== null} onClick={() => void sendAll()}>
+      <Send aria-hidden="true" />
+      {sending === "ALL" ? "Sending…" : several && holder ? `Send ${holder.name}'s to Compliance (${unsent})` : `Send all to Compliance (${unsent})`}
+    </Button>
+  );
+
   return (
     <div className="space-y-4">
       {holder && (
         <section className="rounded-2xl border border-line bg-white px-5 py-4" aria-labelledby="kyc-papers-title">
+          {/* One tab per account holder (8 Dec 2026): the main holder first, then each joint holder, every one with the
+              whole checklist of their own, uploaded and sent from their own tab. */}
+          {view.holders.length > 1 && <HolderTabs holders={view.holders} chosen={holder} onChoose={setHolderAt} action={sendAllButton} />}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h3 id="kyc-papers-title" className="text-base font-bold">
                 Documents · {holder.name}
                 {!holder.entity && view.holders.length > 1 && (
-                  <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "primary holder" : "joint holder"}</span>
+                  <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "main holder" : "joint holder"}</span>
                 )}
               </h3>
-              {view.holders.length > 1 && (
-                <div role="tablist" aria-label="Whose documents" className="flex flex-wrap gap-1">
-                  {view.holders.map((one, i) => (
-                    <button key={one.customerId} type="button" role="tab" aria-selected={one === holder} onClick={() => setHolderAt(i)}
-                      className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium",
-                        one === holder ? "border-primary-600 bg-primary-50 text-primary-700" : "border-line text-ink-soft hover:border-primary-200")}>
-                      {one.name}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
+            {view.holders.length <= 1 && sendAllButton}
           </div>
           {/* A person's documents in the same design as an entity's (24 Nov 2026): the firm's sheet row by row, by
               section, each row with its availability, remark and files, uploaded and decided on the row. */}
@@ -100,7 +127,46 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
       )}
 
       {problem && <Alert tone="danger">{problem}</Alert>}
-      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} onClose={() => setViewing(null)} />}
+      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} of={{ prospectId }} onClose={() => setViewing(null)} />}
+    </div>
+  );
+}
+
+/**
+ * The holders of a shared account as tabs (8 Dec 2026), each with how many of the papers on their own list have a file:
+ * every paper but those asked for only after onboarding, a rejected file not counting.
+ */
+function HolderTabs({ holders, chosen, onChoose, action }: {
+  holders: HolderPapers[];
+  chosen: HolderPapers;
+  onChoose: (index: number) => void;
+  /** On the right of the tabs' row (8 Dec 2026): Send all to Compliance. */
+  action?: ReactNode;
+}) {
+  return (
+    <div className="-mx-5 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line px-5">
+      <div role="tablist" aria-label="Whose documents" className="flex flex-wrap">
+        {holders.map((one, i) => {
+          const owed = one.papers.filter((paper) => !paper.afterOnboarding);
+          const inHand = owed.filter((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")).length;
+          const on = one.customerId === chosen.customerId;
+          return (
+            <button key={one.customerId} type="button" role="tab" aria-selected={on} onClick={() => onChoose(i)}
+              className={cn("-mb-px border-b-[3px] px-4 pt-3 pb-2.5 text-left",
+                on ? "border-primary-600" : "border-transparent hover:border-line")}>
+              <span className={cn("block text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>{one.name}</span>
+              <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                {!one.entity && <span>{one.primary ? "main holder" : "joint holder"} ·</span>}
+                <span className={cn("rounded-md px-1.5 py-px font-semibold tabular-nums",
+                  inHand === owed.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+                  {inHand} of {owed.length} uploaded
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {action && <div className="ml-auto py-2">{action}</div>}
     </div>
   );
 }

@@ -26,9 +26,10 @@ import {
 } from "./application";
 import { annexSteps, companySteps, selfCertSteps } from "./entity-steps";
 import { holderCertSteps } from "./self-certification-steps";
+import { useLockedPaper } from "./locked-paper";
 import { OnboardingPdf } from "./onboarding-print";
 import { DOCUMENT_TITLE, ENTITY_DOCUMENT_TITLE } from "./print-wording";
-import { buildFlow, MOST_HOLDERS, openingStep, shownHolders, shownOwners, type FlowStep } from "./onboarding-flow";
+import { buildFlow, formParts, MOST_HOLDERS, openingStep, shownHolders, shownOwners, type FlowStep } from "./onboarding-flow";
 import { ApplicationSummary } from "./application-summary";
 import { categoryBeingEntered, categoryLabels } from "./case-category";
 import {
@@ -123,7 +124,7 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [justSaved, setJustSaved] = useState(false);
-  // The step whose Continue (or Submit) was pressed with required details still missing: it lists them until they're in.
+  // Review, once Submit was pressed with details still missing: it lists the steps until they're in.
   const [tried, setTried] = useState<string | null>(null);
 
   const review = useMemo(() => reviewApplication(application, managers), [application, managers]);
@@ -184,23 +185,17 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
     body.current?.scrollTo({ top: 0 });
   }
 
-  /**
-   * Continue is always there to press. With a required detail missing it stays on the step, marks every missing field
-   * and lists them at the top; with everything in, it moves on.
-   */
   const nextId = () => steps[index + 1]?.id ?? REVIEW.id;
   const previousId = () => steps[index - 1]?.id ?? steps[0]?.id ?? "client";
 
+  /**
+   * Next always moves on (4 Dec 2026, the client: "all steps should be open from the start, not locked in sequence",
+   * to fill in what is known and the rest later). A step left with something missing keeps it marked, so its empty
+   * fields show when the step is opened again; Submit is what still needs everything.
+   */
   function proceed() {
-    if (current.complete) {
-      goTo(nextId());
-      return;
-    }
-    setTouched((seen) => new Set([...seen, ...current.fields]));
-    setTried(current.id);
-    body.current?.scrollTo({ top: 0, behavior: "smooth" });
-    // The first field still missing takes the focus, once its error is drawn.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus({ preventScroll: true }));
+    if (!current.complete) setTouched((seen) => new Set([...seen, ...current.fields]));
+    goTo(nextId());
   }
 
   function trySubmit() {
@@ -211,7 +206,6 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
     setTried(REVIEW.id);
     body.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
-  const missingHere = tried === current.id ? current.fields.map((key) => review.problems[key]).filter(Boolean) : [];
   const unfinished = tried === REVIEW.id && current.id === REVIEW.id ? review.steps.filter((step) => !step.complete) : [];
   const firstToFinish = () => steps.find((step) => !step.complete && !step.question)?.id ?? REVIEW.id;
 
@@ -426,26 +420,18 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
     : entity ? application.entity.legalName?.trim() || "the entity"
       : application.riskProfiles[Number(riskText)]?.filledInFor?.trim() || null;
 
-  // The form is filled in order: a step opens once every step before it is complete. "Review & submit" is never
-  // complete, so once the real steps are done everything can be reached.
-  const firstUnfinished = steps.findIndex((step) => !step.complete);
-  const openUpTo = firstUnfinished === -1 ? steps.length - 1 : firstUnfinished;
-  // The bar along the top is the steps of this part of the form: this client's ten, a questionnaire's five or six,
-  // or the one step of the rest. A question between parts has none.
-  const ofGroup = steps.map((step, position) => ({ step, position })).filter(({ step }) => step.group === current.group && !step.question);
-  const inGroup = ofGroup.findIndex(({ step }) => step.id === current.id) + 1;
+  // Every step is open from the start (4 Dec 2026, the client: "not locked in sequence"). The bar is the steps of this
+  // part of the form: this client's ten, a questionnaire's five or six, or the one step of the rest. A question between
+  // parts has none.
+  const ofGroup = steps.filter((step) => step.group === current.group && !step.question);
+  const inGroup = ofGroup.findIndex((step) => step.id === current.id) + 1;
+  const doneInGroup = ofGroup.filter((step) => step.complete).length;
   const names = application.clientType === "ENTITY"
     ? application.entity.legalName?.trim() || "New entity"
     : shown.map((at) => application.holders[at]?.fullName?.trim()).filter(Boolean).join(" & ") || "New client";
-  // What has been gone through, a chip for each part before this one: Client 1 · Asha Verma ✓ → …
-  const trail: { group: string; label: string; complete: boolean }[] = [];
-  for (const step of steps.slice(0, index)) {
-    if (step.group === current.group) continue;
-    const last = trail.at(-1);
-    if (last?.group === step.group) {
-      last.complete &&= step.complete;
-      continue;
-    }
+  const documentName = `${entity ? ENTITY_DOCUMENT_TITLE : DOCUMENT_TITLE} - ${names}.pdf`;
+  // Every part of the form along the top, each opened with a click (4 Dec 2026): Client 1 · Asha Verma ✓, …
+  const partLabel = (step: FlowStep) => {
     const client = /^Client (\d+)/.exec(step.group)?.[1];
     const owner = /^Beneficial owner (\d+)/.exec(step.group)?.[1];
     const controller = /^cp-(\d+)-/.exec(step.id)?.[1];
@@ -460,14 +446,29 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
               : step.group.startsWith("Company") ? `Company · ${application.entity.legalName?.trim() || ""}`
                 : step.group.startsWith("Self-certification") ? "Self-certification"
                   : step.label;
-    trail.push({ group: step.group, label, complete: step.complete });
-  }
+    // A part whose person has no name yet reads "Client 2", not "Client 2 · ".
+    return label.replace(/ · $/, "");
+  };
+  const parts = formParts(steps);
 
-  // "Download document" (24 Nov 2026): the form as the firm's paper has it, saved as a PDF named after the client.
-  const [downloading, setDownloading] = useState(false);
-  function downloaded(failed: boolean) {
-    setDownloading(false);
-    if (failed) setFormError("Couldn't make the PDF. Try again.");
+  // "Download document" (24 Nov 2026): the form as the firm's paper has it, saved as a PDF named after the client,
+  // locked (3 Dec 2026) with Client 1's own password, their date of birth or the entity's trade licence number, read
+  // from the saved form (4 Dec 2026). So what was typed since the last save is saved first; a refusal says why.
+  const paper = useLockedPaper();
+  async function downloadDocument() {
+    setFormError(undefined);
+    let id = caseId;
+    if (!id || dirty) {
+      try {
+        const detail = await persist();
+        id = detail.summary.id;
+        onSaved(detail, false);
+      } catch (caught) {
+        showServerErrors(caught, "The draft couldn't be saved, so the document wasn't made. Try again.");
+        return;
+      }
+    }
+    paper.print(documentName, { caseId: id });
   }
 
   // The page behind stays where it is while the pop-up is open, and Escape closes it as the cross does.
@@ -513,36 +514,48 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
             </div>
           </div>
 
-          {trail.length > 0 && (
-            <ol className="mt-4 flex flex-wrap items-center gap-1.5 text-xs" aria-label="Done so far">
-              {trail.map((part) => (
-                <li key={part.group} className="flex items-center gap-1.5">
-                  <span className={cn("rounded-full border px-2.5 py-1", part.complete ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-line bg-white text-ink-muted")}>
-                    {part.label}{part.complete && " ✓"}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300">→</span>
+          {/* Every part, open from the start (4 Dec 2026): a click opens its first step, filled in or not. */}
+          <ol className="mt-4 flex flex-wrap items-center gap-1.5 text-xs" aria-label="Parts of the form">
+            {parts.map((part) => {
+              const here = part.group === current.group;
+              const label = partLabel(part.first);
+              return (
+                <li key={part.group}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(part.first.id)}
+                    aria-current={here ? "step" : undefined}
+                    title={`${label}${part.complete ? " (complete)" : part.toFill > 0 ? ` (${part.toFill} ${part.toFill === 1 ? "step" : "steps"} to fill)` : ""}`}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors",
+                      here ? "border-primary-600 bg-primary-600 font-semibold text-on-accent"
+                        : part.complete ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-500"
+                          : "border-line bg-white text-ink-muted hover:border-primary-600 hover:text-ink",
+                    )}
+                  >
+                    {label}{part.complete && !here && " ✓"}
+                    {!here && !part.complete && part.toFill > 0 && <span className="text-3xs opacity-70">{part.toFill} to fill</span>}
+                  </button>
                 </li>
-              ))}
-              <li><span className="rounded-full bg-primary-600 px-2.5 py-1 font-semibold text-on-accent">{current.group}</span></li>
-            </ol>
-          )}
+              );
+            })}
+          </ol>
           {!current.question && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            {/* Any step opens with a click, whatever is still missing before it (4 Dec 2026). */}
             <ol className="flex flex-wrap gap-1.5" aria-label={`${current.group}: steps`}>
-              {ofGroup.map(({ step, position }) => {
+              {ofGroup.map((step) => {
                 const here = step.id === current.id;
-                const locked = position > openUpTo && !here;
                 return (
                   <li key={step.id}>
                     <button
                       type="button"
-                      disabled={locked}
                       onClick={() => goTo(step.id)}
-                      title={`${step.label}${step.skipped ? " (skipped)" : step.complete ? " (complete)" : locked ? " (finish the steps before it first)" : ""}`}
+                      title={`${step.label}${step.skipped ? " (skipped)" : step.complete ? " (complete)" : step.id === REVIEW.id ? "" : " (not complete yet)"}`}
                       aria-current={here ? "step" : undefined}
                       className={cn(
-                        "block h-1.5 w-9 rounded-full transition-colors disabled:cursor-not-allowed",
-                        here ? "bg-primary-600" : step.skipped ? "bg-slate-300" : step.complete ? "bg-emerald-500" : "bg-slate-200",
+                        "block h-1.5 w-9 rounded-full transition-colors",
+                        here ? "bg-primary-600" : step.skipped ? "bg-slate-300" : step.complete ? "bg-emerald-500" : "bg-slate-200 hover:bg-slate-300",
                       )}
                     >
                       <span className="sr-only">{step.label}</span>
@@ -552,7 +565,7 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
               })}
             </ol>
             <p className="text-xs font-semibold tracking-wider text-ink-muted uppercase">
-              Step {inGroup} of {ofGroup.length}
+              Step {inGroup} of {ofGroup.length}{current.id !== REVIEW.id && ` · ${doneInGroup} complete`}
             </p>
           </div>
           )}
@@ -573,14 +586,6 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
         {/* Labels as the design has them, in sentence case, on every step of this form and nowhere else. */}
         <div ref={body} key={current.id} className={cn("min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pt-4 pb-1 sm:px-8", SENTENCE_LABELS)}>
           {formError && <Alert tone="danger">{formError}</Alert>}
-          {missingHere.length > 0 && (
-            <Alert tone="danger">
-              <p className="font-semibold">Fill in {missingHere.length === 1 ? "this required detail" : `these ${missingHere.length} required details`} to continue:</p>
-              <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
-                {missingHere.map((message) => <li key={message}>{message}</li>)}
-              </ul>
-            </Alert>
-          )}
           {unfinished.length > 0 && (
             <Alert tone="danger">
               <p className="font-semibold">Some steps still need details before this can be submitted:</p>
@@ -643,10 +648,17 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
                 </>
               )}
             </span>
+            {/* Said, never in the way (4 Dec 2026): what is known is filled in now, the rest later. */}
+            {!current.question && current.id !== REVIEW.id && current.fields.length > 0 && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+                {current.fields.length === 1 ? "1 required detail here is still empty. You can come back to it."
+                  : `${current.fields.length} required details here are still empty. You can come back to them.`}
+              </span>
+            )}
             {current.id === "review" && (
-              <Button variant="secondary" className="rounded-full" onClick={() => { setFormError(undefined); setDownloading(true); }} disabled={downloading}>
+              <Button variant="secondary" className="rounded-full" onClick={() => void downloadDocument()} disabled={paper.pending !== null || busy}>
                 <Download aria-hidden="true" />
-                {downloading ? "Preparing PDF…" : "Download document"}
+                {paper.pending ? "Preparing PDF…" : "Download document"}
               </Button>
             )}
             <Button variant="secondary" className="rounded-full" onClick={() => void saveDraft()} disabled={busy}>
@@ -667,7 +679,7 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
         </footer>
       </section>
 
-      {downloading && <OnboardingPdf application={application} fileName={`${entity ? ENTITY_DOCUMENT_TITLE : DOCUMENT_TITLE} - ${names}.pdf`} onDone={downloaded} />}
+      {paper.pending && <OnboardingPdf application={application} fileName={paper.pending.fileName} of={paper.pending.of} onDone={paper.pending.settle} />}
 
       <ConfirmDialog
         open={blocker.state === "blocked" && leaveFailed !== undefined}
