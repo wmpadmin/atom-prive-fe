@@ -1,4 +1,4 @@
-import { ApiError } from "@atomprive/api-client";
+import { ApiError, http } from "@atomprive/api-client";
 import {
   addClientCallNote,
   addProspectCallNote,
@@ -16,19 +16,21 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { SignaturePad } from "@atomprive/forms/signature-pad";
 import { Alert, Button, Dialog, Field, SelectInput, TextArea, TextInput, cn } from "@atomprive/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { SignedLine, SigningAs } from "../../components/signature";
+import { addedBefore, lineOf, namesIn } from "./who-else";
+import { WhoElsePicker } from "./who-else-picker";
 
 /**
  * Call notes (22 Nov 2026): every time the relationship manager reaches a prospect or a client, in any way, a note of
- * it. Since 25 Nov 2026 they are one history, oldest first, each new note added at the end: signed as it is added by
- * whoever writes it, RM or Operations, with the role they wrote it in, and never changed after. Notes from before that
- * still waiting on a signature or a review finish as they started. Kept on a prospect's page and on a client's file; a
- * prospect's notes are read on the client they became as well.
+ * it. Since 25 Nov 2026 they are one history, the last written on top since 8 Dec 2026 (the user: "LIFO") with the box
+ * for the next note above it: signed as it is added by whoever writes it, RM or Operations, with the role they wrote it
+ * in, and never changed after. Notes from before that still waiting on a signature or a review finish as they started.
+ * Kept on a prospect's page and on a client's file; a prospect's notes are read on the client they became as well.
  */
 
 export const MODES: Record<CallNoteRequestMode, string> = {
@@ -79,14 +81,17 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
     }
   };
 
-  const rows = notes.data ?? [];
+  // Last in, first out (8 Dec 2026): the note written last on top, whatever day it is about.
+  const rows = [...(notes.data ?? [])].sort((x, y) => y.writtenAt.localeCompare(x.writtenAt));
   return (
     <section className="space-y-4">
       <p className="max-w-3xl text-sm text-ink-muted">
-        Every contact with them, oldest first. Each note is signed by whoever adds it, with their role; only they can edit it
-        after, and the wording it had before is kept on the note.
+        Every contact with them, the last written first. Each note is signed by whoever adds it, with their role; only they
+        can edit it after, and the wording it had before is kept on the note.
       </p>
       {problem && <Alert tone="danger">{problem}</Alert>}
+      {/* The next note, above the history (8 Dec 2026), where it will show once added. */}
+      {mayWrite && <NoteForm key={adding} subject={props} earlier={rows} onDone={() => { setAdding((n) => n + 1); refresh(); }} />}
       {notes.isError && <p className="text-sm text-red-700">The call notes couldn't be loaded.</p>}
       {notes.data && rows.length === 0 && (
         <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted">No call notes yet.</p>
@@ -99,7 +104,7 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
               <span aria-hidden="true" className={cn("absolute top-5 -left-[25px] size-3 rounded-full border-[3px] bg-white",
                 one.signedAs === "OPERATIONS" ? "border-teal-600" : "border-primary-600")} />
               {writing?.id === one.id ? (
-                <NoteForm subject={props} editing={one} onDone={() => { setWriting(null); refresh(); }} onCancel={() => setWriting(null)} />
+                <NoteForm subject={props} earlier={rows} editing={one} onDone={() => { setWriting(null); refresh(); }} onCancel={() => setWriting(null)} />
               ) : (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -146,8 +151,6 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
           ))}
         </ol>
       )}
-      {/* The next note, added at the end of the history. */}
-      {mayWrite && <NoteForm key={adding} subject={props} onDone={() => { setAdding((n) => n + 1); refresh(); }} />}
       {vetting && <VetDialog one={vetting} onClose={() => setVetting(null)} onDone={() => { setVetting(null); refresh(); }} />}
       {signing && <SignDialog one={signing} onClose={() => setSigning(null)} onDone={() => { setSigning(null); refresh(); }} />}
     </section>
@@ -238,8 +241,10 @@ export function SignOffTrail({ one }: { one: CallNoteRow }) {
 }
 
 /** A new note, signed as it is added (25 Nov 2026); or a note from before that, still a draft or sent back, changed. */
-function NoteForm({ subject, editing, onDone, onCancel }: {
+function NoteForm({ subject, earlier, editing, onDone, onCancel }: {
   subject: Subject;
+  /** This client's notes, for the names added on them before. */
+  earlier: CallNoteRow[];
   editing?: CallNoteRow;
   onDone: () => void;
   onCancel?: () => void;
@@ -247,17 +252,24 @@ function NoteForm({ subject, editing, onDone, onCancel }: {
   const [on, setOn] = useState(editing?.happenedOn ?? today());
   const [mode, setMode] = useState<CallNoteRequestMode>((editing?.mode as CallNoteRequestMode) ?? "IN_PERSON");
   const [place, setPlace] = useState(editing?.place ?? "");
-  const [attendees, setAttendees] = useState(editing?.attendees ?? "");
+  const [attendees, setAttendees] = useState<string[]>(() => namesIn(editing?.attendees));
   const [discussion, setDiscussion] = useState(editing?.discussion ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string>();
   const [saving, setSaving] = useState(false);
 
   const me = useStaffUser();
+  // Every active member of staff (8 Dec 2026), the writer left out: they are there anyway.
+  const staff = useQuery({
+    queryKey: ["call-notes", "staff"],
+    queryFn: () => http<{ id: string; fullName: string }[]>("/api/backoffice/call-notes/staff"),
+    staleTime: 5 * 60_000,
+  });
+  const staffNames = (staff.data ?? []).filter((one) => one.id !== me.id).map((one) => one.fullName);
   async function save() {
     setErrors({});
     setProblem(undefined);
-    const body: CallNoteRequest = { happenedOn: on, mode, place: place.trim() || null, attendees: attendees.trim() || null, discussion };
+    const body: CallNoteRequest = { happenedOn: on, mode, place: place.trim() || null, attendees: lineOf(attendees) || null, discussion };
     setSaving(true);
     try {
       if (editing) await changeCallNote(editing.id, body);
@@ -295,8 +307,9 @@ function NoteForm({ subject, editing, onDone, onCancel }: {
         <Field id="note-place" label="Where (place)" hint="The office, the client's home, a café — or the call" error={errors.place}>
           <TextInput id="note-place" value={place} maxLength={300} onChange={(event) => setPlace(event.target.value)} />
         </Field>
-        <Field id="note-attendees" label="Who else was there" hint="Anybody besides the RM, from the firm or theirs" error={errors.attendees}>
-          <TextInput id="note-attendees" value={attendees} maxLength={1000} onChange={(event) => setAttendees(event.target.value)} />
+        <Field id="note-attendees" label="Who else was there" error={errors.attendees}>
+          <WhoElsePicker id="note-attendees" staff={staffNames} loading={staff.isPending} value={attendees} onChange={setAttendees}
+            added={addedBefore(earlier, (staff.data ?? []).map((one) => one.fullName))} invalid={Boolean(errors.attendees)} />
         </Field>
       </div>
       <Field id="note-discussion" label="What was discussed" required error={errors.discussion}>

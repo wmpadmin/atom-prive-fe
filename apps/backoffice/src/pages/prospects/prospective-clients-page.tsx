@@ -50,7 +50,6 @@ const COLUMNS = [
   { id: "source", label: "Source" },
   { id: "assigned", label: "Assigned to" },
   { id: "operations", label: "Operations" },
-  { id: "meeting", label: "Meeting" },
   { id: "next", label: "Next follow up" },
   { id: "status", label: "Status" },
   { id: "documents", label: "Documents" },
@@ -262,7 +261,6 @@ export function ProspectiveClientsPage() {
             {show("source") && <th scope="col" className="px-4 py-3 text-left font-semibold">Source</th>}
             {show("assigned") && <th scope="col" className="px-4 py-3 text-left font-semibold">Assigned to</th>}
             {show("operations") && <th scope="col" className="px-4 py-3 text-left font-semibold">Operations</th>}
-            {show("meeting") && <th scope="col" className="px-4 py-3 text-left font-semibold">Meeting</th>}
             {show("next") && <th scope="col" className="px-4 py-3 text-left font-semibold">Next follow up</th>}
             {show("status") && <th scope="col" className="px-4 py-3 text-left font-semibold">Status</th>}
             {show("documents") && <th scope="col" className="px-4 py-3 text-left font-semibold">Documents</th>}
@@ -328,15 +326,6 @@ export function ProspectiveClientsPage() {
               <td className="px-4 py-3">
                 <StaffWithName people={operationsOn(row.id)} desk="Operations people"
                   empty={{ label: "Not assigned", title: "No Operations person yet" }} />
-              </td>
-            )}
-            {show("meeting") && (
-              <td className="px-4 py-3 whitespace-nowrap">
-                {row.meetingStage === "PLANNED" ? (
-                  <span className="text-amber-800">{row.plannedMeetingAt ? `Meeting ${formatDate(row.plannedMeetingAt)}` : "To arrange"}</span>
-                ) : row.meetingStage === "MET" ? (
-                  <span className="text-emerald-700">Met{row.metOn ? ` ${formatDate(row.metOn)}` : ""}</span>
-                ) : <span className="text-ink-muted">—</span>}
               </td>
             )}
             {show("next") && (

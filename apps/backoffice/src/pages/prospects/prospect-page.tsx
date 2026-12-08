@@ -10,7 +10,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { countryName } from "../../lib/countries";
 import { formatDateTime } from "../../lib/labels";
-import { MetDialog, PlanDialog, ProspectPipeline } from "./next-step";
+import { ProspectPipeline } from "./next-step";
 import { JustSavedDialog, OpenStepDialog, type JustSaved } from "./next-step-popup";
 import { openStepFor } from "./next-step-for";
 import { AssignOperationsDialog } from "../clients/assign-operations-dialog";
@@ -60,11 +60,9 @@ export function ProspectPage() {
   // back and forward, or reloading, doesn't show it again.
   const navigate = useNavigate();
   const [justSaved, setJustSaved] = useState<JustSaved | null>(() => (location.state as { added?: JustSaved } | null)?.added ?? null);
-  const [planning, setPlanning] = useState(false);
   // The opener's own next step, each time the prospect is opened (4 Dec 2026), unless it was just added.
   const opsOn = useOperationsAssigned({ prospectIds: [id] }, Boolean(id));
   const [stepClosed, setStepClosed] = useState(false);
-  const [meeting, setMeeting] = useState(false);
   const [assigningOps, setAssigningOps] = useState(false);
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -224,15 +222,15 @@ export function ProspectPage() {
       )}
       {justSaved && (
         <JustSavedDialog name={row.fullName} saved={justSaved} mayChange={detail.mayChange}
-          onClose={() => setJustSaved(null)}
+          // Closing it closes the opener's next step too (8 Dec 2026): the same step, not said twice.
+          onClose={() => { setJustSaved(null); setStepClosed(true); }}
           onNext={() => {
             setJustSaved(null);
+            setStepClosed(true);
             if (justSaved === "DRAFT") setEditing(true);
-            else setPlanning(true);
+            else setTab("documents");
           }} />
       )}
-      {planning && <PlanDialog detail={detail} onClose={() => setPlanning(false)} />}
-      {meeting && <MetDialog detail={detail} onClose={() => setMeeting(false)} />}
       {(() => {
         const step = justSaved || stepClosed ? null : openStepFor({
           prospect: row, mayChange: detail.mayChange, me: user.id, role: user.activeRole,
@@ -244,8 +242,6 @@ export function ProspectPage() {
             onRun={(run) => {
               setStepClosed(true);
               if (run === "ASSIGN_OPS") setAssigningOps(true);
-              else if (run === "PLAN_MEETING") setPlanning(true);
-              else if (run === "MET") setMeeting(true);
               else if (run === "DOCUMENTS") setTab("documents");
               else if (run === "AGREEMENT") setTab("agreement");
               else void navigate("/kyc");
