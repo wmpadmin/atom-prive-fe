@@ -4,16 +4,18 @@ import {
   getDownloadProspectWealthUrl,
   getGetProspectQueryKey,
   convertProspect,
+  copyWealthFromHolder,
   getGetProspectDocumentsQueryKey,
   getGetProspectWealthQueryKey,
   sendProspectToCompliance,
   uploadProspectWealth,
   useGetProspectWealth,
+  type HolderWealth,
   type WealthView,
 } from "@atomprive/api-client/backoffice";
 import { Button, Dialog, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, Save, Send, Upload } from "lucide-react";
+import { Copy, FileSpreadsheet, Save, Send, Upload } from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { saveLockedFile } from "../../lib/download";
@@ -32,13 +34,15 @@ const api = (url: string) => `/api${url.replace("/api", "")}`;
  * savings and net worth are worked out on the server with the corrected formulas. It goes to Compliance from here,
  * who check it as proof of the source of funds.
  */
-export function ProspectWealth({ prospectId, prospectName, mayChange }: { prospectId: string; prospectName?: string; mayChange: boolean }) {
+export function ProspectWealth({ prospectId, prospectName }: { prospectId: string; prospectName?: string }) {
   const wealth = useGetProspectWealth<WealthView, ApiError>(prospectId);
   const queryClient = useQueryClient();
   const view = wealth.data;
   if (wealth.isError) return <p className="text-sm text-red-700">The wealth accumulation couldn't be loaded.</p>;
   if (!view) return <p className="text-sm text-ink-muted">Loading the wealth accumulation…</p>;
-  // Open from the day the prospect is added until Compliance approve it (23 Nov 2026).
+  // Open from the day the prospect is added until Compliance approve it (23 Nov 2026), to a role the permission
+  // matrix's Wealth accumulation sheet line gives Full access (8 Dec 2026).
+  const mayChange = view.mayFill;
   const editable = mayChange && view.editable;
   const refresh = (next: WealthView) => {
     queryClient.setQueryData(getGetProspectWealthQueryKey(prospectId), next);
@@ -186,6 +190,7 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {aside}
+          {editable && view.holders.length > 1 && <CopyFrom prospectId={prospectId} view={view} holder={holder} onSaved={saved} />}
           {editable && <Button size="sm" variant="secondary" onClick={template}><FileSpreadsheet aria-hidden="true" />Blank template</Button>}
           {editable && <UploadButton prospectId={prospectId} onSaved={saved} />}
           <ReportMenu size="sm" excelOnly busy={null} problem={null} onPick={download} />
@@ -249,10 +254,66 @@ function Stat({ label, value, strong, warn }: { label: string; value: number; st
 
 
 /**
+ * Copy from (8 Dec 2026, the client): another holder's table, brief profile and note copied onto this holder's, in
+ * place of what they had, once asked; after that each is changed on its own.
+ */
+function CopyFrom({ prospectId, view, holder, onSaved }: {
+  prospectId: string;
+  view: WealthView;
+  holder: HolderWealth;
+  onSaved: (next: WealthView) => void;
+}) {
+  const sources = view.holders.filter((one) => one.holderId !== holder.holderId);
+  const [chosen, setChosen] = useState<string>();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const from = sources.find((one) => one.holderId === chosen) ?? sources.find((one) => one.primary) ?? sources[0];
+  if (!from) return null;
+  const labelOf = (one: HolderWealth) => `${one.name} (${one.primary ? "main holder" : "joint holder"})`;
+  async function copy() {
+    if (!from) return;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      onSaved(await copyWealthFromHolder(prospectId, holder.holderId, { fromHolderId: from.holderId }));
+      setAsking(false);
+    } catch (caught) {
+      const said = toFormErrors(caught);
+      setProblem(said.form ?? (Object.values(said.fields).join(" ") || "The table couldn't be copied."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <select aria-label={`Copy ${holder.name}'s table from`} value={from.holderId} onChange={(event) => setChosen(event.target.value)}
+        className="h-8 rounded-lg border border-line bg-white px-2 text-sm text-ink">
+        {sources.map((one) => <option key={one.holderId} value={one.holderId}>{labelOf(one)}</option>)}
+      </select>
+      <Button size="sm" variant="secondary" onClick={() => { setProblem(undefined); setAsking(true); }}>
+        <Copy aria-hidden="true" />Copy from
+      </Button>
+      {asking && (
+        <Dialog open onClose={() => setAsking(false)} title={`Copy ${from.name}'s table to ${holder.name}?`}
+          description={`${from.name}'s periods, brief profile and note are copied in, in place of ${holder.name}'s. After that each table is changed on its own.`}>
+          {problem && <p className="text-sm text-red-700">{problem}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAsking(false)}>Cancel</Button>
+            <Button disabled={busy} onClick={() => void copy()}><Copy aria-hidden="true" />{busy ? "Copying…" : "Copy"}</Button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/**
  * The template filled in by hand, uploaded: each holder's sheet with anything on it replaces what they had. Every
  * problem comes back naming its sheet and row, and nothing is saved until the file reads cleanly.
  */
-function UploadButton({ prospectId, onSaved }: { prospectId: string; onSaved: (next: WealthView) => void }) {
+/** Upload filled template: every holder's sheet in the file fills that holder's table. Also on Documents (8 Dec 2026). */
+export function UploadButton({ prospectId, onSaved }: { prospectId: string; onSaved: (next: WealthView) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();

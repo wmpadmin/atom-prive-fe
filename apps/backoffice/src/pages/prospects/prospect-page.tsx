@@ -8,6 +8,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
+import { mayOpenScreen } from "../../lib/screen-access";
+import { WEALTH_SHEET } from "./wealth-and-agreement";
 import { countryName } from "../../lib/countries";
 import { formatDateTime } from "../../lib/labels";
 import { ProspectPipeline } from "./next-step";
@@ -96,9 +98,10 @@ export function ProspectPage() {
     ...(!entity ? [{ id: "holders" as const, label: "Account holders", icon: Users }] : []),
     // Filled in bit by bit from the day they are added (23 Nov 2026), on screen or from the Excel template.
     // Uploaded and sent to Compliance from the day they are added (23 Nov 2026).
+    // The Wealth tab follows the permission matrix's Wealth accumulation sheet line (8 Dec 2026): hidden at No access.
     ...(!compliance ? [
       { id: "documents" as const, label: "Documents", icon: FolderOpen },
-      { id: "wealth" as const, label: "Wealth", icon: Landmark },
+      ...(mayOpenScreen(user, WEALTH_SHEET) ? [{ id: "wealth" as const, label: "Wealth", icon: Landmark }] : []),
     ] : []),
     // Meetings and Activity log were taken off (25 Nov 2026): each contact is on Call notes.
     { id: "call-notes", label: "Call notes", icon: NotebookPen },
@@ -209,7 +212,7 @@ export function ProspectPage() {
         {current === "people" && <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />}
         {current === "documents" && <ProspectDocumentsTab detail={detail} />}
         {current === "agreement" && <ProspectAgreement prospectId={row.id} entity={entity} />}
-        {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} mayChange={detail.mayChange} />}
+        {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} />}
         {current === "call-notes" && <CallNotes prospectId={row.id} mayWrite={detail.mayChange && !draft} />}
         {current === "email" && <EmailBox detail={detail} />}
       </section>

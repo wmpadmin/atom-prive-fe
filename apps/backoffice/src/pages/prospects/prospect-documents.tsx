@@ -129,7 +129,7 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
             mayDecide={mayDecide && !closed} sending={sending} onSend={(id) => void send(id)} onChanged={refresh}
             extra={extra && (
               <WealthAndAgreementSection prospectId={prospectId} name={main?.name ?? holder.name} entity={Boolean(main?.entity)}
-                holder={holder} wealth={extra.wealth} agreement={extra.agreement} agreementTab={!compliance} />
+                holder={holder} wealth={extra.wealth} agreement={extra.agreement} agreementTab={!compliance} mayFill={editable} />
             )} />
         </section>
       )}

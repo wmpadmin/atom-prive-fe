@@ -75,9 +75,14 @@ export function useWealthAndAgreement(prospectId: string | null | undefined) {
   const on = Boolean(prospectId);
   const wealth = useGetProspectWealth<WealthView, ApiError>(prospectId ?? "", { query: { enabled: on, retry: false } });
   const agreement = useGetProspectAgreement<AgreementView, ApiError>(prospectId ?? "", { query: { enabled: on, retry: false } });
-  if (!on || !wealth.data || !agreement.data) return null;
-  return { wealth: wealth.data, agreement: agreement.data };
+  // A role the permission matrix keeps off the wealth sheet (8 Dec 2026) still sees the agreement.
+  const wealthDone = Boolean(wealth.data) || wealth.isError;
+  if (!on || !wealthDone || !agreement.data) return null;
+  return { wealth: wealth.data ?? null, agreement: agreement.data };
 }
+
+/** The permission matrix's Wealth accumulation sheet line (8 Dec 2026), by the address the matrix gives it. */
+export const WEALTH_SHEET = "/prospective-clients/wealth-sheet";
 
 /**
  * The self-certification as filled in at onboarding (8 Dec 2026), for its line beside the agreement: the onboarding

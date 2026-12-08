@@ -1,8 +1,8 @@
 import type { Address, StaffMember } from "@atomprive/api-client/backoffice";
-import { cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
+import { Button, cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
 import { StaffPicker } from "../clients/staff-picker";
-import { Building2, Check, User } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Building2, Check, Copy, User } from "lucide-react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChoiceCards } from "../../components/choice-cards";
 import { choicesOf, pillClasses } from "./choices";
 import { PEP_NOTE } from "./print-wording";
@@ -115,6 +115,8 @@ interface HolderStepProps {
   holder: FormHolder;
   onChange: (patch: Partial<FormHolder>) => void;
   field: FieldFor;
+  /** The account's other holders, for a joint holder's Same address as (8 Dec 2026). */
+  others?: { name: string; holder: FormHolder }[];
 }
 
 /** A change to the holder's Client Details answers, keeping the rest of them. */
@@ -343,12 +345,34 @@ function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirat
 }
 
 /** Schedule 2's permanent address, and the mailing address if it is different (24 Nov 2026). */
-export function AddressStep({ index, list = "holders", holder, onChange, field }: HolderStepProps) {
+export function AddressStep({ index, list = "holders", holder, onChange, field, others = [] }: HolderStepProps) {
   const at = `${list}[${index}].`;
   const details = holder.details;
   const setDetails = changeDetails(holder, onChange);
+  // Same address as another holder (8 Dec 2026): copied once, the permanent and mailing address with their emirates;
+  // each holder's is changed on its own afterwards.
+  const [from, setFrom] = useState(0);
+  const copyFrom = () => {
+    const source = others[from]?.holder;
+    if (!source) return;
+    onChange({
+      residentialAddress: structuredClone(source.residentialAddress),
+      mailingAddress: structuredClone(source.mailingAddress),
+      details: { ...details, emirate: source.details.emirate, mailingEmirate: source.details.mailingEmirate },
+    });
+  };
   return (
     <Fields>
+      {others.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+          <Field id={`${at}sameAddressAs`} label="Same address as">
+            <SelectInput id={`${at}sameAddressAs`} value={String(from)} onChange={(event) => setFrom(Number(event.target.value))}>
+              {others.map((one, i) => <option key={one.name} value={i}>{one.name}</option>)}
+            </SelectInput>
+          </Field>
+          <Button type="button" variant="secondary" onClick={copyFrom}><Copy aria-hidden="true" />Copy</Button>
+        </div>
+      )}
       <PaperAddress at={`${at}residentialAddress.`} label="Permanent address" value={holder.residentialAddress} emirateId={`${at}details.emirate`}
         onChange={(residentialAddress) => onChange({ residentialAddress })} emirate={details.emirate} onEmirate={(emirate) => setDetails({ emirate })} field={field} />
       <PaperAddress at={`${at}mailingAddress.`} label="Mailing address (if different to the address stated above)" value={holder.mailingAddress} emirateId={`${at}details.mailingEmirate`}
