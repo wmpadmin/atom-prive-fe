@@ -32,6 +32,10 @@ import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { kpiFigures, seriesFigure, sharesFigure, type Figures } from "../layout/own-cards";
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
+import { useInReal } from "./real-space";
 
 echarts.use([ScatterChart, MarkLineComponent, LabelLayout]);
 
@@ -66,8 +70,8 @@ const DEFAULT_CARDS = Object.keys(CARDS) as PrivateMarketsCard[];
 
 export function ClientPrivateMarketsPage() {
   const { customerId = "" } = useParams();
-  const pm = useGetClientWorkspacePrivateMarkets<ClientPrivateMarkets, ApiError>(customerId);
-  const data = pm.data;
+  const pm = useGetClientWorkspacePrivateMarkets<ClientPrivateMarkets, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(pm.data);
   const view = useViewLayout("workspace.private-markets", CARDS, DEFAULT_CARDS);
 
   if (pm.isError) return <Alert tone="danger">{pm.error.message}</Alert>;
@@ -147,6 +151,7 @@ function Kpis({ data }: { data: ClientPrivateMarkets }) {
         <div key={one?.key ?? KPI_LABELS[at]} className={cn("rounded-2xl border border-line bg-white px-4 py-3.5", one && "cursor-pointer")}
           {...(one ? { role: "button", tabIndex: 0, onClick: () => open(one), onKeyDown: (event: ReactKeyboardEvent) => { if (event.key === "Enter") open(one); } } : {})}>
           <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{one?.label ?? KPI_LABELS[at]}</p>
+          <SourceTag label={one?.label ?? KPI_LABELS[at]} />
           {!one ? <div className="mt-2"><NotInFile /></div> : (
             <>
               <p className="mt-1.5 text-2xl font-bold tabular-nums">{kpiValue(one, cur)}</p>
@@ -176,6 +181,7 @@ function Multiples({ data }: { data: ClientPrivateMarkets }) {
         <div key={one?.key ?? MULTIPLE_LABELS[at]} className={cn(one && "cursor-pointer")}
           {...(one ? { role: "button", tabIndex: 0, onClick: () => open(one), onKeyDown: (event: ReactKeyboardEvent) => { if (event.key === "Enter") open(one); } } : {})}>
           <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{one?.label ?? MULTIPLE_LABELS[at]}</p>
+          <SourceTag label={one?.label ?? MULTIPLE_LABELS[at]} />
           {!one ? <div className="mt-2"><NotInFile /></div> : (
             <>
               <p className="mt-1 text-[1.75rem] leading-tight font-bold tabular-nums">{kpiValue(one, data.currency)}</p>
@@ -288,7 +294,7 @@ function JCurveCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.years.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         // Money in blue and money out red, the same palette and tones as Projected Cash Flows on the Overview.
@@ -305,7 +311,7 @@ function JCurveCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", boundaryGap: false, data: data.years.map((one) => one.year), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         { type: "line", name: `Cumulative net cash flow · ${data.cumulativeNet == null ? "—" : compact(data.cumulativeNet, data.currency)}`,
@@ -355,7 +361,7 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
       grid: { left: 8, right: 8, top: 18, bottom: 4, containLabel: true },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.vintages.map((one) => one.label), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [{ type: "bar", name: "Committed", barMaxWidth: 26, data: data.vintages.map((one) => one.value), itemStyle: { color: INK[0] },
         label: { show: true, position: "top", color: colours.muted, fontSize: 9, formatter: (p: { value: number }) => compact(p.value, data.currency) } }],
@@ -415,6 +421,7 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
 const TABS: [string, string][] = [["PE_CREDIT", "Private equity & credit"], ["REAL_ESTATE", "Real estate funds"], ["ALL", "All"]];
 
 function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
+  const real = useInReal();
   const drill = useDrill();
   const [tab, setTab] = useState("PE_CREDIT");
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -423,7 +430,7 @@ function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCha
   return (
     <Card title="Fund Commitments" flush picker={!data.bankFile && chart.picker}
       lead={data.bankFile ? undefined : data.funds.some((one) => one.quartile)
-        ? "Quartile on TVPI against demo vintage break-points by strategy and vintage · IRR not meaningful (n.m.) under 3 years"
+        ? `Quartile on TVPI against ${real ? "" : "demo "}vintage break-points by strategy and vintage · IRR not meaningful (n.m.) under 3 years`
         : "Quartile not measured: no vintage benchmarks on file · IRR not meaningful (n.m.) under 3 years"}
       action={data.bankFile ? (data.fileCommitments.length > 0 && <><StaffEntered /><FileViewToggle value={fileView} onChange={setFileView} /></>) : (
         <div className="flex rounded-lg border border-line p-0.5 text-xs font-semibold" role="tablist">
@@ -533,6 +540,7 @@ function FundLine({ row, currency }: { row: PmFund; currency: string }) {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
+  const real = useInReal();
   const drill = useDrill();
   const open = (name: string | undefined) => { if (name) drill?.({ by: "fund", key: name, name }); };
   const option = useMemo(() => {
@@ -561,7 +569,7 @@ function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: Car
     };
   }, [data.scorecard, data.scorecardPme]);
   return (
-    <Card title="Manager Scorecard" lead={data.bankFile ? undefined : "TVPI vs net IRR · bubble = commitment · each fund against its own MSCI ACWI PME"}
+    <Card title="Manager Scorecard" lead={data.bankFile ? undefined : real ? "TVPI vs net IRR · bubble = commitment" : "TVPI vs net IRR · bubble = commitment · each fund against its own MSCI ACWI PME"}
       picker={!data.bankFile && data.scorecard.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.scorecard.length === 0 ? <Empty>No fund has a meaningful IRR yet: under 3 years since vintage or under a year of own flows.</Empty> : (
         <>
@@ -588,7 +596,7 @@ function PacingCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
       legend: { bottom: 0, textStyle: { color: colours.muted, fontSize: 11 } },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => compact(value, data.currency) },
       xAxis: { type: "category", data: data.pacing.map((one) => one.label), axisLabel: { color: colours.muted, fontSize: 10 } },
-      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => compact(value, data.currency) },
+      yAxis: { type: "value", splitNumber: 4, axisLabel: { color: colours.muted, formatter: (value: number) => tick(compact(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: [
         { type: "bar", name: `Projected distributions · ${compact(data.pacingDistributions ?? 0, data.currency)}`, stack: "pace", barMaxWidth: 28,
@@ -911,6 +919,7 @@ function Card({ title, lead, action, flush, picker, children }: {
       <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-3", flush && "px-5")}>
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -1041,9 +1050,9 @@ function StaffEntered() {
 /** An amount in full, in the currency it was entered in. */
 function exact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 
@@ -1072,9 +1081,9 @@ function day(value: string | null | undefined) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

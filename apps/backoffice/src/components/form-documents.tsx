@@ -1,8 +1,8 @@
-import { httpFile } from "@atomprive/api-client";
 import type { AttachedFile, PaperOnFile } from "@atomprive/api-client/backoffice";
-import { Badge, Button, Dialog, IconButton, cn } from "@atomprive/ui";
+import { Badge, Button, Dialog, IconButton, cn, useProtectFile } from "@atomprive/ui";
 import { Download, FileText, FolderOpen, Paperclip, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { lockedPaperName, saveLockedUpload } from "../lib/download";
 import { formatDate, formatFileSize } from "../lib/labels";
 
 /** What a line of a form has been given, and how to give it more or take one back. */
@@ -38,17 +38,6 @@ const TAKES = "application/pdf,image/jpeg,image/png";
 
 const MOST_BYTES = 10 * 1024 * 1024;
 
-/** Fetches the document with the session's token and hands it to the browser to save. */
-async function save(file: AttachedFile, formId: string) {
-  const blob = await httpFile(`/api/backoffice/forms/${formId}/attachments/${file.id}`);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 /**
  * The documents provided for one line of a form. A line that asks the client to provide something — a certified
  * true copy of a government issued document, say — is answered by the document, so this is where it goes.
@@ -65,6 +54,7 @@ export function Documents({
   documents: FormDocuments;
   label: string;
 }) {
+  const protect = useProtectFile();
   const inputId = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState<string>();
@@ -100,7 +90,7 @@ export function Documents({
                   {file.fromTheFile ? " · from the client's file" : ""}
                 </span>
               </span>
-              <IconButton label={`Save ${file.fileName}`} onClick={() => void save(file, formId)}>
+              <IconButton label={`Save ${file.fileName}`} onClick={() => protect({ name: lockedPaperName(file.fileName), of: { formId }, save: () => saveLockedUpload(`/api/backoffice/forms/${formId}/attachments/${file.id}`, file.fileName) })}>
                 <Download />
               </IconButton>
               <IconButton

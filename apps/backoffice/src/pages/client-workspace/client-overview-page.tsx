@@ -27,6 +27,10 @@ import { cardChart, KindChart, type CardChart, type ChartData } from "../layout/
 import type { Figures } from "../layout/own-cards";
 import { periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { ModelBox } from "./model-card";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, shortMoney } from "../../lib/money";
 
 /**
  * A client's Overview, laid out the way the firm's own design draws it: what they are worth, the facts of their
@@ -60,8 +64,8 @@ const DEFAULT_CARDS = Object.keys(CARDS) as OverviewCard[];
 
 export function ClientOverviewPage() {
   const { customerId = "" } = useParams();
-  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId);
-  const data = workspace.data;
+  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(workspace.data);
   const view = useViewLayout("workspace.overview", CARDS, DEFAULT_CARDS);
 
   if (workspace.isError) return <Alert tone="danger">{workspace.error.message}</Alert>;
@@ -260,6 +264,9 @@ function Headline({ data }: { data: ClientWorkspace }) {
   }
   return (
     <section className="rounded-2xl border border-line bg-white p-5">
+      {/* Net worth on the left; the client's model opposite it (1 Dec 2026). */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0 flex-1">
       {/* Net worth and the lines under it are one figure in a report. */}
       <div data-figure {...(pickNetWorth ? { role: "button", tabIndex: 0, title: "Open its breakdown", className: "-m-1 cursor-pointer rounded-md p-1 hover:bg-canvas",
         onClick: pickNetWorth, onKeyDown: (event: KeyboardEvent) => { if (event.key === "Enter") pickNetWorth(); } } : {})}>
@@ -298,6 +305,9 @@ function Headline({ data }: { data: ClientWorkspace }) {
         )}
       </p>
       </div>
+      </div>
+      <ModelBox customerId={data.customerId} />
+      </div>
       {file && <div className="mt-2"><MissingRates converted={file.converted} /></div>}
       <div data-figure-strip className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
         {stats}
@@ -312,6 +322,7 @@ function Stat({ label, value, note, file, onPick }: { label: string; value: stri
     <div {...(onPick ? { role: "button", tabIndex: 0, title: "Open its breakdown", className: "-m-1 cursor-pointer rounded-md p-1 hover:bg-canvas",
       onClick: onPick, onKeyDown: (event: KeyboardEvent) => { if (event.key === "Enter") onPick(); } } : {})}>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <p className="mt-0.5 text-xl font-bold tabular-nums">{value ?? (file ? <NotInFile /> : <Muted>—</Muted>)}</p>
       {!file && note && <p className="text-xs text-ink-muted">{note}</p>}
     </div>
@@ -350,6 +361,7 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <div className="mt-0.5 text-sm">{value}</div>
     </div>
   );
@@ -527,7 +539,8 @@ function AllocationCard({ data, chart }: { data: ClientWorkspace; chart: CardCha
           onPick={(at) => { const slice = slices[at]; if (slice) pick(slice); }} />
       ) : (
         <Donut slices={slices} currency={cur} onPick={conv ? undefined : pick}
-          centre={compact(conv || by === "currency" || data.headline.netWorth == null ? total : data.headline.netWorth, cur)}
+          centre={shortMoney(conv || by === "currency" || data.headline.netWorth == null ? total : data.headline.netWorth, cur)}
+          centreFull={compact(conv || by === "currency" || data.headline.netWorth == null ? total : data.headline.netWorth, cur)}
           centreLabel={conv ? "Bank holdings" : by === "currency" ? "Holdings" : "Net worth"} />
       )}
       {conv && by !== "entity" && <ConvertedNote converted={conv} />}
@@ -537,10 +550,12 @@ function AllocationCard({ data, chart }: { data: ClientWorkspace; chart: CardCha
   );
 }
 
-function Donut({ slices, currency, centre, centreLabel, onPick }: {
+function Donut({ slices, currency, centre, centreFull, centreLabel, onPick }: {
   slices: WorkspaceSlice[];
   currency: string;
+  /** The total, short, as the ring's centre shows it ("$126.4M"); in full on hover. */
   centre: string;
+  centreFull?: string;
   centreLabel: string;
   onPick?: (slice: WorkspaceSlice) => void;
 }) {
@@ -564,7 +579,7 @@ function Donut({ slices, currency, centre, centreLabel, onPick }: {
           onPick={onPick ? (_, at) => { const slice = slices[at]; if (slice) onPick(slice); } : undefined} />
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="text-lg font-bold tabular-nums">{centre}</p>
+            <p className="pointer-events-auto text-lg font-bold tabular-nums" title={centreFull}>{centre}</p>
             <p className="text-3xs font-semibold tracking-wider text-ink-muted uppercase">{centreLabel}</p>
           </div>
         </div>
@@ -792,7 +807,7 @@ function LiquidityCard({ data, chart }: { data: ClientWorkspace; chart: CardChar
           </div>
           <ul className="mt-3 space-y-2">
             {liquidity.buckets.map((one, at) => (
-              <li key={one.key || "none"} className={cn("grid grid-cols-[8rem_1fr_5rem] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}
+              <li key={one.key || "none"} className={cn("grid grid-cols-[8rem_1fr_minmax(5rem,max-content)] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}
                 onClick={pick ? () => pick(one) : undefined}>
                 {pick ? (
                   <button type="button" className="text-left hover:text-primary-700 hover:underline"
@@ -991,7 +1006,7 @@ function HoldingEntitiesCard({ data, chart }: { data: ClientWorkspace; chart: Ca
       ) : (
         <ul className="divide-y divide-line">
           {data.holdingEntities.map((one) => (
-            <li key={one.id} className={cn("grid grid-cols-[1fr_6rem_5rem] items-center gap-3 py-2.5", drill && "cursor-pointer hover:bg-canvas")}
+            <li key={one.id} className={cn("grid grid-cols-[1fr_minmax(6rem,max-content)_minmax(5rem,max-content)] items-center gap-3 py-2.5", drill && "cursor-pointer hover:bg-canvas")}
               onClick={drill ? () => drill({ by: "legalEntity", key: one.id, name: one.name }) : undefined}>
               <div className="min-w-0">
                 {drill ? (
@@ -1287,6 +1302,7 @@ function Card({ title, lead, action, picker, children }: { title: string; lead?:
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -1342,9 +1358,9 @@ function Signed({ value, unit }: { value: number; unit: string }) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 
@@ -1354,7 +1370,7 @@ function money(amount: number | null, currency: string) {
 
 /** A bank's figure in full, to the cent, as the bank wrote it. */
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function signedCompact(amount: number, currency: string) {

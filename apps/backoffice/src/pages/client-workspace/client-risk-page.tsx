@@ -17,6 +17,9 @@ import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { seriesFigure, sharesFigure, singleFigure, type Figures } from "../layout/own-cards";
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, tick } from "../../lib/money";
 
 /**
  * A client's Risk & Exposure, laid out section by section as the firm's 10 Nov design draws it. Every figure is worked
@@ -47,8 +50,8 @@ const DEFAULT_CARDS = Object.keys(CARDS) as RiskCard[];
 
 export function ClientRiskPage() {
   const { customerId = "" } = useParams();
-  const risk = useGetClientRisk<ClientRisk, ApiError>(customerId);
-  const data = risk.data;
+  const risk = useGetClientRisk<ClientRisk, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(risk.data);
   const view = useViewLayout("workspace.risk", CARDS, DEFAULT_CARDS);
 
   if (risk.isError) return <Alert tone="danger">{risk.error.message}</Alert>;
@@ -584,7 +587,7 @@ function Ladder({ data, chart }: { data: ClientRisk; chart: CardChart }) {
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value: number) => money(value, data.currency) },
       xAxis: { type: "category", data: rungs.map((one) => one.name), axisLabel: { color: colours.muted, fontSize: 10 },
         axisLine: { lineStyle: { color: colours.line } }, axisTick: { show: false } },
-      yAxis: { type: "value", axisLabel: { color: colours.muted, fontSize: 10, formatter: (value: number) => money(value, data.currency) },
+      yAxis: { type: "value", axisLabel: { color: colours.muted, fontSize: 10, formatter: (value: number) => tick(money(value, data.currency)) },
         splitLine: { lineStyle: { color: colours.line } } },
       series: rows.map((row, at) => ({
         type: "bar", name: row.name, stack: "rungs", barWidth: "55%",
@@ -893,6 +896,7 @@ function Card({ title, lead, foot, flush, picker, action, children }: {
       <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-3", flush && "px-5")}>
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -910,6 +914,7 @@ function Kpi({ label, value, note, tone, onPick }: { label: string; value: strin
       {...(onPick ? { role: "button", tabIndex: 0, title: "Open its breakdown", onClick: onPick,
         onKeyDown: (event: KeyboardEvent) => { if (event.key === "Enter") onPick(); } } : {})}>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <p className={cn("mt-1.5 text-2xl font-bold tabular-nums", tone)}>{value}</p>
       <div className="mt-1 text-xs text-ink-muted">{note}</div>
     </div>
@@ -969,7 +974,7 @@ function signed(value: number, sign = true) {
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
     return plain(amount);
   }
@@ -977,11 +982,11 @@ function money(amount: number, currency: string) {
 
 /** An amount as the bank sent it, to the cent, with its currency. */
 function exactly(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function plain(amount: number) {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+  return fullNumber(amount);
 }
 
 function signedMoney(amount: number, currency: string) {

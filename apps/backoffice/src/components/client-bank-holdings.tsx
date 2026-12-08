@@ -2,9 +2,13 @@ import { ApiError } from "@atomprive/api-client";
 import { useGetClientBanks, type ClientBankLine, type ClientBanks } from "@atomprive/api-client/backoffice";
 import { cn } from "@atomprive/ui";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "../lib/labels";
+import { ColumnPicker } from "./column-picker";
 import { FileViewToggle, type FileView } from "./converted-usd";
+import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../pages/security-master/security-master-format";
+import { useInShownCurrency, useShownCurrency } from "./shown-currency";
+import { priceText } from "../lib/money";
 
 const NOT_STATED = "Not stated in the file";
 
@@ -13,15 +17,36 @@ const NOT_AN_IDENTIFIER = /^(\d+|[A-Za-z][A-Za-z\s/&.-]*)$/;
 
 type Group = { key: string; name: string; level: number; lines: ClientBankLine[]; children: Group[] };
 
-function money(value: number) {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A line asked for from the top bar's search (3 Dec 2026): by its ISIN, or by its name where it has none. */
+export type BankLineFocus = { isin: string | null; name: string };
+
+/** Whether a line is the one asked for. */
+function isAsked(line: ClientBankLine, asked: BankLineFocus) {
+  return asked.isin ? (line.isin ?? "").trim().toUpperCase() === asked.isin.trim().toUpperCase() : !line.isin && line.name === asked.name;
 }
 
-function short(value: number) {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return value.toFixed(0);
+/** The groups a line sits under, as the card names them: its asset class, then its Country of Domicile. */
+function groupsOf(line: ClientBankLine): string[] {
+  const top = line.assetClass?.trim() || NOT_STATED;
+  const country = domicileGroup(line.countryDomicile, classWordOf(line.assetClass)).trim() || NOT_STATED;
+  return [`/${top}`, `/${top}/${country}`];
+}
+
+/** The columns a reader can take off (25 Nov 2026); the name stays, as it says what each row is. */
+type Column = "bank" | "isin" | "ccy" | "holding" | "price" | "value" | "share";
+const COLUMNS: { id: Column; label: string }[] = [
+  { id: "bank", label: "Bank" },
+  { id: "isin", label: "ISIN" },
+  { id: "ccy", label: "CCY" },
+  { id: "holding", label: "Holding" },
+  { id: "price", label: "Last price" },
+  { id: "value", label: "Market value" },
+  { id: "share", label: "%" },
+];
+const EVERY_COLUMN: ReadonlySet<string> = new Set(COLUMNS.map((one) => one.id));
+
+function money(value: number) {
+  return value.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 }
 
 function plain(value: number | null | undefined) {
@@ -34,21 +59,43 @@ function plain(value: number | null | undefined) {
  * type and sub-asset class, a fed bank's classes named as the Excel files name theirs. Draws nothing for a client
  * with no bank.
  */
-export function ClientBankHoldings({ customerId }: { customerId: string }) {
+export function ClientBankHoldings({ customerId, focus = null }: { customerId: string; focus?: BankLineFocus | null }) {
   const query = useGetClientBanks<ClientBanks, ApiError>(customerId, { query: { enabled: !!customerId } });
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [view, setView] = useState<FileView>("converted");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const data = query.data;
+  const [shown, setShown] = useState<ReadonlySet<string>>(EVERY_COLUMN);
+  const on = (column: Column) => shown.has(column);
+  // Its dollar figures in the currency picked at the top of the client's screens (25 Nov 2026).
+  const data = useInShownCurrency(query.data);
+  const { code } = useShownCurrency();
 
   const banks = useMemo(() => data?.banks ?? [], [data]);
   const picked = useMemo(() => chosen ?? new Set(banks.map((one) => one.key)), [chosen, banks]);
+  // A line asked for from the search: its bank picked, its groups opened and the line marked while drawing, then
+  // scrolled to once drawn. The mark stays until another line is asked for.
+  const [brought, setBrought] = useState<BankLineFocus | null>(null);
+  const [marked, setMarked] = useState<BankLineFocus | null>(null);
+  if (focus !== brought && (!focus || data)) {
+    setBrought(focus);
+    const line = focus ? data?.lines.find((one) => isAsked(one, focus)) : undefined;
+    if (focus && line) {
+      setMarked(focus);
+      if (!picked.has(line.bank)) setChosen(null);
+      setOpen((was) => { const next = new Set(was); groupsOf(line).forEach((key) => next.add(key)); return next; });
+    }
+  }
+  useEffect(() => {
+    if (brought) document.querySelector("[data-asked]")?.scrollIntoView({ block: "center" });
+  }, [brought]);
   const lines = useMemo(() => (data?.lines ?? []).filter((one) => picked.has(one.bank)), [data, picked]);
   const total = lines.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
 
   const tree = useMemo(() => {
+    // Asset class, then the Security master's Country of Domicile found by the line's ISIN, then the lines (2 Dec 2026,
+    // "isko bhi same vaise show kro"), as Consolidated Holdings groups its positions.
     const levels: ((line: ClientBankLine) => string | null | undefined)[] = [
-      (line) => line.assetClass, (line) => line.productType, (line) => line.subAssetClass,
+      (line) => line.assetClass, (line) => domicileGroup(line.countryDomicile, classWordOf(line.assetClass)),
     ];
     const worth = (some: ClientBankLine[]) => some.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
     function group(some: ClientBankLine[], level: number, parent: string): Group[] {
@@ -60,7 +107,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
       }
       return [...named.entries()]
         .map(([label, own]) => ({ key: `${parent}/${label}`, name: label, level, lines: own, children: group(own, level + 1, `${parent}/${label}`) }))
-        .sort((a, b) => worth(b.lines) - worth(a.lines));
+        .sort((a, b) => (a.name === DOMICILE_NOT_STATED ? 1 : b.name === DOMICILE_NOT_STATED ? -1 : worth(b.lines) - worth(a.lines)));
     }
     return group(lines, 0, "");
   }, [lines]);
@@ -107,7 +154,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
     return (
       <>
         {money(line.marketValueUsd)}
-        {line.asSentCurrency && line.asSentCurrency !== "USD" && line.asSent != null && (
+        {line.asSentCurrency && line.asSentCurrency !== code && line.asSent != null && (
           <span className="block text-2xs text-ink-muted">{line.asSentCurrency} {money(line.asSent)}</span>
         )}
       </>
@@ -141,29 +188,30 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
               {group.name}
             </button>
           </th>
-          <td className="px-3 py-2.5 font-normal whitespace-nowrap">{shared(group.lines, (one) => one.bank)}</td>
-          <td className="px-3 py-2.5 font-normal">{shared(group.lines, () => "")}</td>
-          <td className="px-3 py-2.5 font-normal">{shared(group.lines, (one) => one.currency)}</td>
-          <td className="px-3 py-2.5" />
-          <td className="px-3 py-2.5" />
-          <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">{groupValue(group.lines)}</td>
-          <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">{share(group.lines)}</td>
+          {on("bank") && <td className="px-3 py-2.5 font-normal whitespace-nowrap">{shared(group.lines, (one) => one.bank)}</td>}
+          {on("isin") && <td className="px-3 py-2.5 font-normal">{shared(group.lines, () => "")}</td>}
+          {on("ccy") && <td className="px-3 py-2.5 font-normal">{shared(group.lines, (one) => one.currency)}</td>}
+          {on("holding") && <td className="px-3 py-2.5" />}
+          {on("price") && <td className="px-3 py-2.5" />}
+          {on("value") && <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">{groupValue(group.lines)}</td>}
+          {on("share") && <td className="py-2.5 pr-5 pl-3 text-right tabular-nums">{share(group.lines)}</td>}
         </tr>
       );
       if (!isOpen) return [row];
       if (group.children.length > 0) return [row, ...rows(group.children)];
       return [row, ...group.lines.map((line, index) => (
-        <tr key={`${group.key}#${line.bank}#${index}`}>
+        <tr key={`${group.key}#${line.bank}#${index}`} data-asked={marked && isAsked(line, marked) ? "" : undefined}
+          className={cn(marked && isAsked(line, marked) && "bg-primary-50")}>
           <th scope="row" className="py-2 pr-3 text-left font-normal" style={{ paddingLeft: `${1.25 + (group.level + 1) * 1.5 + 1.375}rem` }}>
             {line.name}
           </th>
-          <td className="px-3 py-2 whitespace-nowrap">{line.bank}</td>
-          <td className="px-3 py-2">{isin(line.isin)}</td>
-          <td className="px-3 py-2">{line.currency ?? ""}</td>
-          <td className="px-3 py-2 text-right tabular-nums">{plain(line.holding)}</td>
-          <td className="px-3 py-2 text-right tabular-nums">{plain(line.lastPrice)}</td>
-          <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{value(line)}</td>
-          <td className="py-2 pr-5 pl-3 text-right tabular-nums">{line.marketValueUsd == null || total === 0 ? "" : `${((line.marketValueUsd / total) * 100).toFixed(2)}%`}</td>
+          {on("bank") && <td className="px-3 py-2 whitespace-nowrap">{line.bank}</td>}
+          {on("isin") && <td className="px-3 py-2">{isin(line.isin)}</td>}
+          {on("ccy") && <td className="px-3 py-2">{line.currency ?? ""}</td>}
+          {on("holding") && <td className="px-3 py-2 text-right tabular-nums">{plain(line.holding)}</td>}
+          {on("price") && <td className="px-3 py-2 text-right tabular-nums">{line.lastPrice == null ? "" : priceText(line.lastPrice)}</td>}
+          {on("value") && <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{value(line)}</td>}
+          {on("share") && <td className="py-2 pr-5 pl-3 text-right tabular-nums">{line.marketValueUsd == null || total === 0 ? "" : `${((line.marketValueUsd / total) * 100).toFixed(2)}%`}</td>}
         </tr>
       ))];
     });
@@ -181,7 +229,10 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
             {data.ratesOn ? ` · fed banks converted at the FX rates of ${formatDate(data.ratesOn)}` : ""}
           </p>
         </div>
-        <FileViewToggle value={view} onChange={setView} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ColumnPicker columns={COLUMNS} shown={shown} onChange={setShown} onReset={shown.size < EVERY_COLUMN.size ? () => setShown(EVERY_COLUMN) : undefined} />
+          <FileViewToggle value={view} onChange={setView} />
+        </div>
       </div>
 
       <div className="rounded-xl border border-line p-3">
@@ -206,7 +257,7 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
                   <span className="truncate">{bank.name}</span>
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-muted">
-                  USD {short(bank.totalUsd)} · {bank.source === "FEED" ? "bank feed" : "Excel"}
+                  {code} {money(bank.totalUsd)} · {bank.source === "FEED" ? "bank feed" : "Excel"}
                   {bank.asOf ? ` · ${formatDate(bank.asOf)}` : ""}
                 </span>
               </button>
@@ -215,13 +266,13 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
         </div>
         <p className="mt-2 text-xs text-ink-muted">
           Showing <span className="font-semibold text-ink">{chosenNames.length} of {banks.length} banks</span>
-          {chosenNames.length > 0 && <> · USD {money(total)}</>}
+          {chosenNames.length > 0 && <> · {code} {money(total)}</>}
         </p>
       </div>
 
       {missing.map((bank) => (
         <p key={bank.key} className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          {bank.name}: {bank.noRate.join(", ")} {bank.noRate.length === 1 ? "has" : "have"} no FX rate, so those lines are in no USD total.
+          {bank.name}: {bank.noRate.join(", ")} {bank.noRate.length === 1 ? "has" : "have"} no FX rate, so those lines are in no {code} total.
         </p>
       ))}
 
@@ -233,30 +284,31 @@ export function ClientBankHoldings({ customerId }: { customerId: string }) {
             <thead>
               <tr className="border-y border-line bg-canvas text-left text-2xs font-semibold tracking-wider whitespace-nowrap text-ink-muted uppercase">
                 <th scope="col" className="min-w-72 py-3 pr-3 pl-5">Name</th>
-                <th scope="col" className="px-3 py-3">Bank</th>
-                <th scope="col" className="px-3 py-3">ISIN</th>
-                <th scope="col" className="px-3 py-3">CCY</th>
-                <th scope="col" className="px-3 py-3 text-right">Holding</th>
-                <th scope="col" className="px-3 py-3 text-right">Last price</th>
-                <th scope="col" className="px-3 py-3 text-right">{view === "converted" ? "Market value USD" : "Value as sent"}</th>
-                <th scope="col" className="py-3 pr-5 pl-3 text-right">%</th>
+                {on("bank") && <th scope="col" className="px-3 py-3">Bank</th>}
+                {on("isin") && <th scope="col" className="px-3 py-3">ISIN</th>}
+                {on("ccy") && <th scope="col" className="px-3 py-3">CCY</th>}
+                {on("holding") && <th scope="col" className="px-3 py-3 text-right">Holding</th>}
+                {on("price") && <th scope="col" className="px-3 py-3 text-right">Last price</th>}
+                {on("value") && <th scope="col" className="px-3 py-3 text-right">{view === "converted" ? `Market value ${code}` : "Value as sent"}</th>}
+                {on("share") && <th scope="col" className="py-3 pr-5 pl-3 text-right">%</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">{rows(tree)}</tbody>
             <tfoot>
               <tr className="border-t-2 border-line font-bold">
-                <th scope="row" className="py-3 pr-3 pl-5 text-left" colSpan={6}>Total · {chosenNames.join(" + ")}</th>
-                <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{groupValue(lines)}</td>
-                <td className="py-3 pr-5 pl-3 text-right tabular-nums">100.00%</td>
+                <th scope="row" className="py-3 pr-3 pl-5 text-left"
+                  colSpan={1 + (["bank", "isin", "ccy", "holding", "price"] as Column[]).filter(on).length}>Total · {chosenNames.join(" + ")}</th>
+                {on("value") && <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{groupValue(lines)}</td>}
+                {on("share") && <td className="py-3 pr-5 pl-3 text-right tabular-nums">100.00%</td>}
               </tr>
             </tfoot>
           </table>
         </div>
       )}
       <p className="mt-3 text-xs text-ink-muted">
-        Grouped by Asset Class, then Product Type, then Sub-Asset Class 1. A bank feed's own classes are shown under the Excel files' names
-        (EQUITIES as Equity, BONDS as Fixed Income, CASH AND CASH EQUIVALENTS as Cash &amp; Cash Equivalents, Miscellaneous as Alternative);
-        a feed states no product type or sub-asset class. The Excel files state every line in USD.
+        Grouped by Asset Class, then the Security master's Country of Domicile for each line's ISIN. A bank feed's own classes are shown under the Excel files' names
+        (EQUITIES as Equity, BONDS as Fixed Income, CASH AND CASH EQUIVALENTS as Cash &amp; Cash Equivalents, Miscellaneous as Alternative).
+        The Excel files state every line in USD.
       </p>
     </section>
   );

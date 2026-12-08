@@ -40,6 +40,7 @@ import {
 import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { sharesFigure, singleFigure } from "../layout/own-cards";
 import { BookClients, ClassClients, DriftClients, ModelClients } from "./book-panel-lists";
+import { shortNumber } from "../../lib/money";
 
 /**
  * A portfolio manager's dashboard: the clients assigned to them — what they hold, how far each sits from plan,
@@ -124,9 +125,8 @@ export function PortfolioManagerDashboard() {
   const linkFor = (key: string) => goTo(...(WORKED_FROM[key] ?? []));
   const data = figures.data;
   const cur = data?.currency ?? currency;
-  // A client's own portfolio, for whoever the route lets open one: it went by the Clients list's menu entry,
-  // which was removed on 20 Nov 2026 while the portfolio page itself stayed.
-  const clientLink = (customerId: string) => (hasAuthority(user, "VIEW_ALL_CLIENTS:VIEW") ? `/portfolio-clients/${customerId}` : undefined);
+  // A client's own workspace, for whoever may open one (the old portfolio page was taken away on 1 Dec 2026).
+  const clientLink = (customerId: string) => (hasAuthority(user, "VIEW_ALL_CLIENTS:VIEW") ? `/client-workspace/${customerId}` : undefined);
   // The same destination in the side panel's lists, where a line the reader may not open opens nothing.
   const panelLink = (customerId: string) => clientLink(customerId) ?? null;
   const panel = useBookPanel();
@@ -191,14 +191,15 @@ export function PortfolioManagerDashboard() {
   };
 
   const render: Record<CardId, ReactNode> = {
+    // View all opens the Book overview (25 Nov 2026), or the Client directory for whoever can't open it.
     overview: (
-      <Panel icon={Layers} title="AUM & portfolio overview" to={goTo("/client-directory")}>
+      <Panel icon={Layers} title="AUM & portfolio overview" to={goTo("/book-overview", "/client-directory")}>
         {data ? (
           <div className="space-y-4">
             {data.byAssetClass.length === 0 ? (
               <p className="py-6 text-center text-sm text-ink-muted">None of your clients holds anything yet.</p>
             ) : (
-              <Breakdown currency={cur} centre={money(data.book.aum, cur)} centreLabel={`${cur} AUM`} onPick={panel ? openClass : undefined}
+              <Breakdown currency={cur} centre={shortNumber(data.book.aum)} centreLabel={`${cur} AUM`} onPick={panel ? openClass : undefined}
                 rows={data.byAssetClass.map((one) => ({ name: one.name, value: one.amount, share: one.sharePercent }))} />
             )}
             <Strip figures={[

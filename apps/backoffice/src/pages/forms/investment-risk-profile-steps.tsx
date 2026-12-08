@@ -1,5 +1,5 @@
 import { useFirmName } from "./firm-name";
-import { Alert, Button, IconButton, TextArea, cn } from "@atomprive/ui";
+import { Alert, Button, IconButton, RequiredMark, TextArea, cn } from "@atomprive/ui";
 import { X } from "lucide-react";
 import { Boxes, Tick } from "../../components/form-boxes";
 import { FirmSignsThis } from "../../components/client-signs-this";
@@ -233,7 +233,7 @@ export function ProductKnowledgeStep({
         </p>
       )}
 
-      <div className="sticky top-0 z-10 hidden gap-3 rounded-lg bg-canvas/95 px-3.5 py-2 backdrop-blur lg:grid lg:grid-cols-[minmax(16rem,1fr)_10rem_15rem]">
+      <div className="sticky top-48 z-10 hidden gap-3 rounded-lg bg-canvas/95 px-3.5 py-2 backdrop-blur lg:grid lg:grid-cols-[minmax(16rem,1fr)_10rem_15rem]">
         <span className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Investment products</span>
         <span className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{experienceHeading}</span>
         <span className="text-2xs font-semibold tracking-wider whitespace-pre-line text-ink-muted uppercase">
@@ -597,6 +597,7 @@ function Assessed({
     <li className="grid gap-3 rounded-xl border border-line bg-white p-3.5 sm:grid-cols-[1fr_18rem] sm:items-start sm:gap-4">
       <label htmlFor={id} className="text-sm leading-relaxed text-ink">
         {text}
+        <RequiredMark />
       </label>
       <div>
         <TextArea

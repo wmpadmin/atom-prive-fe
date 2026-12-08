@@ -1,4 +1,5 @@
-import type { CashflowList, ClientNonFinancialAssets, ClientOverview } from "@atomprive/api-client/backoffice";
+import type { ClientOverview } from "@atomprive/api-client/backoffice";
+import type { CashflowList, ClientNonFinancialAssets } from "./overview-types";
 import { describe, expect, it } from "vitest";
 import { rateOn, restate } from "./overview-data";
 

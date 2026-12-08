@@ -1,4 +1,5 @@
-import { ApiError } from "@atomprive/api-client";
+import { ApiError, http, withDownloadPassword } from "@atomprive/api-client";
+import { FilePasswordProvider, type DownloadChoices, type DownloadOf } from "@atomprive/ui";
 import "@fontsource-variable/plus-jakarta-sans";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -27,8 +28,16 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <RouterProvider router={router} />
+        <FilePasswordProvider choices={downloadChoices} withPassword={withDownloadPassword}>
+          <RouterProvider router={router} />
+        </FilePasswordProvider>
       </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,
 );
+
+/** What the download box offers for one client's file (4 Dec 2026). Called by address: the API client is not regenerated. */
+function downloadChoices(of: DownloadOf): Promise<DownloadChoices> {
+  const [key, id] = Object.entries(of)[0] as [string, string];
+  return http<DownloadChoices>(`/api/backoffice/download-password/choices?${key}=${encodeURIComponent(id)}`);
+}

@@ -27,6 +27,7 @@ import { Chart, ink } from "../book/overview-charts";
 import { INK } from "../portfolios/asset-classes";
 import { CardSettingsContext, type Palette } from "./card-settings";
 import type { ViewLayoutState } from "./custom-view";
+import { tick } from "../../lib/money";
 
 /**
  * The kinds of chart a card can be switched to, from the firm's list. A card offers only the kinds its figures can be
@@ -274,7 +275,7 @@ function optionFor(data: ChartData, kind: ChartKind, format: (value: number) => 
   const { c: theme, common, axis } = base(format);
   // Green, amber and red draw gains green and losses red wherever a chart tells the two apart.
   const c = palette === "traffic" ? { ...theme, primary: TRAFFIC[0]!, danger: TRAFFIC[2]! } : theme;
-  const valueAxis = { type: "value", ...axis, axisLabel: { color: c.muted, formatter: (value: number) => format(value) } };
+  const valueAxis = { type: "value", ...axis, axisLabel: { color: c.muted, formatter: (value: number) => tick(format(value)) } };
   const legend = { top: 0, textStyle: { color: c.muted, fontSize: 11 } };
 
   if (data.shape === "shares") {

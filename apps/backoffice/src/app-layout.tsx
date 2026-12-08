@@ -5,12 +5,10 @@ import {
   useGetRecentClientWorkspaces,
   useListClientRequests,
   useListModelChanges,
-  useListNewHoldings,
   useListProposalsAwaitingMyAnswer,
   useListAllocationChanges,
   useListRestores,
   type ModelChangePage,
-  type NewHoldingQueue,
   type MovePlanQueue,
   type ProposalPage,
   type AllocationChangeQueue,
@@ -31,6 +29,7 @@ import { ThemeToggle } from "./components/theme-toggle";
 import { TopSearch } from "./components/top-search";
 import { NotificationBell } from "./components/notification-bell";
 import { WorkspaceStrip, WorkspaceSwitch } from "./components/workspace-switch";
+import { ClientCurrencySwitch, ShownCurrencyProvider } from "./components/shown-currency";
 import { AssistantButton } from "./components/portfolio-assistant";
 import {
   Check,
@@ -69,9 +68,11 @@ import logoLight from "./assets/brand/atom-prive-logo.png";
 import logoDark from "./assets/brand/atom-prive-logo-dark.png";
 import markLight from "./assets/brand/atom-prive-mark.png";
 import markDark from "./assets/brand/atom-prive-mark-dark.png";
-import { roleLabels, type StaffRole } from "./lib/labels";
+import { deskLabel, type StaffRole } from "./lib/labels";
 import { ScreenGate } from "./components/screen-gate";
+import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
+import { fullMoney, fullNumber } from "./lib/money";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
 // A null authority is a screen everyone signed in can reach, such as their own declarations.
@@ -220,9 +221,6 @@ function useWaitingOn(to: string) {
     { query: { enabled: answersProposals, refetchOnWindowFocus: true } });
   const modelChanges = useListModelChanges<ModelChangePage, ApiError>({ status: "PENDING", page: 0, size: 1 },
     { query: { enabled: queue, refetchOnWindowFocus: true } });
-  const newHoldings = useListNewHoldings<NewHoldingQueue, ApiError>({
-    query: { enabled: movesMoney, refetchOnWindowFocus: true },
-  });
   if (!queue) {
     return 0;
   }
@@ -234,8 +232,7 @@ function useWaitingOn(to: string) {
     + (proposals.data?.totalItems ?? 0)
     // Waiting on this reader, not visible to them: a bell that counts somebody else's work sends
     // people to a queue with nothing in it for them.
-    + (modelChanges.data?.waitingOnYou ?? 0)
-    + (newHoldings.data?.waiting ?? 0);
+    + (modelChanges.data?.waitingOnYou ?? 0);
 }
 
 /** Yours rather than a desk's: owed once by the person, so only in the workspace they call home. */
@@ -329,8 +326,9 @@ function useEnterRole(onEntered?: () => void) {
  * enters it — the menu that comes back is that role's, because the API only ever sends the active role's
  * permissions and the browser cannot know what another role would see.
  */
-function RoleHeader({ role, here, enter }: {
+function RoleHeader({ role, user, here, enter }: {
   role: StaffRole;
+  user: StaffProfile;
   here: boolean;
   enter: ReturnType<typeof useEnterRole>;
 }) {
@@ -351,7 +349,7 @@ function RoleHeader({ role, here, enter }: {
       )}
     >
       <ChevronDown aria-hidden="true" className={cn("size-3 shrink-0 transition-transform", here ? "" : "-rotate-90")} />
-      <span className="min-w-0 flex-1 truncate">{roleLabels[role]}</span>
+      <span className="min-w-0 flex-1 truncate">{deskLabel(role, user)}</span>
     </button>
   );
 }
@@ -379,7 +377,7 @@ function WorkspaceHeader({ user, rail, onFold }: { user: StaffProfile; rail: boo
     };
   }, [open]);
 
-  const role = user.activeRole ? roleLabels[user.activeRole] : "";
+  const role = user.activeRole ? deskLabel(user.activeRole, user) : "";
   const fold = (
     <button
       type="button"
@@ -451,7 +449,7 @@ function WorkspaceHeader({ user, rail, onFold }: { user: StaffProfile; rail: boo
                 className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm",
                   here ? HERE_CLASS : "text-ink-soft hover:bg-slate-50", enter.isPending && !here && "cursor-wait")}
               >
-                <span className="min-w-0 flex-1 truncate">{roleLabels[one as StaffRole]}</span>
+                <span className="min-w-0 flex-1 truncate">{deskLabel(one as StaffRole, user)}</span>
                 {here && <Check className="size-4 shrink-0" aria-hidden="true" />}
               </button>
             );
@@ -490,9 +488,9 @@ function MenuList({ items, rail, pathname, search, extras, open }: {
 function recentWorth(one: RecentClient) {
   const money = (amount: number, currency: string) => {
     try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(amount);
+      return fullMoney(amount, currency);
     } catch {
-      return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(amount)}`;
+      return `${currency} ${fullNumber(amount)}`;
     }
   };
   if (one.bankFile) {
@@ -974,8 +972,9 @@ export function AppLayout() {
   const manager = user.activeRole === "PORTFOLIO_MANAGER";
   const recent = useGetRecentClientWorkspaces<RecentClientList, ApiError>({ query: { enabled: manager, staleTime: 30_000 } });
   const recentClients = manager ? recent.data?.clients ?? [] : [];
-  // An open client workspace, whose menu sits under the Client Directory, which owns workspace screens.
-  const workspace = workspaceIn(pathname);
+  // An open client workspace, whose menu sits under the Client Directory, which owns workspace screens. None for a role
+  // that may not open the workspace (the Admin, since 1 Dec 2026): its menu would list screens that each say "can't open".
+  const workspace = mayOpenScreen(user, pathname) ? workspaceIn(pathname) : null;
   const clientHome = list.some((item) => item.to === "/client-directory") ? "/client-directory" : null;
   const enter = useEnterRole();
   // Opening a client brings its whole menu — the card down to the last analytics screen — into the sidebar's view,
@@ -993,6 +992,13 @@ export function AppLayout() {
     };
   }, [openClient]);
 
+  // Every screen opens at its top. The page scrolls as a whole, so moving to another screen kept the scroll of the one
+  // left and the new screen opened part-way down (25 Nov 2026). A change of search alone — a queue or a filter picked
+  // on the same screen — leaves the scroll where it is.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [pathname]);
+
   const view = currentSupportView();
   const found = useMemo(() => {
     const query = menuQuery.trim();
@@ -1003,7 +1009,8 @@ export function AppLayout() {
   const searching = !rail && menuQuery.trim() !== "";
 
   return (
-    <>
+    // Each client's chosen currency, for the picker in the top bar and the screens under it (25 Nov 2026).
+    <ShownCurrencyProvider>
     {view && <SupportViewBanner view={view} onEnd={() => void signOut()} />}
     <div className="flex min-h-screen bg-canvas font-sans text-ink">
       {/* Folded to a rail of icons rather than put away, so every screen is still one press from anywhere. The
@@ -1036,7 +1043,7 @@ export function AppLayout() {
             </button>
           </RailTip>
         ) : <SidebarSearch query={menuQuery} onQuery={setMenuQuery} inputRef={menuSearch} />}
-        {sections && !searching && <div className="mt-4 shrink-0"><RoleHeader role={user.activeRole as StaffRole} here enter={enter} /></div>}
+        {sections && !searching && <div className="mt-4 shrink-0"><RoleHeader role={user.activeRole as StaffRole} user={user} here enter={enter} /></div>}
         <nav aria-label="Back-office" ref={navRef}
           // The only part of the sidebar that scrolls: the headings and footer around it are pinned, and on a short
           // window it gives way down to about 96px rather than push them out of view.
@@ -1064,7 +1071,7 @@ export function AppLayout() {
           // Pinned with the footer: every other workspace's heading is always in full view, and never scrolls.
           <div className="mt-2 min-w-0 shrink-0 border-t border-line/50 pt-1.5">
             {user.roles.filter((role) => role !== user.activeRole).map((role) => (
-              <RoleHeader key={role} role={role as StaffRole} here={false} enter={enter} />
+              <RoleHeader key={role} role={role as StaffRole} user={user} here={false} enter={enter} />
             ))}
           </div>
         )}
@@ -1082,13 +1089,18 @@ export function AppLayout() {
           Left to overflow, it widened the whole document, and a sideways scroll of the page slid the sidebar half
           out of view — role headings read "DMIN" and the footer was cut off. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <header className="flex h-20 items-center justify-between gap-4 px-8">
+        {/* Held at the top of the window while the screen scrolls under it (25 Nov 2026): the desk, the workspace,
+            the currency, search and the icons stay in reach. Anything else that sticks to the window sits below its
+            5rem; a side panel or a full-screen dialog still opens over it. */}
+        <header className="sticky top-0 z-30 flex h-20 items-center justify-between gap-4 bg-canvas px-8">
           <div className="flex min-w-0 items-center gap-4">
-            <p className="min-w-0 truncate text-2xl font-bold">{user.activeRole ? roleLabels[user.activeRole] : ""}</p>
+            <p className="min-w-0 truncate text-2xl font-bold">{user.activeRole ? deskLabel(user.activeRole, user) : ""}</p>
             <WorkspaceSwitch />
+            {/* Only on a client's portfolio screens, for that client: the currency his converted figures are in. */}
+            <ClientCurrencySwitch />
           </div>
           <div className="flex min-w-0 items-center gap-3">
-            <TopSearch />
+            <TopSearch screens={searchable([...list, ...footer], workspace ? { id: workspace.id } : null)} />
             <div className="flex items-center gap-1">
               <AssistantButton />
               <ThemeToggle />
@@ -1106,7 +1118,7 @@ export function AppLayout() {
         </main>
       </div>
     </div>
-    </>
+    </ShownCurrencyProvider>
   );
 }
 

@@ -22,6 +22,9 @@ import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { seriesFigure, sharesFigure, type Figures } from "../layout/own-cards";
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber } from "../../lib/money";
 
 /**
  * A client's Entity & Ownership Structure, laid out the way the firm's own design draws it: the entities their wealth
@@ -34,8 +37,8 @@ import type { FigureDetail } from "./figure-panel";
  */
 export function ClientStructurePage() {
   const { customerId = "" } = useParams();
-  const structure = useGetClientStructure<ClientStructure, ApiError>(customerId);
-  const data = structure.data;
+  const structure = useGetClientStructure<ClientStructure, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(structure.data);
   const view = useViewLayout("workspace.structure", CARDS, DEFAULT_CARDS);
 
   if (structure.isError) return <Alert tone="danger">{structure.error.message}</Alert>;
@@ -912,6 +915,7 @@ function Card({ title, lead, action, picker, children }: { title: string; lead?:
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -928,6 +932,7 @@ function Kpi({ label, value, note, tone, onOpen }: { label: string; value: React
       {...(onOpen ? { role: "button", tabIndex: 0, title: `Open ${label}`, onClick: onOpen,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => { if (event.key === "Enter") onOpen(); } } : {})}>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <p className={cn("mt-1.5 truncate text-2xl font-bold", tone)}>{value}</p>
       <div className="mt-1 text-xs text-ink-muted">{note}</div>
     </div>
@@ -993,14 +998,14 @@ function shortType(type: string) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function shortDate(day: string) {

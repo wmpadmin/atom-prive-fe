@@ -22,27 +22,26 @@ import {
   type PortfolioStanding,
   type StaffMember,
 } from "@atomprive/api-client/backoffice";
-import { Badge, Button, StaffAvatar, cn } from "@atomprive/ui";
+import { Badge, Button, SelectInput, StaffAvatar, cn, useProtectFile } from "@atomprive/ui";
 import {
   BarChart3,
   CalendarDays,
-  ChevronDown,
   ChartLine,
   Coins,
-  Download,
   ExternalLink,
   Info,
   FileText,
   Landmark,
   Network,
   PencilLine,
-  Sheet,
   ShieldCheck,
   UserRound,
   UserRoundCog,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Children, isValidElement, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { useBookPanel } from "../../components/book-panel";
@@ -52,19 +51,27 @@ import { formatDate } from "../../lib/labels";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
 import { hasAnyAuthority, READS_AML_RISK } from "../../lib/permissions";
 import { isoDay, short, signedPercent } from "../book/book-figures";
-import { CategoryChart, TimeChart } from "../book/overview-charts";
-import { column, downloadWorkbook, row } from "../book/overview-export";
-import { saveApiPost } from "../../lib/download";
-import { Popover } from "../book/overview-dialogs";
+import { CategoryChart } from "../book/overview-charts";
+import { column, downloadWorkbook, row, workbookName } from "../book/overview-export";
+import { ReportMenu } from "../layout/report";
+import { saveLockedPost } from "../../lib/download";
+import {
+  chooseClientDownloadPassword, clientDownloadPasswordKey, DOWNLOAD_PASSWORD_LABELS, useClientDownloadPassword,
+  type DownloadPasswordKind,
+} from "../../lib/download-passwords";
 import { reviewStateLabels } from "../kyc/kyc-labels";
+import { AssignOperationsDialog } from "./assign-operations-dialog";
 import { accountTypeLabels, bankAccountStatus } from "./bank-account-labels";
 import { clientTypeLabels, kycStatusLabels, kycStatusTones, oneLine } from "./client-labels";
+import {
+  OPERATIONS_KEY,
+  operationsNotice,
+  removeOperationsFromClient,
+  useOperationsAssigned,
+} from "./operations-assignments";
 
 /** The tabs this overview links on to. */
 export type OverviewLink = "family" | "advisors" | "portfolioManagers" | "banks" | "holdings" | "documents" | "activity";
-
-const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y"] as const;
-type Range = (typeof RANGES)[number];
 
 const PROFILES: Record<string, string> = {
   CONSERVATIVE: "Conservative",
@@ -79,14 +86,6 @@ const PROFILES: Record<string, string> = {
 /** A whole figure with the currency in front, the way the tiles across the top read: AUD 12,450,000. */
 function whole(currency: string, amount: number) {
   return `${currency} ${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-}
-
-function startOf(range: Range, today: Date) {
-  const from = new Date(today);
-  if (range === "YTD") return isoDay(new Date(today.getFullYear(), 0, 1));
-  const months = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60 }[range];
-  from.setMonth(from.getMonth() - months);
-  return isoDay(from);
 }
 
 /** Years and months since a day: 7 years 11 months. */
@@ -135,6 +134,14 @@ function useOverviewFacts(detail: CustomerDetail) {
   const gainedShare =
     attribution.data && gained !== null && attribution.data.opening > 0 ? (gained / attribution.data.opening) * 100 : null;
   const holder = application?.holders?.find((one) => one.fullName === client.fullName) ?? application?.holders?.[0] ?? null;
+  // An entity's own line where it has one; otherwise every country on the self-certification, the holder's for a person
+  // (1 Dec 2026).
+  const taxResidences = application?.entity
+    ? application.entity.selfCertification?.taxResidences
+    : holder?.details?.taxResidences;
+  const taxResidency = application?.entity?.taxResidency
+    ? countryName(application.entity.taxResidency)
+    : (taxResidences ?? []).flatMap((one) => (one.country ? [countryName(one.country)] : [])).join(", ") || null;
   const me = family.find((one) => one.id === client.id);
   const linked = new Set([...family.map((one) => one.id), ...client.heldWith.map((one) => one.id)]);
   linked.delete(client.id);
@@ -159,7 +166,7 @@ function useOverviewFacts(detail: CustomerDetail) {
   const accounts = banks.data ?? [];
   return {
     today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile,
-    documents, accounts, kyc, forms, banks, application, riskReview: review.data ?? null,
+    documents, accounts, kyc, forms, banks, application, taxResidency, riskReview: review.data ?? null,
   };
 }
 
@@ -206,13 +213,7 @@ export function ClientOverviewTab({
   const facts = useOverviewFacts(detail);
   const { today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile } = facts;
   const riskReview = facts.riskReview;
-  const { documents, accounts, kyc, forms, banks, application } = facts;
-  const [range, setRange] = useState<Range>("YTD");
-  const ranged = useGetClientOverview<ClientOverview, ApiError>(
-    client.id,
-    { from: startOf(range, today), to: isoDay(today) },
-    { query: { retry: false } },
-  );
+  const { documents, accounts, kyc, forms, banks, taxResidency } = facts;
   const panel = useBookPanel();
   const name = client.fullName;
   const shareOf = (value: number) => (overview && overview.marketValue !== 0 ? `${((value / overview.marketValue) * 100).toFixed(2)}%` : "—");
@@ -305,16 +306,6 @@ export function ClientOverviewTab({
       },
     });
   };
-  const showDay = (on: string, value: number) =>
-    panel?.({
-      name,
-      figure: {
-        label: "Portfolio performance",
-        value: signedPercent(value),
-        note: `Time-weighted return from the start of the ${range} period to ${formatDate(on)}.`,
-        facts: [{ label: "Day", value: formatDate(on) }, { label: "Period", value: range }],
-      },
-    });
 
   return (
     <OverviewBoard extra={extra} arranging={arranging} onDone={onDoneArranging}>
@@ -375,10 +366,11 @@ export function ClientOverviewTab({
             {holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null}
           </Fact>
           <Fact label="Nationality">{holder?.nationality ? countryName(holder.nationality) : null}</Fact>
-          <Fact label="Tax residency">{application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null}</Fact>
+          <Fact label="Tax residency">{taxResidency}</Fact>
           <Fact label="Email">{client.email}</Fact>
           <Fact label="Mobile">{formatMobileNumber(client.phone)}</Fact>
           <Fact label="Address">{oneLine(client.address)}</Fact>
+          <DownloadPasswordFact customerId={client.id} />
         </dl>
       </Card>
 
@@ -421,61 +413,6 @@ export function ClientOverviewTab({
         )}
       </Card>
 
-      <Card id="performance" title="Portfolio performance">
-        <div role="radiogroup" aria-label="Period" className="mb-3 flex flex-wrap gap-1.5">
-          {RANGES.map((one) => (
-            <button
-              key={one}
-              type="button"
-              role="radio"
-              aria-checked={range === one}
-              onClick={() => setRange(one)}
-              className={cn(
-                "rounded-md border px-3 py-1 text-xs font-semibold",
-                range === one ? "border-primary-600 bg-primary-50 text-primary-700" : "border-line text-ink-muted hover:text-ink",
-              )}
-            >
-              {one}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_max-content]">
-          <div className="h-56 min-w-0">
-            {ranged.data && ranged.data.performance.length > 1 ? (
-              <TimeChart
-                key={range}
-                points={ranged.data.performance}
-                label="Portfolio return"
-                axisTitle="TWR %"
-                format={signedPercent}
-                axisFormat={(value) => `${value.toFixed(0)}%`}
-                onPick={panel ? (point) => showDay(point.on, point.value) : undefined}
-              />
-            ) : (
-              <Empty>{ranged.isPending ? "Reading the returns…" : "Not enough history for this period."}</Empty>
-            )}
-          </div>
-          <dl className="flex flex-wrap gap-x-6 gap-y-3 self-start rounded-xl border border-line px-3.5 py-3 text-sm whitespace-nowrap xl:flex-col">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="flex items-center gap-2">
-                <span aria-hidden="true" className="size-2.5 rounded-full bg-primary-600" />
-                Portfolio return
-              </dt>
-              <dd className="font-semibold tabular-nums">
-                {ranged.data && ranged.data.performance.length > 0 ? signedPercent(ranged.data.performance.at(-1)?.value ?? 0) : "0.00%"}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-ink-muted">
-              <dt className="flex items-center gap-2">
-                <span aria-hidden="true" className="size-2.5 rounded-full bg-slate-300" />
-                Benchmark
-              </dt>
-              <dd>Not set</dd>
-            </div>
-          </dl>
-        </div>
-      </Card>
-
       <Card id="relations" title="Key relationships">
         <ul className="divide-y divide-line text-sm">
           <Relation
@@ -490,7 +427,7 @@ export function ClientOverviewTab({
             people={portfolioManagers.map((one) => one.manager)}
             onOpen={() => onOpen("portfolioManagers")}
           />
-          <Relation icon={Users} label="Operations" people={[]} empty="Operations team" />
+          <OperationsRelation client={client} />
         </ul>
       </Card>
 
@@ -757,6 +694,46 @@ function ViewAll({ onClick }: { onClick: () => void }) {
   );
 }
 
+/**
+ * What this client's downloaded documents open with (4 Dec 2026, the client's point: "the Ops team should be able to
+ * choose the password type from a dropdown"): their date of birth or trade licence number, read from their onboarding
+ * form. Operations or an Admin choose it here; everyone else reads it.
+ */
+function DownloadPasswordFact({ customerId }: { customerId: string }) {
+  const queryClient = useQueryClient();
+  const choice = useClientDownloadPassword(customerId);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const data = choice.data;
+  if (!data) return <Fact label="Download password">{choice.isError ? "Couldn't be read" : "…"}</Fact>;
+  const onFile = data.kind === "DATE_OF_BIRTH" ? data.dateOfBirthOnFile : data.tradeLicenceOnFile;
+  async function choose(kind: DownloadPasswordKind) {
+    setSaving(true);
+    setProblem(undefined);
+    try {
+      queryClient.setQueryData(clientDownloadPasswordKey(customerId), await chooseClientDownloadPassword(customerId, kind));
+    } catch (caught) {
+      setProblem(caught instanceof ApiError ? caught.message : "That couldn't be saved. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Fact label="Download password">
+      {data.mayChange ? (
+        <SelectInput id="download-password" aria-label="Download password" value={data.kind} disabled={saving}
+          className="h-8 w-56 max-w-full px-2.5 text-[0.8125rem]"
+          onChange={(event) => void choose(event.target.value as DownloadPasswordKind)}>
+          <option value="DATE_OF_BIRTH">{DOWNLOAD_PASSWORD_LABELS.DATE_OF_BIRTH}{data.dateOfBirthOnFile ? "" : " (not on file)"}</option>
+          <option value="TRADE_LICENCE">{DOWNLOAD_PASSWORD_LABELS.TRADE_LICENCE}{data.tradeLicenceOnFile ? "" : " (not on file)"}</option>
+        </SelectInput>
+      ) : DOWNLOAD_PASSWORD_LABELS[data.kind]}
+      {!onFile && <span className="mt-1 block text-xs text-amber-700">Not on file</span>}
+      {problem && <span role="alert" className="mt-1 block text-xs text-danger">{problem}</span>}
+    </Fact>
+  );
+}
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 py-1">
@@ -819,6 +796,70 @@ function Relation({
   );
 }
 
+/**
+ * Who in Operations looks after the client (26 Nov 2026). The Head of Operations, or an Admin, takes a person off with
+ * ✕ and adds people here too; everyone else reads it.
+ */
+function OperationsRelation({ client }: { client: { id: string; fullName: string } }) {
+  const queryClient = useQueryClient();
+  const assigned = useOperationsAssigned({ customerIds: [client.id] });
+  const people = assigned.data?.clients[client.id] ?? [];
+  const mayAssign = assigned.data?.mayAssign ?? false;
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const remove = useMutation<void, ApiError, string>({
+    mutationFn: (staffId) => removeOperationsFromClient(client.id, staffId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }),
+  });
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <Users aria-hidden="true" className="size-4 shrink-0 text-primary-700" />
+        <span className="flex-1">Operations</span>
+        <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          {people.length === 0 && <span className="text-ink-muted">{assigned.isPending ? "…" : "Not assigned"}</span>}
+          {people.map((one) => (
+            <span key={one.id} className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
+              <StaffAvatar name={one.fullName} photo={one.photo} className="size-5 text-3xs" />
+              {one.fullName}
+              {mayAssign && (
+                <button
+                  type="button"
+                  aria-label={`Take ${one.fullName} off this client`}
+                  title={`Take ${one.fullName} off this client`}
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(one.id)}
+                  className="text-ink-muted hover:text-danger"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              )}
+            </span>
+          ))}
+          {mayAssign && (
+            <button type="button" onClick={() => setAdding(true)}
+              className="text-xs font-semibold whitespace-nowrap text-primary-700 hover:underline">
+              + Assign Ops
+            </button>
+          )}
+        </span>
+      </div>
+      {remove.isError && <p className="mt-1 text-right text-xs text-danger">{remove.error.message}</p>}
+      {notice && <p className="mt-1 text-right text-xs text-emerald-700" role="status">{notice}</p>}
+      <AssignOperationsDialog
+        open={adding}
+        records={[{ id: client.id, fullName: client.fullName, people }]}
+        kind="client"
+        onClose={() => setAdding(false)}
+        onAssigned={(result) => {
+          setAdding(false);
+          setNotice(operationsNotice(result));
+        }}
+      />
+    </li>
+  );
+}
+
 function Missing({ children }: { children: ReactNode }) {
   return <span className="text-ink-muted">{children}</span>;
 }
@@ -834,15 +875,14 @@ function Empty({ children }: { children: ReactNode }) {
  */
 export function GenerateReport({ detail }: { detail: CustomerDetail }) {
   const facts = useOverviewFacts(detail);
+  const protect = useProtectFile();
   const [busy, setBusy] = useState<"PDF" | "EXCEL" | null>(null);
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { client, advisors, portfolioManagers, family, familyGroup, activity, onboarding } = detail;
-  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, riskProfile, documents, accounts, application } = facts;
+  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, riskProfile, documents, accounts, taxResidency } = facts;
 
   const make = async (as: "PDF" | "EXCEL") => {
     setBusy(as);
-    setOpen(false);
     setError(null);
     try {
       const pairs = (rows: [string, string | null | undefined][]) => ({
@@ -870,7 +910,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
             ["Client type", clientTypeLabels[client.type]],
             ["Date of birth", holder?.dateOfBirth ? formatDate(holder.dateOfBirth) : null],
             ["Nationality", holder?.nationality ? countryName(holder.nationality) : null],
-            ["Tax residency", application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null],
+            ["Tax residency", taxResidency],
             ["Email", client.email],
             ["Mobile", formatMobileNumber(client.phone)],
             ["Address", oneLine(client.address)],
@@ -937,7 +977,9 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
         `Figures in ${ccy || "the client's currency"}, as on ${formatDate(isoDay(today))}`,
       ];
       if (as === "EXCEL") {
-        await downloadWorkbook(client.id, client.fullName, "Overview", about, sheets);
+        // Locked with the client's own password (3 and 4 Dec 2026).
+        const name = workbookName(client.fullName, "Overview");
+        protect({ name, of: { customerId: client.id }, save: () => downloadWorkbook(client.id, name, "Overview", about, sheets) });
       } else {
         const change = (value: number | null | undefined) => (value == null || value === 0 ? null : value > 0 ? "UP" as const : "DOWN" as const);
         const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -963,7 +1005,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
               pair("Full name", client.fullName), pair("Client code", client.code), pair("Client type", clientTypeLabels[client.type]),
               pair("Date of birth", holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null),
               pair("Nationality", holder?.nationality ? countryName(holder.nationality) : null),
-              pair("Tax residency", application?.entity?.taxResidency ? countryName(application.entity.taxResidency) : null),
+              pair("Tax residency", taxResidency),
               pair("Email", client.email), pair("Mobile", formatMobileNumber(client.phone)), pair("Address", oneLine(client.address)),
             ] },
             { ...empty, title: "Asset allocation", place: "MIDDLE",
@@ -995,7 +1037,8 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
           ],
         };
         const day = isoDay(today);
-        await saveApiPost(getClientOverviewReportUrl(client.id), report, `${client.fullName} — Overview — ${day}.pdf`.replace(/[\\/:*?"<>|]/g, " "));
+        const name = `${client.fullName} — Overview — ${day}.pdf`.replace(/[\\/:*?"<>|]/g, " ");
+        protect({ name, of: { customerId: client.id }, save: () => saveLockedPost(getClientOverviewReportUrl(client.id), report, name) });
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "The report could not be made. Try again.");
@@ -1003,27 +1046,10 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
       setBusy(null);
     }
   };
-  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-canvas [&>svg]:size-4 [&>svg]:text-ink-muted";
-
+  // The same Report button and menu as every other report download (4 Dec 2026).
   return (
-    <div className="relative flex flex-col items-end gap-1">
-      <Button variant="secondary" size="sm" aria-expanded={open} disabled={busy !== null || facts.year.isPending} onClick={() => setOpen((was) => !was)}>
-        <Download aria-hidden="true" />
-        {busy ? "Making the report…" : "Generate report"}
-        <ChevronDown aria-hidden="true" />
-      </Button>
-      <Popover open={open} onClose={() => setOpen(false)} className="top-11 right-0 w-52 p-1.5">
-        <button type="button" className={item} onClick={() => void make("PDF")}>
-          <FileText aria-hidden="true" />
-          PDF
-        </button>
-        <button type="button" className={item} onClick={() => void make("EXCEL")}>
-          <Sheet aria-hidden="true" />
-          Excel
-        </button>
-      </Popover>
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-    </div>
+    <ReportMenu size="sm" busy={busy === "PDF" ? "pdf" : busy === "EXCEL" ? "excel" : null} problem={error}
+      onPick={(kind) => void make(kind === "pdf" ? "PDF" : "EXCEL")} />
   );
 }
 
@@ -1039,12 +1065,11 @@ function Cell({ children }: { id: string; children: ReactNode }) {
  */
 const ROWS: { ids: string[]; className: string; boxed?: string }[] = [
   { ids: ["kpis"], className: "grid grid-cols-1" },
-  { ids: ["profile", "allocation", "access"], className: "grid grid-cols-1 gap-4" },
+  { ids: ["profile", "allocation"], className: "grid grid-cols-1 gap-4" },
   { ids: ["relations", "compliance", "family"], className: "grid grid-cols-1 gap-4" },
   { ids: ["banks", "activity", "documents"], className: "grid grid-cols-1 gap-4" },
   { ids: ["kyc-papers"], className: "grid grid-cols-1" },
-  { ids: ["performance", "proposals"], className: "grid grid-cols-1 items-start gap-4", boxed: "h-[24rem]" },
-  { ids: ["portfolio"], className: "grid grid-cols-1" },
+  { ids: ["proposals"], className: "grid grid-cols-1 items-start gap-4", boxed: "h-[24rem]" },
   { ids: ["application"], className: "grid grid-cols-1" },
 ];
 

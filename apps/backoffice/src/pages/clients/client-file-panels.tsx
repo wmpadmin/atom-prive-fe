@@ -73,20 +73,11 @@ export function WaitingPanel({ icon, title, children, actions }: { icon: ReactNo
  * <p>Said in the same words the portfolio screen's own Holdings tab has always said them in, because the
  * two are the same empty thing and were describing it differently.
  */
-export function HoldingsPanel({ onSeeThePortfolio }: { onSeeThePortfolio: () => void }) {
+export function HoldingsPanel() {
   return (
-    <WaitingPanel
-      icon={<Landmark />}
-      title="Holdings is not built yet"
-      actions={
-        <Button variant="secondary" size="sm" onClick={onSeeThePortfolio}>
-          See the portfolio
-        </Button>
-      }
-    >
+    <WaitingPanel icon={<Landmark />} title="Holdings is not built yet">
       The firm&apos;s own list of what this client holds, instrument by instrument — a name, an identifier,
-      an issuer and what each line is worth — goes here once the custodian feeds are connected. Until then,
-      what they hold by asset class is on the Overview, under Portfolio.
+      an issuer and what each line is worth — goes here once the custodian feeds are connected.
     </WaitingPanel>
   );
 }

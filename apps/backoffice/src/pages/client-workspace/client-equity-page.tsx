@@ -28,6 +28,10 @@ import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { kpiFigures, seriesFigure, sharesFigure, singleFigure, type Figures } from "../layout/own-cards";
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber } from "../../lib/money";
+import { useInReal } from "./real-space";
 
 // Names that would land on one another are left to the tooltip.
 echarts.use([ScatterChart, LabelLayout]);
@@ -61,10 +65,11 @@ const CARDS: Record<EquityCard, LayoutMeta> = {
 const DEFAULT_CARDS = Object.keys(CARDS) as EquityCard[];
 
 export function ClientEquityPage() {
+  const real = useInReal();
   const { customerId = "" } = useParams();
   const [view, setView] = useState<"LOOK_THROUGH" | "DIRECT">("LOOK_THROUGH");
-  const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view }, { query: { placeholderData: keepPreviousData } });
-  const data = equity.data;
+  const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view, ...useCurrencyParam() }, { query: { placeholderData: keepPreviousData } });
+  const data = useInShownCurrency(equity.data);
   const layout = useViewLayout("workspace.equity", CARDS, DEFAULT_CARDS);
 
   if (equity.isError) return <Alert tone="danger">{equity.error.message}</Alert>;
@@ -79,7 +84,7 @@ export function ClientEquityPage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Equity Analytics
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Equity Analytics</h1>
-          <p className="mt-1 text-sm text-ink-muted">Portfolio-weighted fundamentals, positioning and contribution against MSCI ACWI</p>
+          <p className="mt-1 text-sm text-ink-muted">Portfolio-weighted fundamentals, positioning and contribution{real ? "" : " against MSCI ACWI"}</p>
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={layout} /></div>
       </header>
@@ -112,6 +117,7 @@ export function ClientEquityPage() {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 function Strip({ data, view, setView }: { data: ClientEquity; view: string; setView: (next: "LOOK_THROUGH" | "DIRECT") => void }) {
+  const real = useInReal();
   const s = data.strip;
   const file = data.bankFile;
   // A bank-file client's equity lines added up in dollars at the latest FX rates.
@@ -161,7 +167,7 @@ function Strip({ data, view, setView }: { data: ClientEquity; view: string; setV
             ))}
           </div>
         )}
-        <span className="rounded-lg border border-line px-2.5 py-1 text-xs text-ink-soft">Benchmark: <b>{data.benchmark} (USD)</b></span>
+        <span className="rounded-lg border border-line px-2.5 py-1 text-xs text-ink-soft">Benchmark: <b>{real ? "No benchmark recorded" : `${data.benchmark} (USD)`}</b></span>
         <span className="rounded-lg border border-line px-2.5 py-1 text-xs text-ink-soft">Entity: <b>All</b></span>
       </div>
     </section>
@@ -169,6 +175,7 @@ function Strip({ data, view, setView }: { data: ClientEquity; view: string; setV
 }
 
 function Kpis({ data }: { data: ClientEquity }) {
+  const real = useInReal();
   const rows = useFiguresAsTable();
   const labels = ["P/E · trailing", "P/E · forward 12M", "Price / Book", "Return on equity", "Dividend yield", "EPS growth · 3Y CAGR",
     "Net debt / EBITDA", "Beta (vs ACWI)", "Wtd. avg. market cap", "Active share", "Tracking error · ex-ante", "Holdings · coverage"];
@@ -180,11 +187,12 @@ function Kpis({ data }: { data: ClientEquity }) {
       {kpis.map((one, at) => rows ? (
         <FigureRow key={one?.key ?? labels[at]} label={!one ? labels[at] : (
           <button type="button" className="text-left hover:text-primary-700 hover:underline" onClick={() => open(one)}>{one.label}</button>
-        )} value={!one ? <NotInFile /> : <>{one.value == null ? "—" : figure(one.value, one.unit)}{one.delta != null && one.deltaUnit !== "NONE" && <span className={cn("ml-2 rounded-md px-1.5 py-0.5 text-2xs font-semibold", deltaTone(one))}>{delta(one)}</span>}</>} note={!one ? null : one.reason && one.value == null ? <NotMeasured title={one.reason} /> : <>MSCI ACWI {one.benchmark == null ? "—" : figure(one.benchmark, one.unit)}</>} />
+        )} value={!one ? <NotInFile /> : <>{one.value == null ? "—" : figure(one.value, one.unit)}{one.delta != null && one.deltaUnit !== "NONE" && <span className={cn("ml-2 rounded-md px-1.5 py-0.5 text-2xs font-semibold", deltaTone(one))}>{delta(one)}</span>}</>} note={!one ? null : one.reason && one.value == null ? <NotMeasured title={one.reason} /> : <>{real ? "Benchmark" : "MSCI ACWI"} {one.benchmark == null ? "—" : figure(one.benchmark, one.unit)}</>} />
       ) : (
         <div key={one?.key ?? labels[at]} className={cn("rounded-2xl border border-line bg-white px-4 py-3.5", one && "cursor-pointer")}
           {...(one ? { role: "button", tabIndex: 0, onClick: () => open(one), onKeyDown: (event: ReactKeyboardEvent) => { if (event.key === "Enter") open(one); } } : {})}>
           <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{one?.label ?? labels[at]}</p>
+          <SourceTag label={one?.label ?? labels[at]} />
           {!one ? <div className="mt-2"><NotInFile /></div> : (
             <>
               <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
@@ -195,7 +203,7 @@ function Kpis({ data }: { data: ClientEquity }) {
               </div>
               <p className="mt-1 text-xs text-ink-muted">
                 {one.reason && one.value == null ? <NotMeasured title={one.reason} /> : (
-                  <>MSCI ACWI {one.benchmark == null ? "—" : figure(one.benchmark, one.unit)}</>
+                  <>{real ? "Benchmark" : "MSCI ACWI"} {one.benchmark == null ? "—" : figure(one.benchmark, one.unit)}</>
                 )}
               </p>
             </>
@@ -263,6 +271,7 @@ const SEGMENT_STATUS: Record<string, [string, string]> = {
   DEVIATION: ["Deviation", "text-red-700"],
   NEAR_EDGE: ["Near edge", "text-amber-700"],
   WITHIN: ["Within band", "text-emerald-700"],
+  NOT_HELD: ["Not held", "text-ink-muted"],
 };
 
 function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: number; currency: string }) {
@@ -304,6 +313,7 @@ function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: n
 }
 
 function Sectors({ data, chart }: { data: ClientEquity; chart: CardChart }) {
+  const real = useInReal();
   const drill = useDrill();
   const largest = Math.max(1, ...data.sectors.flatMap((one) => [one.portfolio, one.benchmark ?? 0]));
   return (
@@ -339,7 +349,7 @@ function Sectors({ data, chart }: { data: ClientEquity; chart: CardChart }) {
               </li>
             ))}
           </ul>
-          <Legend items={[["Portfolio %", "bg-primary-600"], ["MSCI ACWI %", "bg-slate-300"]]} />
+          <Legend items={[["Portfolio %", "bg-primary-600"], [real ? "Benchmark %" : "MSCI ACWI %", "bg-slate-300"]]} />
         </>
       )}
     </Card>
@@ -431,6 +441,7 @@ const TABS = [["fundamentals", "Fundamentals"], ["performance", "Performance"], 
 type Tab = (typeof TABS)[number][0];
 
 function Holdings({ data }: { data: ClientEquity }) {
+  const real = useInReal();
   const drill = useDrill();
   const [tab, setTab] = useState<Tab>("fundamentals");
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -452,7 +463,7 @@ function Holdings({ data }: { data: ClientEquity }) {
     ["Mkt cap", (one) => (one.marketCap == null ? "—" : `$${Math.round(one.marketCap).toLocaleString("en-US")}B`)],
   ];
   return (
-    <Card title="Equity Holdings · Fundamentals" lead="Demo fundamentals per security, seeded, not a market-data feed · ROE on average equity" flush
+    <Card title="Equity Holdings · Fundamentals" lead={real ? "Fundamentals per security from the Security master (Bloomberg), by ISIN" : "Demo fundamentals per security, seeded, not a market-data feed · ROE on average equity"} flush
       action={data.bankFile ? <FileViewToggle value={fileView} onChange={setFileView} /> :
         <div role="tablist" aria-label="Columns shown" className="flex rounded-lg border border-line p-0.5">
           {TABS.map(([id, label]) => (
@@ -932,6 +943,7 @@ function Card({ title, lead, action, flush, picker, children }: {
       <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-3", flush && "px-5")}>
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -945,6 +957,7 @@ function Stat({ label, value, onClick }: { label: string; value: string; onClick
   return (
     <div>
       <dt className="text-3xs font-semibold tracking-wider text-ink-muted uppercase">{label}</dt>
+      <SourceTag label={label} />
       <dd className="font-bold tabular-nums">
         {onClick ? <button type="button" className="text-left hover:text-primary-700 hover:underline" onClick={onClick}>{value}</button> : value}
       </dd>
@@ -1032,14 +1045,14 @@ function short(sector: string | null) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(amount);
+    return fullNumber(amount);
   }
 }
 
 function exact(amount: number, currency: string) {
-  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 }
 
 function symbolOf(currency: string) {

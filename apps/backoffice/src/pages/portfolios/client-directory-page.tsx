@@ -26,6 +26,7 @@ import { useCardLabel } from "../layout/card-settings";
 import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { sharesFigure, type Figures } from "../layout/own-cards";
 import { INK } from "./asset-classes";
+import { fullMoney, fullNumber } from "../../lib/money";
 
 /**
  * The portfolio manager's Client Directory, laid out the way the firm's own design draws it: how many clients and
@@ -501,7 +502,7 @@ function RegionCard({ data, chart }: { data: ClientDirectory; chart: CardChart }
         <ul className="space-y-2.5">
           {data.byRegion.map((one, at) => (
             <li key={one.key} {...pressable(pick && (() => pick(at)))}
-              className={cn("grid grid-cols-[7rem_1fr_5rem] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}>
+              className={cn("grid grid-cols-[7rem_1fr_minmax(5rem,max-content)] items-center gap-3 text-sm", pick && "cursor-pointer rounded-md hover:bg-canvas")}>
               <span className="truncate">{one.name}</span>
               <span className="block h-2 rounded-full bg-slate-100" aria-hidden="true">
                 <span className="block h-full rounded-full bg-primary-600" style={{ width: `${(one.aum / largest) * 100}%` }} />
@@ -971,7 +972,7 @@ function InTheirCurrencies({ amounts }: { amounts: BookCurrencyAmount[] }) {
   return (
     <span className="flex flex-col gap-0.5 text-xs font-semibold tabular-nums">
       {amounts.map((one) => (
-        <span key={one.currency} title={`${one.currency} ${one.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} as the bank states it`}>
+        <span key={one.currency} title={`${one.currency} ${one.amount.toLocaleString("en-US", { minimumFractionDigits: 3 })} as the bank states it`}>
           {compact(one.amount, one.currency)}
         </span>
       ))}
@@ -1038,9 +1039,9 @@ function shortDate(day: string) {
 
 function compact(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 

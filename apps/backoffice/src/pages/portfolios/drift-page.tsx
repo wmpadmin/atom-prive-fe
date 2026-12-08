@@ -2,7 +2,7 @@ import { ApiError } from "@atomprive/api-client";
 import { useListDrift, type DriftPage, type DriftRow } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, cn } from "@atomprive/ui";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { type ReactNode } from "react";
 import { useBookPanel } from "../../components/book-panel";
 import { ColumnPicker } from "../../components/column-picker";
@@ -140,7 +140,6 @@ export function DriftBreachesPage() {
   const navigate = useNavigate();
   const panel = useBookPanel();
   // The queue as it is being read, so Back from a portfolio comes to the same page of the same filter.
-  const asLeft = encodeURIComponent(useLocation().search);
   const { params, update } = useListAddress();
 
   const page = Number(params.get("page")) || 0;
@@ -165,7 +164,7 @@ export function DriftBreachesPage() {
   const byId = new Map(MOVABLE.map((one) => [one.id, one]));
   const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
   const breached = queue.data?.breached ?? 0;
-  const portfolio = (row: DriftRow) => `/portfolio-clients/${row.customerId}?from=drift&back=${asLeft}`;
+  const portfolio = (row: DriftRow) => `/client-workspace/${row.customerId}`;
   /** The deviations count opens the clients behind it — those on the page being read. */
   const openBreached = () => panel?.({
     name: "Past what the model allows",
@@ -280,7 +279,7 @@ export function DriftBreachesPage() {
           // by clicking the line you are reading, not by finding the small word at the end of it.
           <tr
             key={row.customerId}
-            onClick={() => void navigate(`/portfolio-clients/${row.customerId}?from=drift&back=${asLeft}`)}
+            onClick={() => void navigate(`/client-workspace/${row.customerId}`)}
             className="cursor-pointer border-t border-line hover:bg-slate-50/60"
           >
             <td className="px-5 py-3">
@@ -288,7 +287,7 @@ export function DriftBreachesPage() {
                 <Avatar name={row.clientName} photo={row.clientPhoto} />
                 <div>
                   <Link
-                    to={`/portfolio-clients/${row.customerId}?from=drift&back=${asLeft}`}
+                    to={`/client-workspace/${row.customerId}`}
                     className="font-semibold text-ink hover:text-primary-600"
                   >
                     {row.clientName}
@@ -318,7 +317,7 @@ export function DriftBreachesPage() {
             ))}
             <td className="px-4 py-3 text-right">
               <Link
-                to={`/portfolio-clients/${row.customerId}?from=drift&back=${asLeft}`}
+                to={`/client-workspace/${row.customerId}`}
                 className="text-sm font-medium text-primary-700 hover:underline"
               >
                 Open

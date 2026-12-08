@@ -6,9 +6,9 @@ import {
   useListBenchmarks,
   type BenchmarkRow,
   type ClientOverview,
-  type PanelConfig,
   type PositionRow,
 } from "@atomprive/api-client/backoffice";
+import type { PanelConfig } from "./overview-types";
 import { cn } from "@atomprive/ui";
 import { keepPreviousData, useQueries } from "@tanstack/react-query";
 import { Fragment, useMemo, useState, type ReactNode } from "react";

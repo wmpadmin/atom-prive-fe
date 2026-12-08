@@ -1,1 +1,14 @@
-export { ApiError, configureAuth, http, httpFile, openEventStream, screenAddress, type Problem } from "./http";
+export {
+  ApiError,
+  configureAuth,
+  getPriceSource,
+  http,
+  httpFile,
+  withDownloadPassword,
+  onPriceSourceChange,
+  openEventStream,
+  screenAddress,
+  setPriceSource,
+  type PriceSource,
+  type Problem,
+} from "./http";

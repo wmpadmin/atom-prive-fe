@@ -1,6 +1,6 @@
 import { ApiError, http } from "@atomprive/api-client";
 import { getUploadBankHoldingsUrl, useGetBankHoldingsClients, type BankHoldingsBank, type BankHoldingsClients } from "@atomprive/api-client/backoffice";
-import { Alert, Button, cn, Dialog } from "@atomprive/ui";
+import { Alert, Button, cn, Dialog, RequiredMark } from "@atomprive/ui";
 import { Check, ChevronDown, FileText, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 
@@ -22,6 +22,8 @@ export function UploadBankHoldingsDialog({ onClose, onTaken }: { onClose: () => 
   const [clientIds, setClientIds] = useState<string[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const noFile = tried && files.length === 0;
+  // Every file is somebody's holdings (2 Dec 2026, "client choose krna must hai").
+  const noClient = tried && clientIds.length === 0;
 
   function add(list: FileList | null | undefined) {
     if (!list) return;
@@ -38,9 +40,9 @@ export function UploadBankHoldingsDialog({ onClose, onTaken }: { onClose: () => 
   }
 
   async function send() {
-    if (files.length === 0) {
+    if (clientIds.length === 0 || files.length === 0) {
       setTried(true);
-      document.getElementById("bank-holdings-choose")?.focus();
+      document.getElementById(clientIds.length === 0 ? "bank-holdings-client" : "bank-holdings-choose")?.focus();
       return;
     }
     setSending(true);
@@ -87,11 +89,12 @@ export function UploadBankHoldingsDialog({ onClose, onTaken }: { onClose: () => 
       <div className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
         <div>
-          <label htmlFor="bank-holdings-client" className="block text-sm font-semibold">Clients</label>
+          <label htmlFor="bank-holdings-client" className="block text-sm font-semibold">Clients<RequiredMark /></label>
           <p className="text-xs text-ink-muted">
             Whose holdings the files state. Pick one or more: each gets their own copy, on their Holdings screen by bank.
           </p>
-          <ClientPicker clients={clients.data?.clients ?? []} chosen={clientIds} onChange={setClientIds} />
+          <ClientPicker clients={clients.data?.clients ?? []} chosen={clientIds} onChange={setClientIds} invalid={noClient} />
+          {noClient && <p id="bank-holdings-client-error" className="mt-1 text-xs text-red-600">Choose a client.</p>}
         </div>
         <div
           onDragOver={(event: DragEvent<HTMLDivElement>) => {
@@ -160,8 +163,8 @@ export function UploadBankHoldingsDialog({ onClose, onTaken }: { onClose: () => 
  * The clients the files belong to, any number of them: chosen ones as chips, a search to narrow the list, and the
  * list itself opening right under the field rather than wherever the browser puts its own.
  */
-function ClientPicker({ clients, chosen, onChange }: {
-  clients: { id: string; name: string }[]; chosen: string[]; onChange: (next: string[]) => void;
+function ClientPicker({ clients, chosen, onChange, invalid }: {
+  clients: { id: string; name: string }[]; chosen: string[]; onChange: (next: string[]) => void; invalid: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -186,7 +189,7 @@ function ClientPicker({ clients, chosen, onChange }: {
     <div ref={box} className="relative mt-1.5">
       <div onClick={() => { setOpen(true); input.current?.focus(); }}
         className={cn("flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-xl border bg-white px-2 py-1.5 text-sm",
-          open ? "border-primary-600" : "border-line")}>
+          open ? "border-primary-600" : invalid ? "border-red-500" : "border-line")}>
         {chosen.map((id) => (
           <span key={id} className="inline-flex items-center gap-1 rounded-lg bg-primary-50 py-0.5 pr-1 pl-2 text-xs font-semibold text-primary-700">
             {named(id)}
@@ -197,7 +200,8 @@ function ClientPicker({ clients, chosen, onChange }: {
           </span>
         ))}
         <input ref={input} id="bank-holdings-client" value={query} role="combobox" aria-expanded={open}
-          aria-controls="bank-holdings-client-list" autoComplete="off"
+          aria-controls="bank-holdings-client-list" autoComplete="off" aria-required="true"
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? "bank-holdings-client-error" : undefined}
           placeholder={chosen.length ? "Add another client…" : "Search client…"}
           onFocus={() => setOpen(true)}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}

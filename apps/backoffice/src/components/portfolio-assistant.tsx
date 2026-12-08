@@ -44,9 +44,9 @@ import { useStaffUser } from "../auth/session";
 
 /**
  * A client's own page, wherever in the back office it is opened — their profile under /clients or their
- * portfolio under /portfolio-clients: the assistant then knows who is meant.
+ * workspace under /client-workspace: the assistant then knows who is meant.
  */
-const CLIENT_PAGE = /\/(?:portfolio-)?clients\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const CLIENT_PAGE = /\/(?:client-workspace|clients)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
 type Said =
   | { who: "me"; text: string; at: Date }

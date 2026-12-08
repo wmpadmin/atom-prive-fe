@@ -9,6 +9,13 @@ import {
   useGetClientWorkspaceCollectibles,
   useGetClientWorkspaceFixedIncome,
   useGetClientWorkspacePrivateMarkets,
+  useGetPositionSources,
+  useGetBankLineSources,
+  useGetClientBanks,
+  type ClientBanks,
+  type PositionSources,
+  type Analytics as PositionAnalytics,
+  type SourceCell,
   type ClientCollectibles,
   type ClientEquity,
   type CoItem,
@@ -29,24 +36,34 @@ import {
   type ClientWorkspace,
   type HoldingsPosition,
 } from "@atomprive/api-client/backoffice";
-import { Button, cn } from "@atomprive/ui";
-import { ArrowLeft, Download, Maximize2, Minimize2, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cn, useProtectFile, type ProtectedFile } from "@atomprive/ui";
+import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { formatDate } from "../../lib/labels";
 import { HoldingTrail } from "../../components/holding-trail";
 import { FileViewToggle, inUsd, type FileView } from "../../components/converted-usd";
 import { Chart, ink } from "../book/overview-charts";
+import { column as exportColumn, downloadWorkbook, row as exportRow } from "../book/overview-export";
+import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../security-master/security-master-format";
 import { FigureBody, type FigureDetail } from "./figure-panel";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
+import { useInReal } from "./real-space";
+import { ReportMenu } from "../layout/report";
 
 /**
  * What a click on a PPM screen opens: one slice of the client's holdings — an asset class, a sub-class, a currency,
  * a custodian, an entity or one position — broken down in a panel on the right, with the screen left behind it.
  * Every figure is the holdings book's or the performance screen's own; the panel only filters and adds them up.
  */
-export type DrillBy = "figure" | "class" | "subClass" | "entity" | "currency" | "custodian" | "account" | "liquidity" | "position" | "sector" | "company" | "maturity" | "rating" | "bond" | "strategy" | "vintage" | "fund" | "category" | "location" | "item" | "rule" | "legalEntity" | "beneficiary" | "month" | "flowType" | "period" | "effect";
-/** {@code figure} carries what a figure that is no slice of the holdings is made of (by "figure"); see FigureBody. */
-export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail };
+export type DrillBy = "figure" | "class" | "subClass" | "entity" | "currency" | "custodian" | "account" | "liquidity" | "position" | "sector" | "company" | "maturity" | "rating" | "bond" | "strategy" | "vintage" | "fund" | "category" | "location" | "item" | "rule" | "legalEntity" | "beneficiary" | "month" | "flowType" | "period" | "effect" | "bankLine";
+/**
+ * {@code figure} carries what a figure that is no slice of the holdings is made of (by "figure"); see FigureBody.
+ * {@code within} holds a sub-class to one asset class's lines (a sub-asset found in the search, 3 Dec 2026);
+ * {@code isin} names a line only the client's banks state (by "bankLine", its name being {@code name}).
+ */
+export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail; within?: string; isin?: string | null };
 
 const Opener = createContext<((target: DrillTarget) => void) | null>(null);
 
@@ -83,6 +100,7 @@ const BY_LABEL: Record<DrillBy, string> = {
   period: "Performance · period",
   effect: "Performance · attribution",
   position: "Position",
+  bankLine: "Bank file line",
 };
 
 /** The screen of the workspace that goes deeper into an asset class. */
@@ -112,8 +130,13 @@ export function DrillHost({ customerId, children }: { customerId: string; childr
   const close = useCallback(() => setTrail([]), []);
   const back = useCallback(() => setTrail((now) => now.slice(0, -1)), []);
 
-  // A new client starts with the panel shut.
-  useEffect(() => close(), [customerId, close]);
+  // A new client starts with the panel shut: put right while drawing, before the new client's screen opens a panel of
+  // its own (Consolidated Holdings does, for a line picked in the search), which an effect here would shut again.
+  const [shownFor, setShownFor] = useState(customerId);
+  if (shownFor !== customerId) {
+    setShownFor(customerId);
+    setTrail([]);
+  }
 
   return (
     <Opener.Provider value={open}>
@@ -244,6 +267,8 @@ function DrillPanel({ customerId, target, trail, onDeeper, onBack, onClose }: {
             ? <EffectBody customerId={customerId} target={target} wide={width >= 900} onDeeper={onDeeper} />
             : target.by === "legalEntity" || target.by === "beneficiary"
             ? <EntityBody customerId={customerId} target={target} wide={width >= 900} onDeeper={onDeeper} />
+            : target.by === "bankLine"
+            ? <BankLineBody customerId={customerId} target={target} />
             : <DrillBody customerId={customerId} trail={trail} wide={width >= 900} onDeeper={onDeeper} onClose={onClose} />}
         </div>
       </section>
@@ -254,7 +279,7 @@ function DrillPanel({ customerId, target, trail, onDeeper, onBack, onClose }: {
 function matches(target: DrillTarget, one: HoldingsPosition) {
   switch (target.by) {
     case "class": return one.assetClass === target.key;
-    case "subClass": return (one.subClass ?? "") === target.key;
+    case "subClass": return (one.subClass ?? "") === target.key && (!target.within || one.assetClass === target.within);
     case "entity": return (one.entity ?? "") === target.key;
     case "currency": return (one.currency ?? "") === target.key;
     case "custodian": return (one.custodian ?? "") === target.key;
@@ -278,7 +303,8 @@ function matches(target: DrillTarget, one: HoldingsPosition) {
     case "month":
     case "flowType":
     case "period":
-    case "effect": return false;
+    case "effect":
+    case "bankLine": return false;
     case "position": return one.id === target.key || one.name === target.key;
   }
 }
@@ -325,10 +351,13 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
 }) {
   const target = trail[trail.length - 1]!;
   const onHoldings = useLocation().pathname.endsWith("/holdings");
-  const book = useGetClientHoldingsBook<ClientHoldingsBook, ApiError>(customerId);
-  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId);
-  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, { query: { enabled: target.by === "class" && trail.length === 1 } });
-  const ips = useGetClientIps<ClientIps, ApiError>(customerId, { query: { enabled: target.by === "class" && trail.length === 1 } });
+  const protect = useProtectFile();
+  const book = useGetClientHoldingsBook<ClientHoldingsBook, ApiError>(customerId, useCurrencyParam());
+  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId, useCurrencyParam());
+  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, useCurrencyParam(), { query: { enabled: target.by === "class" && trail.length === 1 } });
+  const ips = useGetClientIps<ClientIps, ApiError>(customerId, useCurrencyParam(), { query: { enabled: target.by === "class" && trail.length === 1 } });
+  // A bank-file client's lines, converted in the currency chosen at the top of his screens.
+  const shownBook = useInShownCurrency(book.data);
 
   if (book.isError) return <p className="text-sm text-red-600">{book.error.message}</p>;
   if (!book.data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
@@ -338,7 +367,7 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
   // structure, a sector of the equity sleeve) is how the panel got here, not a filter on the lines.
   const narrowing = trail.filter((step) => BOOK_FIELDS.has(step.by));
   const positions = book.data.positions.filter((one) => narrowing.every((step) => matches(step, one))).sort((a, b) => b.value - a.value);
-  if (book.data.bankFile) return <FileDrill book={book.data} target={target} />;
+  if (book.data.bankFile && shownBook) return <FileDrill book={shownBook} target={target} />;
   if (positions.length === 0) return <p className="py-12 text-center text-sm text-ink-muted">No holdings in this slice.</p>;
 
   const value = positions.reduce((sum, one) => sum + one.value, 0);
@@ -369,9 +398,8 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
             See all in Consolidated Holdings
           </Link>
         )}
-        <Button size="sm" variant="secondary" onClick={() => download(target, positions, currency)}>
-          <Download className="size-4" aria-hidden="true" /> Download CSV
-        </Button>
+        <ReportMenu size="sm" excelOnly busy={null} problem={null}
+          onPick={() => download(customerId, target, positions, currency, protect)} />
       </div>
 
       <dl className={cn("grid gap-3", wide ? "grid-cols-4" : "grid-cols-2")}>
@@ -380,9 +408,11 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
         {band ? (
           <Tile label="Vs target" value={`${band.actual.toFixed(1)}%`}
             note={`target ${band.target.toFixed(1)}% · ${band.deviating ? "outside band" : "within band"}`} tone={band.deviating ? "bad" : "good"} />
+        ) : positions.length === 1 ? (
+          <PositionPnlTile customerId={customerId} one={positions[0]!} />
         ) : (
           <Tile label="Unrealised P&L" value={cost == null ? "—" : money(value - cost, currency)}
-            note={cost == null || cost === 0 ? "cost not on file" : signed(((value - cost) / cost) * 100, "%")} tone={cost == null ? undefined : value >= cost ? "good" : "bad"} />
+            note={cost == null || cost === 0 ? "cost not stated" : signed(((value - cost) / cost) * 100, "%")} tone={cost == null ? undefined : value >= cost ? "good" : "bad"} />
         )}
         <Tile label="YTD" value={ytd == null ? "—" : signed(ytd, "%")} note="price change of the positions held today" tone={ytd == null ? undefined : ytd >= 0 ? "good" : "bad"} />
         <Tile label="Positions" value={String(positions.length)} note={`across ${accounts} account${accounts === 1 ? "" : "s"}`} />
@@ -399,7 +429,8 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
 
       <div className={cn("grid gap-6", wide && dimensions.length > 0 && positions.length > 1 && "grid-cols-2")}>
         {dimensions.length > 0 && positions.length > 1 && <Breakdown positions={positions} dimensions={dimensions} currency={currency} total={value} onDeeper={onDeeper} />}
-        <Positions positions={positions} currency={currency} total={value} onDeeper={positions.length === 1 ? undefined : onDeeper} />
+        <Positions customerId={customerId} positions={positions} currency={currency} total={value} onDeeper={positions.length === 1 ? undefined : onDeeper}
+          byCountry={target.by === "class" && positions.length > 1} />
       </div>
       {/* Down to one holding: its whole trail, every day and everything done to it. */}
       {positions.length === 1 && (
@@ -421,9 +452,10 @@ function EquityBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view: "LOOK_THROUGH" });
+  const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view: "LOOK_THROUGH", ...useCurrencyParam() });
+  const data = useInShownCurrency(equity.data);
+  const real = useInReal();
   if (equity.isError) return <p className="text-sm text-red-600">{equity.error.message}</p>;
-  const data = equity.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
   const sleeve = data.strip.value ?? 0;
@@ -487,7 +519,8 @@ function EquityBody({ customerId, target, wide, onDeeper }: {
         )}
       </section>
       <p className="text-2xs text-ink-muted italic">
-        From the Equity Analytics screen, fund look-through applied, as of {formatDate(data.asOf)}. Fundamentals are the demo figures seeded per security, not a market-data feed.
+        {real ? `From the Equity Analytics screen, as of ${formatDate(data.asOf)}. Fundamentals from the Security master file.`
+          : `From the Equity Analytics screen, fund look-through applied, as of ${formatDate(data.asOf)}. Fundamentals are the demo figures seeded per security, not a market-data feed.`}
       </p>
     </div>
   );
@@ -516,9 +549,10 @@ function BondBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const fi = useGetClientWorkspaceFixedIncome<ClientFixedIncome, ApiError>(customerId);
+  const fi = useGetClientWorkspaceFixedIncome<ClientFixedIncome, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(fi.data);
+  const real = useInReal();
   if (fi.isError) return <p className="text-sm text-red-600">{fi.error.message}</p>;
-  const data = fi.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
   const sleeve = data.sleeve ?? 0;
@@ -606,7 +640,8 @@ function BondBody({ customerId, target, wide, onDeeper }: {
         )}
       </section>
       <p className="text-2xs text-ink-muted italic">
-        From the Fixed Income Analytics screen, funds looked through, as of {formatDate(data.asOf)}. Demo security data, not a market-data feed.
+        {real ? `From the Fixed Income Analytics screen, as of ${formatDate(data.asOf)}. Bond figures from the Security master, else the bank files.`
+          : `From the Fixed Income Analytics screen, funds looked through, as of ${formatDate(data.asOf)}. Demo security data, not a market-data feed.`}
         {target.by === "maturity" && " A callable bond is counted in the year of its next call, as the ladder does."}
       </p>
     </div>
@@ -615,6 +650,8 @@ function BondBody({ customerId, target, wide, onDeeper }: {
 
 /** Everything the screen holds on one bond or fund line. */
 function BondFacts({ one, currency, asOf, wide }: { one: FiHolding; currency: string; asOf: string; wide: boolean }) {
+  // Real: the Security master fills Effective duration and Z-spread, not Modified duration or OAS.
+  const real = useInReal();
   const frequency = one.frequency == null ? "—" : one.frequency === 12 ? "Monthly" : one.frequency === 2 ? "Semi-annual" : one.frequency === 1 ? "Annual" : `${one.frequency}× a year`;
   const facts: [string, string][] = [
     ["ISIN", one.isin ?? "—"],
@@ -624,20 +661,22 @@ function BondFacts({ one, currency, asOf, wide }: { one: FiHolding; currency: st
     ["Coupon", one.coupon == null ? "—" : `${one.coupon}%`],
     ["Maturity", one.perpetual ? "Perpetual" : one.maturity ? formatDate(one.maturity) : "—"],
     ["Next call", one.nextCall ? formatDate(one.nextCall) : "—"],
-    ["Clean price", one.price == null ? "—" : one.price.toFixed(2)],
+    ["Clean price", one.price == null ? "—" : priceText(one.price, one.priceCurrency)],
     ["Yield to worst", one.ytw == null ? "—" : `${one.ytw.toFixed(2)}%`],
-    ["OAS", one.oas == null ? "—" : `${one.oas} bp`],
+    [real ? "Z-spread" : "OAS", one.oas == null ? "—" : `${one.oas} bp`],
     ["DV01", one.dv01 == null ? "—" : money(one.dv01, currency)],
     ["Next coupon", one.nextCoupon ? formatDate(one.nextCoupon) : "—"],
     ["Frequency", frequency],
     ["Principal · 12M", one.principalNext12 == null ? "—" : money(one.principalNext12, currency)],
+    ...(one.fromBank?.length ? [["From the bank file", one.fromBank.join(", ")] as [string, string]] : []),
   ];
   return (
     <div className="space-y-6">
       <dl className={cn("grid gap-3", wide ? "grid-cols-4" : "grid-cols-2")}>
         <Tile label="Value" value={money(one.value, currency)} note={one.weight == null ? "—" : `${one.weight.toFixed(1)}% of the sleeve`} />
         <Tile label="Yield to maturity" value={one.ytm == null ? "—" : `${one.ytm.toFixed(2)}%`} note="local currency" />
-        <Tile label="Modified duration" value={one.modifiedDuration == null ? "—" : `${one.modifiedDuration.toFixed(1)} yrs`} note="price move per 1% in rates" />
+        {real ? <Tile label="Effective duration" value={one.effectiveDuration == null ? "—" : `${one.effectiveDuration.toFixed(1)} yrs`} note="option-adjusted" />
+          : <Tile label="Modified duration" value={one.modifiedDuration == null ? "—" : `${one.modifiedDuration.toFixed(1)} yrs`} note="price move per 1% in rates" />}
         <Tile label="Coupons · 12M" value={one.couponsNext12 == null ? "—" : money(one.couponsNext12, currency)} note="contractual" />
       </dl>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
@@ -648,7 +687,7 @@ function BondFacts({ one, currency, asOf, wide }: { one: FiHolding; currency: st
           </div>
         ))}
       </dl>
-      <p className="text-2xs text-ink-muted italic">Demo security data, not a market-data feed; as of {formatDate(asOf)}.</p>
+      <p className="text-2xs text-ink-muted italic">{real ? `Security master first, the bank file where it has none; as of ${formatDate(asOf)}.` : `Demo security data, not a market-data feed; as of ${formatDate(asOf)}.`}</p>
     </div>
   );
 }
@@ -663,9 +702,9 @@ function FundBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const pm = useGetClientWorkspacePrivateMarkets<ClientPrivateMarkets, ApiError>(customerId);
+  const pm = useGetClientWorkspacePrivateMarkets<ClientPrivateMarkets, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(pm.data);
   if (pm.isError) return <p className="text-sm text-red-600">{pm.error.message}</p>;
-  const data = pm.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
   const funds = data.funds.filter((one) => !one.total && (
@@ -783,7 +822,7 @@ function FlowBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId);
+  const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId, useCurrencyParam());
   const months = workspace.data?.cashFlowMonths;
   const option = useMemo(() => {
     if (!months || target.by !== "flowType") return null;
@@ -799,7 +838,7 @@ function FlowBody({ customerId, target, wide, onDeeper }: {
         type: "category", data: months.map((one) => new Date(`${one.month.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" })),
         axisLabel: { color: colours.muted }, axisLine: { lineStyle: { color: colours.line } }, axisTick: { show: false },
       },
-      yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colours.muted, formatter: (value: number) => money(value, workspace.data!.currency) }, splitLine: { lineStyle: { color: colours.line } } },
+      yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colours.muted, formatter: (value: number) => tick(money(value, workspace.data!.currency)) }, splitLine: { lineStyle: { color: colours.line } } },
       series: [{
         type: "bar", name: target.name, barMaxWidth: 28,
         data: totals.map((value) => ({ value, itemStyle: { color: value < 0 ? colours.danger : colours.primary, borderRadius: value < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })),
@@ -807,8 +846,8 @@ function FlowBody({ customerId, target, wide, onDeeper }: {
     };
   }, [months, target, workspace.data]);
 
+  const data = useInShownCurrency(workspace.data);
   if (workspace.isError) return <p className="text-sm text-red-600">{workspace.error.message}</p>;
-  const data = workspace.data;
   if (!data || !months) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
   const flows = data.cashFlows.filter((one) => target.by === "month" ? one.on.slice(0, 7) === target.key.slice(0, 7) : one.title === target.key);
@@ -854,7 +893,7 @@ function FlowBody({ customerId, target, wide, onDeeper }: {
             {kinds.map(([title, amount]) => (
               <li key={title}>
                 <button type="button" onClick={() => onDeeper({ by: "flowType", key: title, name: title })}
-                  className="grid w-full grid-cols-[9rem_1fr_6rem] items-center gap-3 rounded-md px-1 py-1 text-left hover:bg-canvas">
+                  className="grid w-full grid-cols-[9rem_1fr_minmax(6rem,max-content)] items-center gap-3 rounded-md px-1 py-1 text-left hover:bg-canvas">
                   <span className="truncate font-medium">{title}</span>
                   <span className="h-2 rounded-full bg-canvas">
                     <span className={cn("block h-2 rounded-full", amount < 0 ? "bg-red-500" : "bg-primary-600")} style={{ width: `${(Math.abs(amount) / largest) * 100}%` }} />
@@ -912,8 +951,8 @@ function PeriodBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId);
-  const data = performance.data;
+  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(performance.data);
   const isYear = target.key.length === 4;
   const year = target.key.slice(0, 4);
   const months = useMemo(() => (data?.monthly ?? []).filter((one) => one.month.startsWith(year)), [data, year]);
@@ -1050,10 +1089,10 @@ function EffectBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId);
+  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, useCurrencyParam());
   const [chosen, setChosen] = useState<string | null>(null);
+  const data = useInShownCurrency(performance.data);
   if (performance.isError) return <p className="text-sm text-red-600">{performance.error.message}</p>;
-  const data = performance.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const periods = data.attribution?.periods ?? [];
   if (periods.length === 0) return <p className="py-12 text-center text-sm text-ink-muted">No attribution measured yet.</p>;
@@ -1155,9 +1194,9 @@ function CollectibleBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const co = useGetClientWorkspaceCollectibles<ClientCollectibles, ApiError>(customerId);
+  const co = useGetClientWorkspaceCollectibles<ClientCollectibles, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(co.data);
   if (co.isError) return <p className="text-sm text-red-600">{co.error.message}</p>;
-  const data = co.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
 
@@ -1230,7 +1269,7 @@ function RegisterHistory({ years, field, currency, name }: { years: CoYear[]; fi
       grid: { left: 8, right: 12, top: 12, bottom: 4, containLabel: true },
       tooltip: { trigger: "axis", valueFormatter: (value: number) => money(value, currency) },
       xAxis: { type: "category", data: years.map((one) => one.year), axisLabel: { color: colours.muted }, axisLine: { lineStyle: { color: colours.line } } },
-      yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colours.muted, formatter: (value: number) => money(value, currency) }, splitLine: { lineStyle: { color: colours.line } } },
+      yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colours.muted, formatter: (value: number) => tick(money(value, currency)) }, splitLine: { lineStyle: { color: colours.line } } },
       series: [{ type: "line", name, data: years.map((one) => one[field]), smooth: false, symbolSize: 6,
         lineStyle: { color: colours.primary, width: 2 }, itemStyle: { color: colours.primary }, areaStyle: { color: colours.primarySoft, opacity: 0.5 } }],
     };
@@ -1311,9 +1350,9 @@ function DeviationHistory({ series }: { series: IpsDeviationSeries }) {
 
 /** One rule of the client's investment policy: where it stands today and every exception logged against it. */
 function RuleBody({ customerId, target, wide }: { customerId: string; target: DrillTarget; wide: boolean }) {
-  const ips = useGetClientIps<ClientIps, ApiError>(customerId);
+  const ips = useGetClientIps<ClientIps, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(ips.data);
   if (ips.isError) return <p className="text-sm text-red-600">{ips.error.message}</p>;
-  const data = ips.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the rule…</p>;
   const check = [...data.checks, ...data.gauges].find((one) => one.key === target.key || one.label === target.name);
   const log = data.log.filter((one) => one.rule === target.name || one.rule === check?.label);
@@ -1374,9 +1413,9 @@ function EntityBody({ customerId, target, wide, onDeeper }: {
   wide: boolean;
   onDeeper: (target: DrillTarget) => void;
 }) {
-  const structure = useGetClientStructure<ClientStructure, ApiError>(customerId);
+  const structure = useGetClientStructure<ClientStructure, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(structure.data);
   if (structure.isError) return <p className="text-sm text-red-600">{structure.error.message}</p>;
-  const data = structure.data;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the entity…</p>;
   const currency = data.currency;
 
@@ -1539,6 +1578,7 @@ function EntityBody({ customerId, target, wide, onDeeper }: {
 
 /** One company: its weight, return and contribution, and its fundamentals beside the equity sleeve's and the benchmark's. */
 function CompanyFacts({ one, data, wide }: { one: EquityHolding; data: ClientEquity; wide: boolean }) {
+  const real = useInReal();
   const metrics: [string, (line: EquityHolding) => number | null, (value: number) => string][] = [
     ["Market cap", (line) => line.marketCap, (value) => `$${Math.round(value).toLocaleString("en-US")}B`],
     ["P/E · trailing", (line) => line.pe, (value) => `${value.toFixed(1)}×`],
@@ -1586,7 +1626,7 @@ function CompanyFacts({ one, data, wide }: { one: EquityHolding; data: ClientEqu
           </tbody>
         </table>
       </section>
-      <p className="text-2xs text-ink-muted italic">Demo fundamentals seeded per security, not a market-data feed; as of {formatDate(data.asOf)}.</p>
+      <p className="text-2xs text-ink-muted italic">{real ? `Fundamentals from the Security master file; as of ${formatDate(data.asOf)}.` : `Demo fundamentals seeded per security, not a market-data feed; as of ${formatDate(data.asOf)}.`}</p>
     </div>
   );
 }
@@ -1717,12 +1757,39 @@ function Breakdown({ positions, dimensions, currency, total, onDeeper }: {
   );
 }
 
-function Positions({ positions, currency, total, onDeeper }: {
+function Positions({ customerId, positions, currency, total, onDeeper, byCountry = false }: {
+  customerId: string;
   positions: HoldingsPosition[];
   currency: string;
   total: number;
   onDeeper?: (target: DrillTarget) => void;
+  /** An asset class's positions under the Security master's Country of Domicile, as Consolidated Holdings shows them. */
+  byCountry?: boolean;
 }) {
+  const row = (one: HoldingsPosition, deep: boolean) => (
+    <tr key={one.id} className={cn(onDeeper && "cursor-pointer hover:bg-canvas")}
+      onClick={onDeeper ? () => onDeeper({ by: "position", key: one.id, name: one.name }) : undefined}>
+      <td className={cn("py-1.5 pr-2", deep && "pl-4")}>
+        <span className="font-medium">{one.name}</span>
+        <span className="block text-2xs text-ink-muted">{[one.entity, one.custodian, one.currency].filter(Boolean).join(" · ")}</span>
+      </td>
+      <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap tabular-nums">{money(one.value, currency)}</td>
+      <td className="px-2 py-1.5 text-right text-xs tabular-nums">{((one.value / total) * 100).toFixed(1)}%</td>
+      <td className={cn("py-1.5 pl-2 text-right tabular-nums", one.yearToDate != null && (one.yearToDate >= 0 ? "text-emerald-600" : "text-red-600"))}>
+        {one.yearToDate == null ? "—" : signed(one.yearToDate, "%")}
+      </td>
+    </tr>
+  );
+  const countries = new Map<string, HoldingsPosition[]>();
+  if (byCountry) {
+    positions.forEach((one) => {
+      const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass));
+      countries.set(name, [...(countries.get(name) ?? []), one]);
+    });
+  }
+  const worth = (some: HoldingsPosition[]) => some.reduce((sum, one) => sum + one.value, 0);
+  const grouped = [...countries.entries()].sort(([a, one], [b, other]) =>
+    (a === DOMICILE_NOT_STATED ? 1 : b === DOMICILE_NOT_STATED ? -1 : worth(other) - worth(one)));
   return (
     <section className="min-w-0">
       <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Positions</h3>
@@ -1737,24 +1804,23 @@ function Positions({ positions, currency, total, onDeeper }: {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {positions.map((one) => (
-              <tr key={one.id} className={cn(onDeeper && "cursor-pointer hover:bg-canvas")}
-                onClick={onDeeper ? () => onDeeper({ by: "position", key: one.id, name: one.name }) : undefined}>
-                <td className="py-1.5 pr-2">
-                  <span className="font-medium">{one.name}</span>
-                  <span className="block text-2xs text-ink-muted">{[one.entity, one.custodian, one.currency].filter(Boolean).join(" · ")}</span>
-                </td>
-                <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap tabular-nums">{money(one.value, currency)}</td>
-                <td className="px-2 py-1.5 text-right text-xs tabular-nums">{((one.value / total) * 100).toFixed(1)}%</td>
-                <td className={cn("py-1.5 pl-2 text-right tabular-nums", one.yearToDate != null && (one.yearToDate >= 0 ? "text-emerald-600" : "text-red-600"))}>
-                  {one.yearToDate == null ? "—" : signed(one.yearToDate, "%")}
-                </td>
-              </tr>
-            ))}
+            {byCountry ? grouped.map(([name, its]) => (
+              <Fragment key={name}>
+                <tr className="bg-canvas">
+                  <th scope="rowgroup" className="py-1.5 pr-2 text-left font-semibold">
+                    {name} <span className="font-medium text-ink-muted tabular-nums">{its.length}</span>
+                  </th>
+                  <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap tabular-nums">{money(worth(its), currency)}</td>
+                  <td className="px-2 py-1.5 text-right text-xs font-semibold tabular-nums">{((worth(its) / total) * 100).toFixed(1)}%</td>
+                  <td />
+                </tr>
+                {its.map((one) => row(one, true))}
+              </Fragment>
+            )) : positions.map((one) => row(one, false))}
           </tbody>
         </table>
       </div>
-      {positions.length === 1 && <PositionFacts one={positions[0]!} currency={currency} />}
+      {positions.length === 1 && <PositionFacts customerId={customerId} one={positions[0]!} />}
     </section>
   );
 }
@@ -1773,7 +1839,7 @@ function FileDrill({ book, target }: { book: ClientHoldingsBook; target: DrillTa
   const usd = (one: HoldingsPosition) => (conv ? inUsd(one.value, one.currency, conv) : null);
   const total = lines.reduce((sum, one) => sum + (usd(one) ?? 0), 0);
   const shown = view === "converted" && conv;
-  const exactly = (amount: number, currency: string) => `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const exactly = (amount: number, currency: string) => `${currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1814,8 +1880,26 @@ function FileDrill({ book, target }: { book: ClientHoldingsBook; target: DrillTa
   );
 }
 
-/** Everything the book holds on one position, when the panel is down to one. */
-function PositionFacts({ one, currency }: { one: HoldingsPosition; currency: string }) {
+/**
+ * One holding's P&L (2 Dec 2026, the user: "p&l not coming from sheet but by formula"): its value less the banks' own
+ * cost, worked out on the server; never a bank's P&L column.
+ */
+function PositionPnlTile({ customerId, one }: { customerId: string; one: HoldingsPosition }) {
+  const sources = useGetPositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
+  const s = sources.data;
+  if (!s) return <Tile label="P&L %" value="…" note={sources.isError ? "could not be worked out" : "working it out"} />;
+  // Only the percent on the tile (2 Dec 2026, the user: "sirf p&l % rkho"); the amount stays in the facts below.
+  return (
+    <Tile label="P&L %" value={s.pnlPercent == null ? "—" : `${s.pnlPercent > 0 ? "+" : ""}${s.pnlPercent.toFixed(2)}%`}
+      note={s.pnlPercent == null ? (s.costNote ?? "no cost in the bank files") : "value − cost, on cost"}
+      tone={s.pnl == null ? undefined : s.pnl >= 0 ? "good" : "bad"} />
+  );
+}
+
+/** Everything the book holds on one position, when the panel is down to one, and where each figure comes from. */
+function PositionFacts({ customerId, one }: { customerId: string; one: HoldingsPosition }) {
+  const sources = useGetPositionSources<PositionSources, ApiError>(customerId, one.id, useCurrencyParam());
+  const s = sources.data;
   const facts: [string, string][] = [
     ["Asset class", one.assetClassName],
     ["Sub-class", one.subClass ?? "—"],
@@ -1825,44 +1909,301 @@ function PositionFacts({ one, currency }: { one: HoldingsPosition; currency: str
     ["Currency", one.currency ?? "—"],
     ["Liquidity", one.liquidity ?? "—"],
     ["Quantity", one.quantity == null ? "—" : one.quantity.toLocaleString("en-US", { maximumFractionDigits: 4 })],
-    ["Price", one.price == null ? "—" : one.price.toLocaleString("en-US", { maximumFractionDigits: 4 })],
-    ["Cost", one.cost == null ? "—" : money(one.cost, currency)],
-    ["Unrealised", one.unrealised == null ? "—" : `${money(one.unrealised, currency)}${one.unrealisedPercent == null ? "" : ` (${signed(one.unrealisedPercent, "%")})`}`],
+    // As given, never fewer than 3 decimals, in its own currency, with whose price it is (2 Dec 2026).
+    ["Price", one.price == null ? "—" : `${priceText(one.price, one.priceCurrency)}${one.priceFrom === "SECURITY_MASTER" ? " · Security master" : one.priceFrom === "BANK" ? " · bank" : ""}`],
+    ["Cost", s?.cost == null ? "—" : money(s.cost, s.currency)],
+    ["P&L", s?.pnl == null ? "—" : `${s.pnl > 0 ? "+" : ""}${money(s.pnl, s.currency)}${s.pnlPercent == null ? "" : ` (${s.pnlPercent > 0 ? "+" : ""}${s.pnlPercent.toFixed(2)}%)`}`],
     ["1 day", one.oneDay == null ? "—" : signed(one.oneDay, "%")],
   ];
   return (
-    <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-      {facts.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-2xs text-ink-muted">{label}</dt>
-          <dd className="font-medium tabular-nums">{value}</dd>
+    <>
+      {s && (
+        <p className="mt-4 rounded-lg border border-dashed border-line bg-slate-50 px-3 py-2 text-2xs leading-relaxed text-ink-soft">
+          <span className="font-semibold text-ink">P&L formula</span>{" "}
+          {s.pnl == null || s.cost == null
+            ? `No P&L: ${s.costNote ?? "no bank file states a cost for this holding"}.`
+            : <>Value {money(s.value, s.currency)} − Cost {money(s.cost, s.currency)} = <b>{s.pnl > 0 ? "+" : ""}{money(s.pnl, s.currency)}</b>
+              {s.pnlPercent != null && <> · ÷ cost = {s.pnlPercent > 0 ? "+" : ""}{s.pnlPercent.toFixed(2)}%</>}
+              <span className="block text-ink-muted">Cost: {s.costNote}. Value at the prices the screen is read at.</span></>}
+        </p>
+      )}
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-2xs text-ink-muted">{label}</dt>
+            <dd className="font-medium tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* Below the details, as it was (3 Dec 2026, the user: "purane jaisa hi view krdo" after it was moved to the top). */}
+      {s && <WhereFrom sources={s} />}
+    </>
+  );
+}
+
+/**
+ * A line only the client's banks state, not in their positions (3 Dec 2026, the top bar's search: Apple in a Demo
+ * client's bank feed): what its banks' lines say it is worth, its P&L worked out from their cost the way a holding's is,
+ * how many units they hold at what price, then where it comes from. The units and price are the Holdings by bank card's.
+ */
+function BankLineBody({ customerId, target }: { customerId: string; target: DrillTarget }) {
+  const isin = target.isin ?? undefined;
+  const sources = useGetBankLineSources<PositionSources, ApiError>(customerId, { isin, name: target.name, ...useCurrencyParam() });
+  const banks = useGetClientBanks<ClientBanks, ApiError>(customerId);
+  const s = sources.data;
+  if (sources.isError) return <p className="text-sm text-ink-muted">{sources.error.message}</p>;
+  if (!s) return <p className="text-sm text-ink-muted">Reading the bank's line…</p>;
+  const lines = (banks.data?.lines ?? []).filter((one) =>
+    isin ? (one.isin ?? "").toUpperCase() === isin.toUpperCase() : !one.isin && one.name === target.name);
+  const units = lines.reduce<number | null>((sum, one) => (one.holding == null ? sum : (sum ?? 0) + one.holding), null);
+  const priced = lines.find((one) => one.lastPrice != null);
+  const named = [...new Set(lines.map((one) => one.bank))];
+  const days = (banks.data?.banks ?? []).filter((one) => named.includes(one.key) && one.asOf).map((one) => `${one.name}'s latest file (${formatDate(one.asOf!)})`);
+  return (
+    <div>
+      <p className="text-sm text-ink-muted">
+        {days.length > 0 ? `In ${days.join(" and ")} only` : "In the client's bank files only"}; not in this client's positions.
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile label="Market value" value={money(s.value, s.currency)} note="as the file states it" />
+        <Tile label="P&L" value={s.pnl == null ? "—" : `${s.pnl > 0 ? "+" : ""}${money(s.pnl, s.currency)}`}
+          note={s.pnl == null ? (s.costNote ?? "no cost in the bank files") : `value − cost${s.pnlPercent == null ? "" : ` · ${s.pnlPercent > 0 ? "+" : ""}${s.pnlPercent.toFixed(2)}%`}`}
+          tone={s.pnl == null ? undefined : s.pnl >= 0 ? "good" : "bad"} />
+        <Tile label="Holding" value={units == null ? "—" : units.toLocaleString("en-US", { maximumFractionDigits: 4 })} note="units" />
+        <Tile label="Last price" value={priced?.lastPrice == null ? "—" : priceText(priced.lastPrice, priced.currency)} note={priced ? priced.bank : "not in the file"} />
+      </dl>
+      <WhereFrom sources={s} />
+    </div>
+  );
+}
+
+/**
+ * Where a holding's figures come from (2 Dec 2026): a tab for each bank's line, exactly as sent with every column in
+ * the file's order, and one for its Security master row, every column the file fills, grouped as the template groups
+ * them.
+ */
+function WhereFrom({ sources }: { sources: PositionSources }) {
+  const tabs = [
+    ...sources.banks.map((one, at) => ({ id: `bank-${at}`, label: `${one.kind === "FEED" ? "SFTP feed" : "Bank file"} · ${one.bank}` })),
+    { id: "master", label: "Security master" },
+    { id: "analytics", label: "Analytics" },
+  ];
+  const [open, setOpen] = useState(tabs[0]!.id);
+  const bank = open.startsWith("bank-") ? sources.banks[Number(open.slice(5))] : undefined;
+  const master = sources.securityMaster;
+  const groups = master ? [...new Set(master.cells.map((one) => one.group ?? ""))] : [];
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs font-semibold tracking-wider text-ink-muted uppercase">Where it comes from</h3>
+      <div role="tablist" aria-label="Where it comes from" className="mt-2 inline-flex flex-wrap gap-0.5 rounded-lg bg-slate-100 p-0.5">
+        {tabs.map((one) => (
+          <button key={one.id} type="button" role="tab" aria-selected={open === one.id} onClick={() => setOpen(one.id)}
+            className={cn("rounded-md px-3 py-1 text-xs font-semibold", open === one.id ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-ink-muted hover:text-ink")}>
+            {one.label}
+          </button>
+        ))}
+      </div>
+      {open === "analytics" ? (
+        master ? <AnalyticsTab name={sources.name} asOf={master.asOf} fileName={master.fileName} analytics={master.analytics} />
+          : <p className="mt-2 text-xs text-ink-muted">{sources.identifier ? `${sources.identifier} is not in the Security master, so there is nothing to show yet.` : "No ISIN, so no Security master row to read."}</p>
+      ) : bank ? (
+        <>
+          <p className="mt-2 text-2xs text-ink-muted">
+            {bank.kind === "FEED"
+              ? `${bank.bank}'s SFTP feed${bank.received ? `, valued on ${formatDate(bank.received)}` : ""} · the line as the platform stored it from the feed, under the feed's own field names`
+              : `${bank.bank}'s latest file for this client${bank.fileName ? ` "${bank.fileName}"` : ""}${bank.received ? `, uploaded ${formatDate(bank.received)}` : ""} · the line exactly as sent, every column in the file's order (${bank.cells.length})`}
+          </p>
+          <SourceCells cells={bank.cells} />
+        </>
+      ) : master ? (
+        <>
+          <p className="mt-2 text-2xs text-ink-muted">
+            Security master file{master.fileName ? ` "${master.fileName}"` : ""}{master.asOf ? ` · as of ${formatDate(master.asOf)}` : ""} · {master.filled} of {master.columns} columns filled, as the file gives them ({master.columns - master.filled} empty columns left out)
+          </p>
+          {groups.map((group) => (
+            <div key={group}>
+              <h4 className="mt-3 text-2xs font-semibold tracking-wide text-primary-700 uppercase">{group}</h4>
+              <SourceCells cells={master.cells.filter((one) => (one.group ?? "") === group)} />
+            </div>
+          ))}
+        </>
+      ) : (
+        <p className="mt-2 text-xs text-ink-muted">{sources.identifier ? `${sources.identifier} is not in the Security master.` : "No ISIN, so no Security master row."}</p>
+      )}
+      {!bank && sources.banks.length === 0 && open !== "master" && open !== "analytics" && <p className="mt-2 text-xs text-ink-muted">No bank file or feed states this holding.</p>}
+    </section>
+  );
+}
+
+/**
+ * A line's points, each with its figure placed off the line (2 Dec 2026, the user: "kuch figures line ke upar aa rahi
+ * hai"): below a point both neighbours sit above, beside a point on the side away from the steeper rise, above
+ * otherwise. Empty periods stay gaps the line joins across.
+ */
+function lineData(values: (number | null)[]) {
+  const near = (from: number, step: number) => {
+    for (let at = from + step; at >= 0 && at < values.length; at += step) if (values[at] != null) return values[at]!;
+    return null;
+  };
+  return values.map((value, at) => {
+    if (value == null) return null;
+    const before = near(at, -1);
+    const after = near(at, 1);
+    const upLeft = before == null ? 0 : Math.max(0, before - value);
+    const upRight = after == null ? 0 : Math.max(0, after - value);
+    if (upLeft > 0 && upRight > 0) return { value, label: { position: "bottom" } };
+    if (upRight > upLeft) return { value, label: { offset: [-24, 0] } };
+    if (upLeft > upRight) return { value, label: { offset: [24, 0] } };
+    return { value };
+  });
+}
+
+/**
+ * How far the holding's price has moved (2 Dec 2026, the user: "pichle kitna upar gaya kitna niche", for now from the
+ * Security master): each period's change as columns, switchable to a line; the 52-week range as a bar with the last
+ * price marked; volatility and beta as cards. Every figure as the file gives it; only the range's two distances are
+ * worked out.
+ */
+function AnalyticsTab({ name, asOf, fileName, analytics }: { name: string; asOf: string | null; fileName: string | null; analytics: PositionAnalytics }) {
+  const [kind, setKind] = useState<"bar" | "line">("bar");
+  const moves = analytics.moves;
+  const any = moves.some((one) => one.percent != null);
+  const pct = (value: number | null | undefined) => (value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`);
+  const option = useMemo(() => {
+    const colours = ink();
+    return {
+      textStyle: { fontFamily: colours.font },
+      grid: { left: 8, right: 8, top: 26, bottom: 8, containLabel: true },
+      tooltip: { trigger: "axis", valueFormatter: (value: number | null) => pct(value) },
+      xAxis: { type: "category", data: moves.map((one) => one.period), axisLabel: { color: colours.muted, fontSize: 10, interval: 0 } },
+      // The line keeps room under its lowest point, for a figure set below a dip.
+      yAxis: { type: "value", axisLabel: { color: colours.muted, formatter: "{value}%" }, splitLine: { lineStyle: { color: colours.line } },
+        ...(kind === "line" ? { boundaryGap: ["12%", "8%"] } : {}) },
+      series: [kind === "bar" ? {
+        type: "bar", barMaxWidth: 36,
+        data: moves.map((one) => (one.percent == null ? null : {
+          value: one.percent, itemStyle: { color: one.percent >= 0 ? "#059669" : "#dc2626", borderRadius: 3 },
+          label: { show: true, position: one.percent >= 0 ? "top" : "bottom", fontSize: 9, fontWeight: 700, color: colours.text, formatter: () => pct(one.percent) },
+        })),
+      } : {
+        type: "line", connectNulls: true, symbolSize: 7, data: lineData(moves.map((one) => one.percent)),
+        lineStyle: { color: colours.primary, width: 2.5 }, itemStyle: { color: colours.primary },
+        // Each figure on a white chip, set away from the line: under a dip, beside a steep rise, above a peak.
+        label: { show: true, position: "top", distance: 9, fontSize: 9, fontWeight: 700, color: colours.text,
+          backgroundColor: colours.surface, padding: [2, 4], borderRadius: 3, formatter: (p: { value: number }) => pct(p.value) },
+        z: 3,
+      }],
+    };
+  }, [moves, kind]);
+  const r = analytics.range;
+  const span = r.low != null && r.high != null && r.last != null && r.high > r.low ? Math.min(100, Math.max(0, ((r.last - r.low) / (r.high - r.low)) * 100)) : null;
+  return (
+    <div className="mt-2 space-y-5">
+      <p className="text-2xs text-ink-muted">
+        How far {name}'s price has moved, from the Security master file{fileName ? ` "${fileName}"` : ""}{asOf ? ` of ${formatDate(asOf)}` : ""}, as the file gives it.
+      </p>
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-2xs font-semibold tracking-wide text-primary-700 uppercase">Up or down, by period</h4>
+          <div role="radiogroup" aria-label="Chart" className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5">
+            {([["bar", "Columns"], ["line", "Line"]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={kind === id} onClick={() => setKind(id)}
+                className={cn("rounded-md px-2.5 py-0.5 text-2xs font-semibold", kind === id ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-ink-muted hover:text-ink")}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {any ? <Chart option={option} height={230} label={`${name}'s price change over each period`} />
+          : <p className="mt-2 text-xs text-ink-muted">The Security master gives no price changes for this holding.</p>}
+        <p className="text-3xs text-ink-muted">
+          {moves.map((one) => `${one.period}: ${one.label}${one.column ? ` (col ${one.column})` : ""}`).join(" · ")}. A period the file leaves empty shows no bar.
+        </p>
+      </section>
+      <section>
+        <h4 className="text-2xs font-semibold tracking-wide text-primary-700 uppercase">52-week range</h4>
+        {span == null ? <p className="mt-2 text-xs text-ink-muted">The Security master gives no full 52-week range for this holding.</p> : (
+          <div className="mt-2 rounded-xl border border-line px-4 pt-3 pb-3">
+            <div className="relative mx-1 mt-6 mb-2 h-2.5 rounded-full bg-gradient-to-r from-red-100 via-slate-200 to-emerald-100">
+              <span className="absolute -top-6 -translate-x-1/2 text-xs font-bold whitespace-nowrap tabular-nums" style={{ left: `${span}%` }}>
+                Last {priceText(r.last!)}
+              </span>
+              <span className="absolute -top-1.5 h-5.5 w-[3px] -translate-x-1/2 rounded-sm bg-ink" style={{ left: `${span}%` }} aria-hidden="true" />
+            </div>
+            <div className="flex justify-between gap-4 text-xs">
+              <div><span className="text-ink-muted">52W low</span><b className="block tabular-nums">{priceText(r.low!)}</b><span className="text-ink-muted">{r.lowOn ? formatDate(r.lowOn) : "—"}</span></div>
+              <div className="text-right"><span className="text-ink-muted">52W high</span><b className="block tabular-nums">{priceText(r.high!)}</b><span className="text-ink-muted">{r.highOn ? formatDate(r.highOn) : "—"}</span></div>
+            </div>
+            <p className="mt-2 text-xs text-ink-soft">
+              {r.belowHigh == null ? "" : `${r.belowHigh.toFixed(2)}% below the 52-week high`}{r.belowHigh != null && r.aboveLow != null ? " · " : ""}{r.aboveLow == null ? "" : `${r.aboveLow.toFixed(2)}% above the 52-week low`}
+              <span className="text-ink-muted"> (worked out from these three prices)</span>
+            </p>
+          </div>
+        )}
+      </section>
+      <section>
+        <h4 className="text-2xs font-semibold tracking-wide text-primary-700 uppercase">How much it swings</h4>
+        <dl className="mt-2 grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,9rem),1fr))]">
+          {analytics.swings.map((one) => (
+            <div key={one.label} className={cn("rounded-lg border border-line px-3 py-2", one.value == null && "bg-slate-50")}>
+              <div className="flex items-start justify-between gap-1.5">
+                <dt className="text-2xs font-semibold text-ink-muted">{one.label}</dt>
+                {one.column && <span className="shrink-0 rounded bg-slate-100 px-1.5 text-3xs leading-4 text-ink-muted">{one.column}</span>}
+              </div>
+              <dd className={cn("mt-1 text-base font-bold tabular-nums", one.value == null && "font-medium text-ink-muted")}>
+                {one.value == null ? "—" : one.unit === "PERCENT" ? `${one.value.toFixed(2)}%` : one.value.toFixed(2)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+/** Each column as a card (2 Dec 2026, the user: "cards me dikhao"): its name, its column letter, its value as sent. */
+function SourceCells({ cells }: { cells: SourceCell[] }) {
+  return (
+    <dl className="mt-2 grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr))]">
+      {cells.map((one, at) => (
+        <div key={`${one.label}-${at}`} className={cn("min-h-16 rounded-lg border border-line px-3 py-2", one.value == null ? "bg-slate-50" : "bg-white")}>
+          <div className="flex items-start justify-between gap-1.5">
+            <dt className="text-2xs font-semibold text-ink-muted">{one.label}</dt>
+            {one.column && <span className="shrink-0 rounded bg-slate-100 px-1.5 text-3xs leading-4 text-ink-muted">{one.column}</span>}
+          </div>
+          <dd className={cn("mt-1 text-sm break-words tabular-nums", one.value == null ? "font-medium text-ink-muted" : "font-bold")}>
+            {one.value ?? "—"}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function download(target: DrillTarget, positions: HoldingsPosition[], currency: string) {
-  const head = ["Position", "Identifier", "Asset class", "Sub-class", "Entity", "Custodian", "Account", "Currency", "Quantity", "Price", `Value (${currency})`, `Cost (${currency})`, "YTD %"];
-  const cell = (one: unknown) => {
-    const text = one == null ? "" : String(one);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const rows = positions.map((one) => [one.name, one.identifier, one.assetClassName, one.subClass, one.entity, one.custodian, one.account,
-    one.currency, one.quantity, one.price, one.value, one.cost, one.yearToDate]);
-  const blob = new Blob([[head, ...rows].map((row) => row.map(cell).join(",")).join("\n")], { type: "text/csv" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${target.name.replace(/[^\w-]+/g, "-")}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+/**
+ * The positions behind the panel as an Excel workbook locked with the client's own password, where it was a CSV, which
+ * can't carry one (3 and 4 Dec 2026). Laid out by the API as the client's own export, and on the audit trail as one.
+ */
+function download(customerId: string, target: DrillTarget, positions: HoldingsPosition[], currency: string,
+  protect: (file: ProtectedFile) => void) {
+  const columns = [
+    ...["Position", "Identifier", "Asset class", "Sub-class", "Entity", "Custodian", "Account", "Currency"].map((label) => exportColumn(label)),
+    exportColumn("Quantity", "NUMBER"), exportColumn("Price", "NUMBER"),
+    exportColumn(`Value (${currency})`, "MONEY"), exportColumn(`Cost (${currency})`, "MONEY"), exportColumn("YTD %", "PERCENT"),
+  ];
+  const rows = positions.slice(0, 5_000).map((one) => exportRow([one.name, one.identifier, one.assetClassName, one.subClass, one.entity, one.custodian,
+    one.account, one.currency, one.quantity, one.price, one.value, one.cost, one.yearToDate]));
+  const title = target.name.length > 80 ? `${target.name.slice(0, 77)}...` : target.name;
+  const name = `${target.name.replace(/[^\w-]+/g, "-")}.xlsx`;
+  const about = [`${positions.length} ${positions.length === 1 ? "position" : "positions"} · ${currency}`];
+  protect({ name, of: { customerId }, save: () => downloadWorkbook(customerId, name, title, about, [{ name: title, columns, rows }]) });
 }
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount)}`;
+    return `${currency} ${fullNumber(amount)}`;
   }
 }
 

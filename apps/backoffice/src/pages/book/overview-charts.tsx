@@ -76,6 +76,9 @@ function themedTooltip(option: echarts.EChartsCoreOption): echarts.EChartsCoreOp
       backgroundColor: c.surface,
       borderColor: c.line,
       extraCssText: "box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);",
+      // Drawn over the page, not inside the card: a value written in full (2 Dec 2026) is wider than a small chart, and
+      // the card cut it off.
+      appendToBody: true,
       ...own,
       textStyle: { color: c.text, fontFamily: c.font, ...(own.textStyle as Record<string, unknown> | undefined) },
     },

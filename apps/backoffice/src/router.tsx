@@ -23,6 +23,8 @@ import { SyncErrorsPage } from "./pages/bank-syncs/sync-errors-page";
 import { BankHoldingsClientPage } from "./pages/bank-holdings/bank-holdings-client-page";
 import { BankHoldingsFilePage } from "./pages/bank-holdings/bank-holdings-file-page";
 import { BankHoldingsPage } from "./pages/bank-holdings/bank-holdings-page";
+import { SecurityMasterPage, SecurityMasterUploadPage } from "./pages/security-master/security-master-page";
+import { SecurityMasterHistoryPage } from "./pages/security-master/security-master-history-page";
 import { HoldingsCheckClientPage } from "./pages/bank-syncs/holdings-check-client-page";
 import { HoldingsCheckPage } from "./pages/bank-syncs/holdings-check-page";
 import { SyncRunsPage } from "./pages/bank-syncs/sync-runs-page";
@@ -70,6 +72,7 @@ import { ResetPasswordPage } from "./pages/sign-in/reset-password-page";
 import { OnboardingCasePage } from "./pages/onboarding/onboarding-case-page";
 import { ClientManagementOverviewPage } from "./pages/prospects/client-management-overview-page";
 import { ProspectiveClientsPage } from "./pages/prospects/prospective-clients-page";
+import { ProspectPage } from "./pages/prospects/prospect-page";
 import { PostOnboardingPage } from "./pages/onboarding/post-onboarding-page";
 import { ModelDetailPage } from "./pages/portfolios/model-detail-page";
 import { ManagementInformationPage } from "./pages/portfolios/management-information-page";
@@ -86,19 +89,18 @@ import { ClientEquityPage } from "./pages/client-workspace/client-equity-page";
 import { ClientFixedIncomePage } from "./pages/client-workspace/client-fixed-income-page";
 import { ClientPrivateMarketsPage } from "./pages/client-workspace/client-private-markets-page";
 import { ClientCollectiblesPage } from "./pages/client-workspace/client-collectibles-page";
+import { ClientStructuredEquityPage } from "./pages/client-workspace/client-structured-equity-page";
+import { ClientStructuredFixedIncomePage } from "./pages/client-workspace/client-structured-fixed-income-page";
+import { ClientStructuredAlternativePage } from "./pages/client-workspace/client-structured-alternative-page";
 import { PortfolioReportsPage } from "./pages/portfolios/reports-page";
 import { PortfolioSettingsPage } from "./pages/portfolios/portfolio-settings-page";
 import { ModelPerformancePage } from "./pages/portfolios/model-performance-page";
 import { BulkRebalancingPage } from "./pages/portfolios/bulk-rebalancing-page";
 import { DriftBreachesPage } from "./pages/portfolios/drift-page";
 import { ModelPortfoliosPage } from "./pages/portfolios/model-portfolios-page";
-import { LazyClientViewPage } from "./pages/book/client-view-lazy";
 import { BankCredentialsPage } from "./pages/config/bank-credentials-page";
-import { ClientPortfolioPage } from "./pages/portfolios/client-portfolio-page";
-import { DailyTrackerChangePage, DailyTrackerDayPage } from "./pages/portfolios/daily-tracker-day-page";
 import { ClientMovesPage } from "./pages/portfolios/client-moves-page";
 import { ApprovalsPage } from "./pages/portfolios/approvals-page";
-import { NetAumSetupPage } from "./pages/portfolios/net-aum-setup-page";
 import { RolesPage } from "./pages/roles/roles-page";
 import { UserDetailPage } from "./pages/users/user-detail-page";
 import { UsersPage } from "./pages/users/users-page";
@@ -205,6 +207,7 @@ export const router = createBrowserRouter([
               { path: "client-management", element: <Navigate to="/client-management/overview" replace /> },
               { path: "client-management/overview", element: <ClientManagementOverviewPage /> },
               { path: "prospective-clients", element: <ProspectiveClientsPage /> },
+              { path: "prospective-clients/:id", element: <ProspectPage /> },
             ],
           },
           // Adding an account holder by hand is gone, screen and address both. Somebody does not join an
@@ -375,6 +378,13 @@ export const router = createBrowserRouter([
               { path: "bank-holdings/:fileId", element: <BankHoldingsFilePage /> },
             ],
           },
+          // Each day's security data from Bloomberg (26 Nov 2026). Who opens it is the permission matrix's Screens tab
+          // alone (ScreenGate here, the server on every request), so it is not held to a permission of its own.
+          { path: "security-master", element: <SecurityMasterPage /> },
+          // Every day's upload, newest first, on a screen of its own (26 Nov 2026); a row opens that day.
+          { path: "security-master/history", element: <SecurityMasterHistoryPage /> },
+          // One upload opened from the History screen, on a screen of its own with Back to the history; a replaced one too.
+          { path: "security-master/uploads/:uploadId", element: <SecurityMasterUploadPage /> },
           {
             // The bank feeds are the head's: staff work from what has come in, not from the connections.
             element: <RequireAuthority authority="MANAGE_BANK_FEEDS:VIEW" />,
@@ -410,30 +420,6 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            // The book read for portfolio work. It is the same clients as All clients, set out for a
-            // different job, so it goes on the same permission.
-            element: <RequireAuthority authority="VIEW_ALL_CLIENTS:VIEW" />,
-            children: [
-              // The Clients list was removed on 20 Nov 2026; an old link or a saved start screen lands on the Client
-              // Directory, the desk's one list of its clients, rather than on nothing.
-              { path: "portfolio-clients", element: <Navigate to="/client-directory" replace /> },
-              // One client's portfolio, written down and read against its model. This is where a client
-              // names arrives: the drift queue, the dashboard, the client file and the trading panel all
-              // link to a client and expect to arrive at what they hold, not at a form.
-              { path: "portfolio-clients/:customerId", element: <ClientPortfolioPage /> },
-              // One day of the tracker, on its own. A drawer under the row buried the rest of the table
-              // under a table of its own; this is the same figures with room to be read.
-              { path: "portfolio-clients/:customerId/days/:on", element: <DailyTrackerDayPage /> },
-              {
-                path: "portfolio-clients/:customerId/days/:on/changes/:revision",
-                element: <DailyTrackerChangePage />,
-              },
-              // Working their Net AUM out: its own address, so a sitting can be left and come back to. It was a
-              // dialog over the Clients list until that list was removed; it now opens on its own.
-              { path: "portfolio-clients/:customerId/net-aum", element: <NetAumSetupPage /> },
-            ],
-          },
-          {
             // How the firm invests is read by whoever may read a client's portfolio; changing a model is
             // the product team's, which the buttons on the screen follow.
             element: <RequireAuthority authority={READS_CLIENT_PORTFOLIOS} />,
@@ -460,13 +446,10 @@ export const router = createBrowserRouter([
                   { path: "fixed-income", element: <ClientFixedIncomePage /> },
                   { path: "private-markets", element: <ClientPrivateMarketsPage /> },
                   { path: "collectibles", element: <ClientCollectiblesPage /> },
+                  { path: "structured-equity", element: <ClientStructuredEquityPage /> },
+                  { path: "structured-fixed-income", element: <ClientStructuredFixedIncomePage /> },
+                  { path: "structured-alternative", element: <ClientStructuredAlternativePage /> },
                 ],
-              },
-              // The Client list was removed on 20 Nov 2026; its address lands on the Client Directory instead.
-              { path: "book", element: <Navigate to="/client-directory" replace /> },
-              {
-                path: "book/:customerId",
-                element: <LazyClientViewPage />,
               },
               { path: "drift", element: <DriftBreachesPage /> },
               { path: "bulk-rebalancing", element: <BulkRebalancingPage /> },

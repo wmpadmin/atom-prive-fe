@@ -23,6 +23,9 @@ import { cardChart, KindChart, type CardChart, type ChartData } from "../layout/
 import type { Figures } from "../layout/own-cards";
 import { periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
+import { SourceTag } from "./source-tags";
+import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
+import { fullMoney, fullNumber } from "../../lib/money";
 
 /**
  * A client's Performance & Attribution, laid out the way the firm's own design draws it. Every figure is worked out on
@@ -32,8 +35,8 @@ import type { FigureDetail } from "./figure-panel";
  */
 export function ClientPerformancePage() {
   const { customerId = "" } = useParams();
-  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId);
-  const data = performance.data;
+  const performance = useGetClientPerformance<ClientPerformance, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(performance.data);
   const view = useViewLayout("workspace.performance", CARDS, DEFAULT_CARDS);
 
   if (performance.isError) return <Alert tone="danger">{performance.error.message}</Alert>;
@@ -1011,7 +1014,7 @@ function FileFeesCard({ fees }: { fees: PerformanceFileFees }) {
                             onClick={(event) => { event.stopPropagation(); openPaid(one, at); }}>{one.description}</button>
                         ) : one.description}
                       </td>
-                      <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{one.currency} {one.asSent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{one.currency} {one.asSent.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>
                       <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{one.amount == null ? "no FX rate" : usd(one.amount)}</td>
                     </tr>
                   ))}
@@ -1205,7 +1208,7 @@ function fileRateFigure(one: PerformanceFileFees["rates"][number], fees: Perform
 }
 
 function filePaidFigure(one: PerformanceFileFees["paid"][number], fees: PerformanceFileFees): FigureDetail {
-  const asSent = `${one.currency} ${one.asSent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const asSent = `${one.currency} ${one.asSent.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
   return {
     label: "Fee taken",
     value: one.amount == null ? asSent : money(one.amount, fees.currency),
@@ -1257,6 +1260,7 @@ function Card({ title, lead, action, picker, children }: { title: string; lead?:
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{label.title}</h2>
+          <SourceTag label={title} />
           {label.lead && <p className="mt-0.5 text-xs text-ink-muted">{label.lead}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">{action}{picker}<TableColumns scope={body} /><CardMenu /></div>
@@ -1278,6 +1282,7 @@ function Kpi({ label, value, note, tone, emphasised, onOpen }: { label: string; 
     <div className={cn("rounded-2xl border bg-white px-4 py-3.5", emphasised ? "border-primary-200 ring-1 ring-primary-200" : "border-line",
       onOpen && "cursor-pointer hover:border-primary-300")} {...opener(onOpen, label)}>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <p className={cn("mt-1.5 text-2xl font-bold tabular-nums", tone)}>{value}</p>
       <div className="mt-1 text-xs text-ink-muted">{note}</div>
     </div>
@@ -1288,6 +1293,7 @@ function Small({ label, value, tone, big, onOpen }: { label: string; value: stri
   return (
     <div className={cn(onOpen && "cursor-pointer rounded-sm hover:ring-2 hover:ring-primary-300")} {...opener(onOpen, label)}>
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <SourceTag label={label} />
       <p className={cn("font-bold tabular-nums", big ? "text-2xl" : "text-xl", tone)}>{value}</p>
     </div>
   );
@@ -1401,9 +1407,9 @@ function num(value: number | null | undefined) {
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullMoney(amount, currency);
   } catch {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+    return fullNumber(amount);
   }
 }
 

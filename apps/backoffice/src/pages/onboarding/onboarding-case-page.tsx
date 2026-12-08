@@ -24,6 +24,7 @@ import { CaseSignOff, SignOffNotice } from "./case-sign-off";
 import { caseSubtitle, listHref } from "./case-labels";
 import { CaseStatusBadge, ProgressMeter } from "./case-parts";
 import { OnboardingWizard } from "./onboarding-wizard";
+import { ClientsPage } from "../clients/clients-page";
 
 /** /onboarding/new starts a case; /onboarding/:caseId continues a draft, or shows a submitted case. */
 export function OnboardingCasePage() {
@@ -51,12 +52,15 @@ export function OnboardingCasePage() {
   // submit, so the list holds whoever they are actually allowed to name.
   const namesAnyone = hasAnyAuthority(user, ...NAMES_ANY_RELATIONSHIP_MANAGER);
   const choosable = useMemo(() => {
-    if (namesAnyone) return managers.data;
+    // The case's own relationship managers are always named (29 Nov 2026), even to a reader who can't list them all.
+    const onCase = detail?.relationshipManagers ?? [];
+    const withCase = (list: StaffMember[]) => [...list, ...onCase.filter((one) => !list.some((person) => person.id === one.id))];
+    if (namesAnyone) return managers.data && withCase(managers.data);
     if (!managers.data) return undefined;
     const them = managers.data.find((person) => person.id === user.id);
     // The signed-in user standing in for themselves, with their own face on it.
-    return [them ?? { id: user.id, fullName: user.fullName, photo: user.photo }];
-  }, [namesAnyone, managers.data, user.id, user.fullName, user.photo]);
+    return withCase([them ?? { id: user.id, fullName: user.fullName, photo: user.photo }]);
+  }, [namesAnyone, managers.data, user.id, user.fullName, user.photo, detail?.relationshipManagers]);
   const initial = useMemo(() => {
     if (detail) return toForm(detail.application);
     const fresh = newApplication();
@@ -66,10 +70,13 @@ export function OnboardingCasePage() {
   // The list's search and page, remembered when the case was opened, so going back returns to them.
   const list = (location.state as { list?: string } | null)?.list;
   // The same case is read from two screens, and only one of them is everybody's: Compliance work the KYC
-  // review queue and have no Client onboarding to go back to. The link says where it goes.
+  // review queue and have no Client onboarding to go back to. The link says where it goes: everyone else goes back to
+  // All clients, where the case is opened from (24 Nov 2026).
   const fromKyc = location.pathname.startsWith("/kyc");
-  const backTo = fromKyc ? "/kyc" : listHref();
-  const backLabel = fromKyc ? "KYC review queue" : "Client onboarding";
+  // A relationship manager opens a case from Assigned customers, their own clients; All clients is not their screen.
+  const fromOwnClients = user.activeRole === "ADVISOR";
+  const backTo = fromKyc ? "/kyc" : listHref(user.activeRole);
+  const backLabel = fromKyc ? "KYC review queue" : fromOwnClients ? "Assigned customers" : "All clients";
 
   function handleSaved(result: CaseDetail, submitted: boolean) {
     const id = result.summary.id;
@@ -81,12 +88,18 @@ export function OnboardingCasePage() {
     }
   }
 
-  if (isNew && !canOnboard) {
-    return <Navigate to={backTo} replace />;
+  // A client is started only by converting a prospect now (23 Nov 2026): nothing begins here.
+  if (isNew) {
+    return <Navigate to="/prospective-clients" replace />;
   }
   if (editing) {
+    // A pop-up over All clients (24 Nov 2026), where "Ready to onboard" opens it and the cross goes back to; for a
+    // relationship manager, over their Assigned customers.
     return (
-      <OnboardingWizard caseId={detail?.summary.id ?? null} initial={initial} managers={choosable} listHref={backTo} onSaved={handleSaved} />
+      <>
+        {!fromKyc && <ClientsPage mine={fromOwnClients} />}
+        <OnboardingWizard caseId={detail?.summary.id ?? null} initial={initial} managers={choosable} listHref={backTo} onSaved={handleSaved} />
+      </>
     );
   }
   if (!detail) {
@@ -270,7 +283,8 @@ function CaseOverview({
             {summary.submitted ? "The details as submitted. They can't be changed." : "The details entered so far."}
           </p>
         </div>
-        <ApplicationSummary application={toForm(detail.application)} managers={manager ? [manager] : []} />
+        <ApplicationSummary application={toForm(detail.application)}
+          managers={detail.relationshipManagers.length > 0 ? detail.relationshipManagers : manager ? [manager] : []} />
       </section>
     </div>
   );

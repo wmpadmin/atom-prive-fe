@@ -9,6 +9,8 @@ export interface Suggestion {
   group: string;
   content: ReactNode;
   onChoose: () => void;
+  /** A row that changes the list rather than leaving it, such as a group opening: choosing it keeps the list open. */
+  keepOpen?: boolean;
 }
 
 interface SuggestionSearchProps {
@@ -27,20 +29,25 @@ interface SuggestionSearchProps {
   /** Shown when nothing matches, such as "No customers match “ama”." */
   noMatches: string;
   className?: string;
+  /** Classes for the list under the box, such as a wider list that opens to the left. */
+  listClassName?: string;
 }
 
 /**
  * A search box that suggests matches as you type, in a list under it. Arrow keys move through the suggestions,
  * Enter picks one (or searches for what's typed), and Escape closes the list.
  */
-export function SuggestionSearch({ box, id, label, placeholder, value, onChange, onSearch, suggestions, loading, showAllLabel, noMatches, className }: SuggestionSearchProps) {
+export function SuggestionSearch({ box, id, label, placeholder, value, onChange, onSearch, suggestions, loading, showAllLabel, noMatches, className, listClassName }: SuggestionSearchProps) {
   const listboxId = `${id}-suggestions`;
   const rows = suggestions.length > 0 && showAllLabel ? [...suggestions, { key: "all", group: "", content: null, onChoose: () => onSearch(value) }] : suggestions;
 
   function choose(index: number) {
-    box.setOpen(false);
-    box.setActive(-1);
-    rows[index]?.onChoose();
+    const row = rows[index];
+    if (!row?.keepOpen) {
+      box.setOpen(false);
+      box.setActive(-1);
+    }
+    row?.onChoose();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -101,14 +108,14 @@ export function SuggestionSearch({ box, id, label, placeholder, value, onChange,
         <div
           // Keeps the focus in the search box while a suggestion is clicked.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute top-full left-0 z-20 mt-1.5 w-[max(100%,26rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-lg"
+          className={cn("absolute top-full left-0 z-20 mt-1.5 w-[max(100%,26rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-lg", listClassName)}
         >
           {rows.length === 0 && (
             <p role="status" className="px-4 py-3 text-sm text-ink-muted">
               {loading ? "Searching…" : noMatches}
             </p>
           )}
-          <ul id={listboxId} role="listbox" aria-label="Suggestions" className={cn(rows.length > 0 && "py-1.5")}>
+          <ul id={listboxId} role="listbox" aria-label="Suggestions" className={cn("max-h-[70vh] overflow-y-auto", rows.length > 0 && "py-1.5")}>
             {rows.map((row, index) => {
               const isLast = row.key === "all";
               const heading = !isLast && (index === 0 || rows[index - 1]?.group !== row.group) ? row.group : undefined;

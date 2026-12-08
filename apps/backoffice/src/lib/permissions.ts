@@ -197,6 +197,12 @@ export const RAISES_CLIENT_REQUESTS: Authority[] = ["APPROVE_PORTFOLIO_CHANGES:O
  */
 export const ANSWERS_CLIENT_REQUESTS: Authority[] = ["APPROVE_CLIENT_REQUESTS:CHANGE"];
 
+/**
+ * Whoever adds and changes what a client owns outside the portfolio (25 Nov 2026, the user's rule): the client's
+ * relationship manager alone, saved at once. The portfolio manager reads it; the client does not add to it.
+ */
+export const KEEPS_OWNED_ASSETS: Authority[] = ["APPROVE_PORTFOLIO_CHANGES:OWN_CLIENTS"];
+
 /** Everybody the client-request queue is for: the desk that writes them and the desk that answers them. */
 export const READS_CLIENT_REQUESTS: Authority[] = [...ANSWERS_CLIENT_REQUESTS, ...RAISES_CLIENT_REQUESTS];
 
@@ -217,12 +223,12 @@ export function writesProposals(user: StaffProfile) {
  *
  * <p>A relationship manager is kept off the directory of every client — theirs are under My clients — so a link that
  * always said /clients would bounce them away from their own client's file. A portfolio manager is kept off it too,
- * and does not have a servicing file to be sent to at all: their work on a client is the portfolio, so that is the
- * client as they know one.
+ * and does not have a servicing file to be sent to at all: their work on a client is the Client workspace (1 Dec 2026, when
+ * the old portfolio page was taken away), so that is the client as they know one.
  */
 export function clientFileHref(user: { activeRole?: string | null }, clientId: string) {
   if (user.activeRole === "ADVISOR") return `/my-clients/${clientId}`;
-  if (user.activeRole === "PORTFOLIO_MANAGER") return `/portfolio-clients/${clientId}`;
+  if (user.activeRole === "PORTFOLIO_MANAGER") return `/client-workspace/${clientId}`;
   return `/clients/${clientId}`;
 }
 

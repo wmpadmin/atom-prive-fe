@@ -11,7 +11,7 @@ import {
   type ReportRow,
   type ReportsPage,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Badge, Button, DateInput, Field, SelectInput, cn } from "@atomprive/ui";
+import { Alert, Badge, Button, DateInput, Field, SelectInput, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -20,7 +20,7 @@ import { ListPageHeader } from "../../components/record-list";
 import { noErrors, toFormErrors, type FormErrors } from "../../lib/api-errors";
 import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { NotAsked, ReportFields } from "./report-fields";
-import { saveApiFile } from "../../lib/download";
+import { saveLockedFile } from "../../lib/download";
 import { ReportSchedules } from "./report-schedules";
 import { formatDateTime } from "../../lib/labels";
 import { hasAuthority } from "../../lib/permissions";
@@ -30,9 +30,10 @@ type Scope = ReportRow["scope"];
 type Format = ReportRow["format"];
 
 /** The files a report comes out as, and what each is for. */
+// No CSV (3 Dec 2026): every report downloaded carries a password, which a CSV can't. Schedules still offer it, since
+// the reports they email go as they are; a CSV one already made downloads as a locked workbook.
 const FORMATS: { format: Format; title: string; forWhat: string }[] = [
   { format: "XLSX", title: "Excel (.xlsx)", forWhat: "An Excel workbook, figures kept as numbers, to sort, filter and sum." },
-  { format: "CSV", title: "Spreadsheet (.csv)", forWhat: "Opens in Excel or Sheets, to sort and filter." },
   { format: "PDF", title: "On the firm's letterhead (.pdf)", forWhat: "To read as a document, and to send to a client." },
 ];
 
@@ -80,11 +81,11 @@ export function PortfolioReportsPage() {
   const [kind, setKind] = useState<Kind>("ALLOCATION_VS_PLAN");
   const [scope, setScope] = useState<Scope>("FIRM");
   const [scopeId, setScopeId] = useState("");
-  const [format, setFormat] = useState<Format>("CSV");
+  const [format, setFormat] = useState<Format>("XLSX");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [errors, setErrors] = useState<FormErrors>(noErrors);
-  const [taking, setTaking] = useState<string | null>(null);
+  const protect = useProtectFile();
   // Only fetched when a report for one client is actually being chosen.
   // Also wanted by the schedules below, which can cover one client, so it is fetched whichever is choosing.
   const clients = useListCustomers<CustomerPage, ApiError>({ size: 200 });
@@ -99,15 +100,11 @@ export function PortfolioReportsPage() {
     },
   });
 
-  async function take(report: ReportRow) {
-    setTaking(report.id);
-    try {
-      // Fetched as a file rather than as text: a report on the letterhead is a PDF, not something to read
-      // as a string. The API says what it is sending and the filename already carries the extension.
-      await saveApiFile(getDownloadReportUrl(report.id), report.filename);
-    } finally {
-      setTaking(null);
-    }
+  function take(report: ReportRow) {
+    // Fetched as a file rather than as text: a report on the letterhead is a PDF, not something to read as a string.
+    // Locked (3 Dec 2026): one client's report with their password, a model's or the firm's with the firm password (4 Dec
+    // 2026). The filename is what is handed out, a workbook for a CSV.
+    protect({ name: report.filename, of: report.scope === "CLIENT" ? { reportId: report.id } : undefined, save: () => saveLockedFile(getDownloadReportUrl(report.id), report.filename) });
   }
 
   function submit(event: FormEvent) {
@@ -157,7 +154,7 @@ export function PortfolioReportsPage() {
               beside, and the date fields underneath lined up with nothing at all. */}
           <form onSubmit={submit} className="mt-3 space-y-4">
             <ReportFields>
-            <Field id="report-kind" label="What you want" error={errors.fields.kind}>
+            <Field id="report-kind" label="What you want" required error={errors.fields.kind}>
               <SelectInput id="report-kind" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
                 {KINDS.map((one) => (
                   <option key={one.kind} value={one.kind}>
@@ -166,7 +163,7 @@ export function PortfolioReportsPage() {
                 ))}
               </SelectInput>
             </Field>
-            <Field id="report-scope" label="Who it is about" error={errors.fields.scope}>
+            <Field id="report-scope" label="Who it is about" required error={errors.fields.scope}>
               <SelectInput
                 id="report-scope"
                 value={scope}
@@ -183,7 +180,7 @@ export function PortfolioReportsPage() {
             {scope === "FIRM" ? (
               <NotAsked id="report-which" label="Which one" says="Every client — nothing to pick" />
             ) : (
-              <Field id="report-which" label="Which one" error={errors.fields.scopeId}>
+              <Field id="report-which" label="Which one" required error={errors.fields.scopeId}>
                 <SelectInput id="report-which" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
                   <option value="">{scope === "MODEL" ? "Choose a model" : "Choose a client"}</option>
                   {scope === "MODEL"
@@ -321,12 +318,11 @@ export function PortfolioReportsPage() {
                   <td className="py-3 pr-5 pl-4 text-right">
                     <button
                       type="button"
-                      onClick={() => void take(row)}
-                      disabled={taking === row.id}
+                      onClick={() => take(row)}
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:text-ink-muted"
                     >
                       <Download aria-hidden="true" className="size-3.5" />
-                      {taking === row.id ? "Fetching…" : "Download"}
+                      Download
                     </button>
                   </td>
                 </tr>

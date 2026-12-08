@@ -9,6 +9,7 @@ import {
   UserMinus,
   Clock,
   Contact,
+  Database,
   Eye,
   FileCheck,
   FileCheck2,
@@ -93,8 +94,6 @@ function livesHere(path: string, search: string, shared: RegExp, claimedBy: stri
   return shared.test(path) && !claimedBy.includes(openedFrom(search) ?? "");
 }
 
-const A_PORTFOLIO = /^\/portfolio-clients\/[^/]+$/;
-
 const A_PROPOSAL = /^\/proposals\/[^/]+$/;
 
 /**
@@ -147,12 +146,15 @@ const ADMINS_MENU: { to: string; label?: string; under?: string }[] = [
   // are the Admin's alone: nobody else may answer a request, and nobody else may see an archived client.
   { to: "/deactivation-requests", under: "/client-management" },
   { to: "/archived-clients", under: "/client-management" },
+  // The converted prospects sent to Compliance (23 Nov 2026), which the Admin decides on as Compliance do.
   // What the platform runs on: its configuration and the bank feeds. Holdings check, what the banks say each
   // client holds beside the firm's file, is a tab of Bank feeds since 21 Nov 2026, not an entry of its own.
   { to: "/config" },
   { to: "/ingestion", label: "Bank feeds" },
   // The banks' holdings files, which the Admin uploads as well as the portfolio desk.
   { to: "/bank-holdings" },
+  // Each day's Bloomberg security data, which the Admin uploads as well as the portfolio desk (26 Nov 2026).
+  { to: "/security-master" },
   // Reading back: the reports, then the narrower trail before the wider one - family access is one question
   // asked of the trail, and the audit log is every question at once.
   { to: "/reports" },
@@ -211,6 +213,7 @@ const allNavigation: {
     authority: ["PROSPECTIVE_CLIENTS:VIEW", "PROSPECTIVE_CLIENTS:OWN_CLIENTS"],
     under: "/client-management",
   },
+
   {
     to: "/clients",
     label: "All clients",
@@ -255,6 +258,16 @@ const allNavigation: {
     onlyFor: ["PORTFOLIO_MANAGER", "ADMIN"],
   },
   {
+    // Each day's security data from Bloomberg, in the client's template (26 Nov 2026). The portfolio desk and the
+    // Admin to begin with; who else opens it is the permission matrix's Screens tab alone, so it asks no permission
+    // of its own here — an Admin opening it to a role there is all it takes.
+    to: "/security-master",
+    label: "Security master",
+    icon: Database,
+    authority: null,
+    onlyFor: ["PORTFOLIO_MANAGER", "ADMIN"],
+  },
+  {
     to: "/model-portfolios",
     label: "Model portfolios",
     icon: Layers,
@@ -264,7 +277,7 @@ const allNavigation: {
   {
     to: "/drift",
     label: "Drift & deviations",
-    at: (path, search) => path === "/drift" || ownsSharedScreen(path, search, A_PORTFOLIO, "drift"),
+    at: (path) => path === "/drift",
     icon: TriangleAlert,
     authority: READS_CLIENT_PORTFOLIOS,
     onlyFor: ["PORTFOLIO_MANAGER"],

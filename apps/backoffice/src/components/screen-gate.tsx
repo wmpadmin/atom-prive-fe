@@ -4,19 +4,7 @@ import { Eye, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useStaffUser } from "../auth/session";
-
-/**
- * The level the person's role has for the screen at an address, as the permission matrix's Screens tab sets it: the
- * screen whose address is the longest start of it. Null where no screen claims the address.
- */
-function screenLevel(screens: Record<string, string> | undefined, path: string): string | null {
-  if (!screens) return null;
-  let best: string | null = null;
-  for (const start of Object.keys(screens)) {
-    if ((path === start || path.startsWith(`${start}/`)) && (best == null || start.length > best.length)) best = start;
-  }
-  return best == null ? null : (screens[best] ?? null);
-}
+import { screenLevel } from "../lib/screen-access";
 
 /**
  * Holds the page to its screen's level: at No access it is not drawn, at View only it says so above the page. The

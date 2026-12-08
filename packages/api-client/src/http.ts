@@ -84,8 +84,61 @@ export function screenAddress(pathname: string, search: string): string {
   return pathname;
 }
 
+/** Whose price a client screen is read at: the Security master's, which every screen opens on, or each bank's own. */
+export type PriceSource = "SECURITY_MASTER" | "BANK";
+
+let priceSource: PriceSource = "SECURITY_MASTER";
+const priceSourceListeners = new Set<() => void>();
+
+/** The price the client workspace is being read at. */
+export function getPriceSource(): PriceSource {
+  return priceSource;
+}
+
+/**
+ * Reads the client workspace at this price from the next request on (2 Dec 2026). Kept for the tab only: a new
+ * sign-in or a reload opens on the Security master's again.
+ */
+export function setPriceSource(source: PriceSource) {
+  if (source === priceSource) return;
+  priceSource = source;
+  priceSourceListeners.forEach((listener) => listener());
+}
+
+/** Told each time the price changes; hands back how to stop being told. */
+export function onPriceSourceChange(listener: () => void) {
+  priceSourceListeners.add(listener);
+  return () => {
+    priceSourceListeners.delete(listener);
+  };
+}
+
+/**
+ * The password picked in the download box (4 Dec 2026), sent with the file request(s) made while it is set: the server
+ * locks that one download with it instead of the client's saved choice.
+ */
+let downloadPassword: string | null = null;
+
+/** Runs a download with the password picked in the download box; nothing else is sent with it afterwards. */
+export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>): Promise<T> {
+  downloadPassword = picked;
+  try {
+    return await run();
+  } finally {
+    downloadPassword = null;
+  }
+}
+
 function send(url: string, options: RequestInit) {
   const headers = new Headers(options.headers);
+  // The bank's own price is asked for on the client workspace's own reads only: every other screen, the firm's AUM and
+  // its alerts among them, stays on the Security master's whatever is picked here.
+  if (priceSource === "BANK" && url.includes("/api/backoffice/client-workspace/")) {
+    headers.set("X-Price-Source", "BANK");
+  }
+  if (downloadPassword) {
+    headers.set("X-Download-Password", downloadPassword);
+  }
   const token = auth.getAccessToken();
   if (token && !isPublicAuthEndpoint(url)) {
     headers.set("Authorization", `Bearer ${token}`);

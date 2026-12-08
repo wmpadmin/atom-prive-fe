@@ -2,6 +2,7 @@ import type { ClearanceRow, DeadlineChangeRow, RequestClearances } from "@atompr
 import { Badge, cn } from "@atomprive/ui";
 import { formatDate } from "../../lib/labels";
 import { deadlineSaid, standingLabels, standingTones } from "./clearance-labels";
+import { tickedOf } from "./desk-checks";
 
 /**
  * Where a client's clearance has got to, desk by desk.
@@ -108,7 +109,18 @@ function DeskRow({ row }: { row: ClearanceRow }) {
         )}
       </td>
       <td className="py-3 pr-6 pl-4 text-ink-soft">
-        {row.comments ?? <span className="text-ink-muted">—</span>}
+        {row.comments ?? (tickedOf(row).length === 0 && <span className="text-ink-muted">—</span>)}
+        {/* What the Go ahead rests on (29 Nov 2026): the lines the desk ticked, as they read then. */}
+        {tickedOf(row).length > 0 && (
+          <details className="mt-1 text-xs">
+            <summary className="cursor-pointer font-semibold text-ink-soft">
+              {tickedOf(row).length} {tickedOf(row).length === 1 ? "line" : "lines"} ticked
+            </summary>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
+              {tickedOf(row).map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </details>
+        )}
         {row.hasAttachment && row.attachmentName && (
           <a
             href={`/api/backoffice/deactivations/clearances/${row.id}/document`}

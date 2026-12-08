@@ -1,14 +1,17 @@
-import { ApiError } from "@atomprive/api-client";
+import { ApiError, http } from "@atomprive/api-client";
 import {
+  getGetProspectWealthQueryKey,
   getReadKycDocumentUrl,
   useBackToTheList,
   useExceptOneClient,
   useGetClientKycFile,
+  useGetProspectWealth,
   type ClientKycFile,
   type ClientPaperRow,
   type KycDocumentRow,
   type KycReminder,
   type KycRequirement,
+  type WealthView,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, Button, Dialog, Field, TextArea, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,8 +30,16 @@ import { clientLine, fileMark, pageCount, reviewStateLabels, reviewStateTones } 
 import { paperLabels, paperWaitsOn } from "./kyc-labels-review";
 import { DecidedBy, PutOnFileBy } from "./kyc-who";
 import { UploadKycDialog } from "./upload-kyc-dialog";
+import { HOW_OFTEN, useClientFreshCopies, type FreshCopy } from "./fresh-copies";
 import { ReminderSent, SendKycReminder } from "./send-kyc-reminder";
 import { hasAnyAuthority, hasAuthority, UPLOADS_CLIENT_DOCUMENTS } from "../../lib/permissions";
+import { shortTitle } from "../../lib/short-title";
+import { WealthTables, type WealthDecision } from "../prospects/prospect-wealth";
+import { toFormErrors } from "../../lib/api-errors";
+
+/** One holder of a shared account, with how their papers stand (8 Dec 2026). Read by shape until the API client is next generated. */
+type KycHolder = { customerId: string; name: string; primary: boolean; approved: number; awaiting: number };
+type WithHolders = ClientKycFile & { holders?: KycHolder[]; prospectId?: string | null };
 
 /** Where a client's file can be opened from, so Back returns to the screen the reader actually left. */
 const CAME_FROM: Record<string, { to: string; label: string }> = {
@@ -67,7 +78,8 @@ const MOVABLE: Column[] = [
     id: "kind",
     label: "What it is",
     nowrap: true,
-    cell: (row) => <span className="font-medium text-ink">{row.kindTitle}</span>,
+    // Cut to its main words (4 Dec 2026), the full title on hover.
+    cell: (row) => <span className="font-medium text-ink" title={row.kindTitle}>{shortTitle(row.kindTitle)}</span>,
   },
   {
     id: "uploaded",
@@ -157,16 +169,23 @@ export function ClientKycPage() {
     );
   }
 
+  // Everyone on a shared account (8 Dec 2026). The heading names the account by the holder it is in the name of,
+  // whichever holder's file is open; the rest of the page is the open holder's own.
+  const holders = (file.data as WithHolders).holders ?? [];
+  const shown = holders.find((one) => one.customerId === file.data.customerId);
+  const accountName = holders.find((one) => one.primary)?.name ?? file.data.clientName;
+
   return (
     <div className="space-y-6">
       <BackLink />
 
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white px-6 py-5">
         <div className="flex items-center gap-3">
-          <Avatar name={file.data.clientName} photo={file.data.clientPhoto} />
+          <Avatar name={accountName} photo={shown?.primary === false ? undefined : file.data.clientPhoto} />
           <div>
-            <h1 className="text-[1.625rem] font-bold">{file.data.clientName}</h1>
+            <h1 className="text-[1.625rem] font-bold">{accountName}</h1>
             <p className="mt-0.5 text-xs text-ink-muted">
+              {shown && !shown.primary ? `${shown.name} · joint holder · ` : ""}
               {clientLine(file.data.clientType, file.data.clientCode)}
               {file.data.advisorName ? ` · relationship manager ${file.data.advisorName}` : ""}
             </p>
@@ -193,6 +212,28 @@ export function ClientKycPage() {
             <Button onClick={() => setAdding(true)}>Add a document</Button>
           )}
         </div>
+        {/* One tab per holder of a shared account (8 Dec 2026), as on the prospect's Documents tab: each joint holder's
+            KYC file is their own, opened here under the account. */}
+        {holders.length > 1 && (
+          <nav role="tablist" aria-label="Whose KYC" className="-mx-6 -mb-5 flex basis-full flex-wrap border-t border-line px-6">
+            {holders.map((one) => {
+              const on = one.customerId === file.data.customerId;
+              return (
+                <Link key={one.customerId} role="tab" aria-selected={on} replace
+                  to={{ pathname: `/kyc/${one.customerId}`, search: search.toString() ? `?${search.toString()}` : "" }}
+                  className={cn("-mb-px border-b-[3px] px-4 pt-3 pb-2.5", on ? "border-primary-600" : "border-transparent hover:border-line")}>
+                  <span className={cn("block text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>{one.name}</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                    <span>{one.primary ? "main holder" : "joint holder"} ·</span>
+                    {one.awaiting > 0 ? <Badge tone="info">{one.awaiting} awaiting review</Badge>
+                      : one.approved > 0 ? <Badge tone="success">{one.approved} approved</Badge>
+                      : <Badge tone="warning">nothing sent</Badge>}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       {reminded && <ReminderSent clientName={file.data.clientName} reminder={reminded} />}
@@ -334,7 +375,113 @@ export function ClientKycPage() {
         </div>
       </section>
 
+      {/* This holder's own wealth table under their papers (8 Dec 2026), while they are onboarding. */}
+      {(file.data as WithHolders).prospectId && (
+        <HolderWealth prospectId={(file.data as WithHolders).prospectId as string} customerId={file.data.customerId}
+          several={holders.length > 1} accountName={accountName} />
+      )}
     </div>
+  );
+}
+
+/**
+ * One holder's wealth table on their KYC tab (8 Dec 2026), read only: once it has gone to Compliance; before then, only
+ * that it hasn't been sent. With one holder, the prospect's only table. Compliance approve it with a remark, or reject
+ * it with a reason, on its own, as they do a paper (8 Dec 2026, the user: "own Approve", "approve with remarks"; the
+ * remark a must, as on a paper).
+ */
+function HolderWealth({ prospectId, customerId, several, accountName }: {
+  prospectId: string;
+  customerId: string;
+  several: boolean;
+  accountName: string;
+}) {
+  const user = useStaffUser();
+  const mayDecide = hasAuthority(user, "APPROVE_ONBOARDING:CHANGE");
+  const queryClient = useQueryClient();
+  const wealth = useGetProspectWealth<WealthView, ApiError>(prospectId);
+  const [deciding, setDeciding] = useState<"approve" | "reject">();
+  const [why, setWhy] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const view = wealth.data;
+  async function decide(holderId: string, approve: boolean) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await http(`/api/backoffice/prospects/${prospectId}/wealth/${holderId}/decision`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verified: approve, reason: why.trim() }),
+      });
+      setDeciding(undefined);
+      setWhy("");
+      void queryClient.invalidateQueries({ queryKey: getGetProspectWealthQueryKey(prospectId) });
+      void queryClient.invalidateQueries({ queryKey: ["prospect-approval-readiness", prospectId] });
+    } catch (caught) {
+      const said = toFormErrors(caught);
+      setProblem(said.form ?? said.fields?.reason ?? "That couldn't be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (wealth.isError) return <p className="text-sm text-red-700">The wealth table couldn't be loaded.</p>;
+  if (!view) return null;
+  // Read by shape until the API client is next generated.
+  const theirs = several
+    ? view.holders.filter((one) => (one as { customerId?: string | null }).customerId === customerId)
+    : view.holders;
+  const table = theirs[0];
+  if (!table) return null;
+  if (!(table as { sentAt?: string | null }).sentAt) {
+    return (
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-6 py-4">
+        <h2 className="text-base font-bold">Source of income and wealth accumulation · {table.name}</h2>
+        <Badge tone="warning">{table.periods.length > 0 ? "Not sent yet" : "Not filled"}</Badge>
+      </section>
+    );
+  }
+  // When and by whom, with the remark or reason, sit in the box under the heading.
+  const decided = (table as typeof table & WealthDecision).decision;
+  const aside = decided === "APPROVED" ? <Badge tone="success">Approved</Badge>
+    : decided === "REJECTED" ? <Badge tone="danger">Rejected</Badge>
+    : (
+      <>
+        <Badge tone="info">With Compliance</Badge>
+        {mayDecide && (
+          <>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDeciding("reject")}>Reject</Button>
+            <Button size="sm" disabled={busy} onClick={() => setDeciding("approve")}>
+              <Check aria-hidden="true" />Approve
+            </Button>
+          </>
+        )}
+      </>
+    );
+  const approving = deciding === "approve";
+  const close = () => { setDeciding(undefined); setWhy(""); setProblem(undefined); };
+  return (
+    <>
+      {problem && !deciding && <Alert tone="danger">{problem}</Alert>}
+      <WealthTables prospectId={prospectId} prospectName={accountName} view={{ ...view, holders: [table] }} editable={false}
+        aside={aside} />
+      <Dialog open={Boolean(deciding)} title={`${approving ? "Approve" : "Reject"} ${table.name}'s wealth table`}
+        onClose={close}>
+        <div className="space-y-3">
+          {problem && <Alert tone="danger">{problem}</Alert>}
+          <Field id="wealth-decision-why" label={approving ? "Remarks" : "Reason"}>
+            <TextArea id="wealth-decision-why" rows={3} maxLength={1000} value={why}
+              onChange={(event) => setWhy(event.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={close}>Cancel</Button>
+            <Button variant={approving ? "primary" : "danger"} disabled={busy || !why.trim()}
+              onClick={() => void decide(table.holderId, approving)}>
+              {approving && <Check aria-hidden="true" />}{busy ? "Saving…" : approving ? "Approve" : "Reject"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
@@ -361,6 +508,11 @@ function Checklist({
 }) {
   const stillToCome = checklist.filter((one) => !one.settled);
   const ours = stillToCome.filter((one) => paperWaitsOn[one.stands] === "compliance");
+  // How often each paper is asked and when it is next due (26 Nov 2026): a flag only, the KYC's own reading is unchanged.
+  const freshCopies = useClientFreshCopies(customerId);
+  const freshOf = new Map((freshCopies.data ?? []).map((one) => [one.paperId, one]));
+  const overdue = (freshCopies.data ?? []).filter((one) => one.due === "OVERDUE").length;
+  const dueSoon = (freshCopies.data ?? []).filter((one) => one.due === "DUE_SOON" || one.due === "AFTER_ONBOARDING").length;
   const excused = exceptions.filter((one) => !one.required);
   const reasons = new Map(exceptions.map((one) => [one.paperId, one.why]));
 
@@ -382,6 +534,8 @@ function Checklist({
         {stillToCome.length === 0
           ? "Every paper on the checklist is in and approved."
           : `${stillToCome.length} still to come${ours.length > 0 ? `, ${ours.length} of them with Compliance` : ""} · the KYC reads as approved once every one of these is on file and approved`}
+        {overdue + dueSoon > 0 && ` · ${[overdue ? `${overdue} fresh cop${overdue === 1 ? "y" : "ies"} overdue` : null,
+          dueSoon ? `${dueSoon} due soon` : null].filter(Boolean).join(", ")}`}
       </p>
       {lift.isError && <div className="mt-3"><Alert tone="danger">{lift.error.message}</Alert></div>}
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -390,7 +544,9 @@ function Checklist({
             key={one.paperId}
             className={cn(
               "flex items-start gap-2.5 rounded-xl border px-3 py-2.5",
-              one.settled ? "border-emerald-200 bg-emerald-50" : "border-line bg-slate-50",
+              freshOf.get(one.paperId)?.due === "OVERDUE" ? "border-red-200 bg-red-50"
+                : freshOf.get(one.paperId)?.due === "DUE_SOON" ? "border-amber-200 bg-amber-50"
+                : one.settled ? "border-emerald-200 bg-emerald-50" : "border-line bg-slate-50",
             )}
           >
             <span
@@ -421,6 +577,7 @@ function Checklist({
                   {formatDate(one.expiresOn)}
                 </span>
               )}
+              <FreshCopyNote line={freshOf.get(one.paperId)} />
               {one.exceptional && reasons.get(one.paperId) && (
                 <span className="mt-0.5 block text-2xs text-ink-soft italic">{reasons.get(one.paperId)}</span>
               )}
@@ -499,6 +656,32 @@ function Checklist({
  * down is one nobody can answer for; a box that has to be filled to get past it is a box that gets filled
  * with a full stop, and the firm decided otherwise.
  */
+/**
+ * How often a paper is asked and when next (26 Nov 2026): "Once a year · next due 14 Jan 2027", or flagged in amber when
+ * due within 30 days and in red once overdue, with when the RM was reminded. Nothing for a paper asked once before
+ * onboarding.
+ */
+function FreshCopyNote({ line }: { line: FreshCopy | undefined }) {
+  if (!line || line.frequency === "ONCE_BEFORE_ONBOARDING") return null;
+  const reminded = line.reminded.length > 0 ? ` · RM reminded ${line.reminded.map((one) => formatDate(one)).join(", ")}` : "";
+  if (line.due === "OVERDUE" || line.due === "DUE_SOON" || line.due === "AFTER_ONBOARDING") {
+    return (
+      <span className={cn("block text-2xs font-semibold", line.due === "OVERDUE" ? "text-red-700"
+        : line.due === "AFTER_ONBOARDING" ? "text-primary-700" : "text-amber-800")}>
+        {line.due === "OVERDUE" && line.dueOn ? `Overdue since ${formatDate(line.dueOn)} · fresh copy not in`
+          : line.due === "AFTER_ONBOARDING" ? "Asked once after onboarding · due now"
+          : line.dueOn ? `Due again ${formatDate(line.dueOn)}` : ""}
+        {reminded}
+      </span>
+    );
+  }
+  return (
+    <span className="block text-2xs text-ink-muted">
+      {HOW_OFTEN[line.frequency]}{line.dueOn ? ` · next due ${formatDate(line.dueOn)}` : ""}
+    </span>
+  );
+}
+
 function WhyThisClient({
   deciding,
   customerId,
