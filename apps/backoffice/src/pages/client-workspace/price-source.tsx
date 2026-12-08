@@ -27,19 +27,16 @@ export function PriceSourceSwitch() {
     // Every client screen's figures read again at the price now picked; nothing from the other view stays on screen.
     void queryClient.resetQueries({ predicate: (query) => String(query.queryKey[0] ?? "").includes("/client-workspace/") });
   };
+  // No sentence beside it (4 Dec 2026, the user: "theory htao"), and "Prices" a small caption inside the control, as the
+  // top bar's Currency has it, so it is not read as a third choice.
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      <p className="text-2xs text-ink-muted">
-        {source === "BANK"
-          ? "Each bank's own price and value. The firm's AUM, drift and IPS alerts stay on Security master prices."
-          : "Bloomberg prices from the Security master. Where it has no price, the bank's price stands (marked)."}
-      </p>
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold text-ink-muted">Prices</span>
-        <div role="radiogroup" aria-label="Prices" className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5">
+    <div className="flex justify-end">
+      <div className="flex items-center gap-2 rounded-full border border-line bg-white py-0.5 pr-0.5 pl-3">
+        <span className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Prices</span>
+        <div role="radiogroup" aria-label="Prices" className="flex gap-0.5 rounded-full bg-slate-100 p-0.5">
           {CHOICES.map((one) => (
             <button key={one.id} type="button" role="radio" aria-checked={source === one.id} onClick={() => pick(one.id)}
-              className={cn("rounded-md px-3 py-1 text-xs font-semibold",
+              className={cn("rounded-full px-3 py-1 text-xs font-semibold",
                 source === one.id ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-ink-muted hover:text-ink")}>
               {one.label}
             </button>

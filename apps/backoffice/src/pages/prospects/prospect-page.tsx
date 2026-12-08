@@ -6,11 +6,16 @@ import {
   FolderOpen, Landmark, Signature, Users, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { countryName } from "../../lib/countries";
 import { formatDateTime } from "../../lib/labels";
-import { ProspectPipeline } from "./next-step";
+import { MetDialog, PlanDialog, ProspectPipeline } from "./next-step";
+import { JustSavedDialog, OpenStepDialog, type JustSaved } from "./next-step-popup";
+import { openStepFor } from "./next-step-for";
+import { AssignOperationsDialog } from "../clients/assign-operations-dialog";
+import { OPERATIONS_KEY, useOperationsAssigned } from "../clients/operations-assignments";
+import { useQueryClient } from "@tanstack/react-query";
 import { CallNotes } from "./call-notes";
 import { EntityParties } from "./entity-parties";
 import { ProspectAgreement } from "./prospect-agreement";
@@ -51,6 +56,23 @@ export function ProspectPage() {
   const [editing, setEditing] = useState(false);
   // The list's own address, search and tab, carried here so Back puts the reader where they were.
   const back = `/prospective-clients${(location.state as { list?: string } | null)?.list ?? ""}`;
+  // Just added from the list (4 Dec 2026): the next step, said once in a pop-up. Taken off the history entry so going
+  // back and forward, or reloading, doesn't show it again.
+  const navigate = useNavigate();
+  const [justSaved, setJustSaved] = useState<JustSaved | null>(() => (location.state as { added?: JustSaved } | null)?.added ?? null);
+  const [planning, setPlanning] = useState(false);
+  // The opener's own next step, each time the prospect is opened (4 Dec 2026), unless it was just added.
+  const opsOn = useOperationsAssigned({ prospectIds: [id] }, Boolean(id));
+  const [stepClosed, setStepClosed] = useState(false);
+  const [meeting, setMeeting] = useState(false);
+  const [assigningOps, setAssigningOps] = useState(false);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const state = location.state as { list?: string; added?: JustSaved } | null;
+    if (state?.added) {
+      void navigate(`${location.pathname}${location.search}`, { replace: true, state: { list: state.list ?? "" } });
+    }
+  }, [location.state, location.pathname, location.search, navigate]);
 
   const detail = prospect.data;
   const row = detail?.prospect;
@@ -83,7 +105,7 @@ export function ProspectPage() {
     // Meetings and Activity log were taken off (25 Nov 2026): each contact is on Call notes.
     { id: "call-notes", label: "Call notes", icon: NotebookPen },
     ...(detail.mayChange && open && row.email && !row.doNotEmail ? [{ id: "email" as const, label: "Send email", icon: Mail }] : []),
-    // Signed by the client on the portal, then by the Admin here, once Compliance approve everything (23 Nov 2026).
+    // Signed by the Admin here once Compliance and the Admin's sign-off approve everything (only the Admin for now, 8 Dec 2026).
     // The last tab since 26 Nov 2026, as it is the last step.
     ...(!compliance ? [{ id: "agreement" as const, label: "Agreement", icon: Signature }] : []),
   ];
@@ -200,6 +222,40 @@ export function ProspectPage() {
         <ProspectForm open editing={detail} onlyMine={false} me={user.id} onClose={() => setEditing(false)}
           onSaved={() => { setEditing(false); void prospect.refetch(); }} />
       )}
+      {justSaved && (
+        <JustSavedDialog name={row.fullName} saved={justSaved} mayChange={detail.mayChange}
+          onClose={() => setJustSaved(null)}
+          onNext={() => {
+            setJustSaved(null);
+            if (justSaved === "DRAFT") setEditing(true);
+            else setPlanning(true);
+          }} />
+      )}
+      {planning && <PlanDialog detail={detail} onClose={() => setPlanning(false)} />}
+      {meeting && <MetDialog detail={detail} onClose={() => setMeeting(false)} />}
+      {(() => {
+        const step = justSaved || stepClosed ? null : openStepFor({
+          prospect: row, mayChange: detail.mayChange, me: user.id, role: user.activeRole,
+          headOfOperations: Boolean(user.headOfOperations),
+          operations: opsOn.data ? (opsOn.data.prospects[id] ?? []) : null,
+        });
+        return step && (
+          <OpenStepDialog name={row.fullName} step={step} onClose={() => setStepClosed(true)}
+            onRun={(run) => {
+              setStepClosed(true);
+              if (run === "ASSIGN_OPS") setAssigningOps(true);
+              else if (run === "PLAN_MEETING") setPlanning(true);
+              else if (run === "MET") setMeeting(true);
+              else if (run === "DOCUMENTS") setTab("documents");
+              else if (run === "AGREEMENT") setTab("agreement");
+              else void navigate("/kyc");
+            }} />
+        );
+      })()}
+      <AssignOperationsDialog open={assigningOps} kind="prospect"
+        records={[{ id, fullName: row.fullName, people: opsOn.data?.prospects[id] ?? [] }]}
+        onClose={() => setAssigningOps(false)}
+        onAssigned={() => { setAssigningOps(false); void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }); }} />
     </div>
   );
 }

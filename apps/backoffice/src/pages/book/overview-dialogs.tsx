@@ -1,5 +1,6 @@
 import { ApiError } from "@atomprive/api-client";
-import { useListBenchmarks, type BenchmarkRow, type PanelConfig, type ViewSettings } from "@atomprive/api-client/backoffice";
+import { useListBenchmarks, type BenchmarkRow } from "@atomprive/api-client/backoffice";
+import type { PanelConfig, ViewSettings } from "./overview-types";
 import { Button, Dialog, Field, SelectInput, Switch, TextInput, cn } from "@atomprive/ui";
 import { GripVertical, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

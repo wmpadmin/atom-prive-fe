@@ -7,15 +7,17 @@ import {
   type CaseDetail,
   type ProspectDetail,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, cn } from "@atomprive/ui";
+import { Alert, Button, cn, useProtectFile } from "@atomprive/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { renderAsync } from "docx-preview";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
+import { saveLockedPaper } from "../../lib/download";
 import { formatDateTime } from "../../lib/labels";
 import { hasAnyAuthority } from "../../lib/permissions";
 import { holderName, namedControllers, toForm, type FormApplication } from "../onboarding/application";
+import { useLockedPaper } from "../onboarding/locked-paper";
 import { CertEditProvider, OnboardingPdf, SelfCertificationPages } from "../onboarding/onboarding-print";
 import { bannered, editable, filled, numbered, prepared, withoutEmptyPages, type AgreementValues } from "./agreement-docx";
 import entityFile from "./agreement-files/Investment_Advisory_Agreement_Entity.docx?url";
@@ -67,7 +69,7 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
   const [saving, setSaving] = useState(0);
   const [saved, setSaved] = useState<{ at: string | null; by: string | null } | null>(null);
   const [problem, setProblem] = useState<string>();
-  const [downloading, setDownloading] = useState(false);
+  const protect = useProtectFile();
 
   // What is typed is kept field by field, once typing pauses; a field still waiting is kept when the tab is left.
   const keep = useRef((key: string, value: string | boolean) => {
@@ -141,17 +143,12 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
     };
   }, [loaded, kind, mayChange, prospectId, queryClient]);
 
-  async function download() {
-    if (!original.current) return;
-    setDownloading(true);
-    try {
-      const url = URL.createObjectURL(await filled(original.current, values.current));
-      const link = Object.assign(document.createElement("a"), { href: url, download: `Investment Advisory Agreement - ${name}.docx` });
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } finally {
-      setDownloading(false);
-    }
+  // The Word file as filled in, saved locked (3 Dec 2026): the firm password until they are a client, then theirs (4 Dec 2026).
+  function download() {
+    const source = original.current;
+    if (!source) return;
+    const file = `Investment Advisory Agreement - ${name}.docx`;
+    protect({ name: file, of: { prospectId }, save: async () => saveLockedPaper(await filled(source, values.current), file, { prospectId }) });
   }
 
   return (
@@ -174,7 +171,7 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
               : null}
           </p>
         </div>
-        <Button variant="secondary" size="sm" disabled={drawing !== "ready" || downloading} onClick={() => void download()}>
+        <Button variant="secondary" size="sm" disabled={drawing !== "ready"} onClick={() => download()}>
           <Download aria-hidden="true" className="size-4" />Download Word
         </Button>
       </div>
@@ -206,7 +203,8 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
   const onboarding = useGetOnboardingCase<CaseDetail, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId) } });
   const pages = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(0);
-  const [downloading, setDownloading] = useState(false);
+  // Saved locked (3 Dec 2026): the firm password until they are a client, then theirs (4 Dec 2026).
+  const paper = useLockedPaper();
 
   // The form as it is being typed into (27 Nov 2026): taken once from the onboarding details, then each change made to
   // this copy and kept into the onboarding details once typing pauses, so the onboarding forms read the same.
@@ -302,8 +300,9 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
             </p>
           )}
         </div>
-        <Button variant="secondary" size="sm" disabled={!application || downloading} onClick={() => setDownloading(true)}>
-          <Download aria-hidden="true" className="size-4" />{downloading ? "Preparing…" : "Download PDF"}
+        <Button variant="secondary" size="sm" disabled={!application || paper.pending !== null}
+          onClick={() => paper.print(`Self-Certification Form - ${name}.pdf`, { prospectId })}>
+          <Download aria-hidden="true" className="size-4" />{paper.pending ? "Preparing…" : "Download PDF"}
         </Button>
       </div>
       {!caseId ? (
@@ -330,9 +329,9 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
               <CertEditProvider value={editing}><SelfCertificationPages application={application} /></CertEditProvider>
             </div>
           </div>
-          {downloading && (
-            <OnboardingPdf application={application} fileName={`Self-Certification Form - ${name}.pdf`} selfCertificationOnly
-              onDone={() => setDownloading(false)} />
+          {paper.pending && (
+            <OnboardingPdf application={application} fileName={paper.pending.fileName} of={paper.pending.of}
+              selfCertificationOnly onDone={paper.pending.settle} />
           )}
         </>
       )}

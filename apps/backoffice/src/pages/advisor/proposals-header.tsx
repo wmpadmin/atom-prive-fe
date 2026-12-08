@@ -40,8 +40,7 @@ export function ProposalsHeader(props: {
       {"report" in props ? (
         <ListReportButton list={props.report.list} load={props.report.load} filters={props.report.filters} columns={props.report.columns} />
       ) : (
-        <ReportMenu busy={props.exporting} problem={null} onPick={props.onExport}
-          excel="A sheet for each table: the moves, the plan, the holdings" />
+        <ReportMenu busy={props.exporting} problem={null} onPick={props.onExport} />
       )}
     </QueueActions>
   );

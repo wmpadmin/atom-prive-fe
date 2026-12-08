@@ -245,8 +245,8 @@ function AnswerDialog({ row, onClose }: { row: MyClearanceRow; onClose: () => vo
                   comments: comments.trim() || null,
                   role: row.role,
                   confirmed: standing === "GO_AHEAD" && checked,
-                  // The ticked lines go with a Go ahead (read by cast until the API client is next generated).
-                  ...(standing === "GO_AHEAD" ? { ticked } : {}),
+                  // The ticked lines go with a Go ahead; none with any other answer.
+                  ticked: standing === "GO_AHEAD" ? ticked : null,
                 },
               });
             }}

@@ -322,13 +322,6 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
           </tbody>
         </table>
       </div>
-      {editable && (
-        <p className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
-          <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line bg-amber-50" />Type here</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line bg-slate-50" />Worked out for you</span>
-          <span>Each row saves when you leave a cell. A new row saves once it has its years and a salary or turnover.</span>
-        </p>
-      )}
     </div>
   );
 }

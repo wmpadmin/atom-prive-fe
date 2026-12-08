@@ -9,13 +9,13 @@ import {
   type SecurityMasterRows,
   type SecurityMasterUpload,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, cn, Pagination } from "@atomprive/ui";
+import { Alert, Button, cn, Pagination, useProtectFile } from "@atomprive/ui";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CloudUpload, Database, Download, History, Home, Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
-import { saveApiFile } from "../../lib/download";
+import { saveLockedFile } from "../../lib/download";
 import { formatDate } from "../../lib/labels";
 import { PAGE_SIZES } from "../../lib/page-sizes";
 import { ASSET_CLASSES, applies, bands, cellText, isNumeric } from "./security-master-format";
@@ -35,6 +35,7 @@ const FROZEN_LEFT = FROZEN_WIDTHS.map((_, index) => `calc(${FROZEN_WIDTHS.slice(
  * gives Full access; View only reads it.
  */
 export function SecurityMasterPage() {
+  const protect = useProtectFile();
   const master = useGetSecurityMaster<SecurityMaster, ApiError>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -45,10 +46,10 @@ export function SecurityMasterPage() {
   const data = master.data;
   const latest = data?.days[0] ?? null;
 
+  // Locked with the firm password (4 Dec 2026); filled in and uploaded still locked, the upload opens it.
   const download = () => {
     setDownloadProblem(null);
-    saveApiFile(getGetSecurityMasterTemplateUrl(), "Security Master Template.xlsx")
-      .catch((caught) => setDownloadProblem(caught instanceof ApiError ? caught.message : "The template could not be downloaded."));
+    protect({ name: "Security Master Template.xlsx", save: () => saveLockedFile(getGetSecurityMasterTemplateUrl(), "Security Master Template.xlsx") });
   };
 
   const saved = (one: SecurityMasterUpload) => {

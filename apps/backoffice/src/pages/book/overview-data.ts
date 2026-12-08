@@ -1,15 +1,12 @@
 import type {
   BenchmarkLevelRow,
-  CashflowList,
   ClientHoldings,
-  ClientLoans,
-  ClientNonFinancialAssets,
   ClientOverview,
   LinePoint,
   PositionRow,
   SubClassGroup,
-  ViewSettings,
 } from "@atomprive/api-client/backoffice";
+import type { CashflowList, ClientLoans, ClientNonFinancialAssets, ViewSettings } from "./overview-types";
 import { isoDay } from "./book-figures";
 import type { Attribute, Figure, Grouping, PortfolioGrouping, TimeRange } from "./overview-model";
 

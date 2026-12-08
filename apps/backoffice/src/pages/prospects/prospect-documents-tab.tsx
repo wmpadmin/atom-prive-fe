@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { hasAuthority } from "../../lib/permissions";
-import { ComplianceDecision, ReopenCompliance, ReviewHistory } from "./compliance-review";
+import { AdminSignOff, ComplianceDecision, ReopenCompliance, ReviewHistory } from "./compliance-review";
 import { ProspectDocuments } from "./prospect-documents";
 
 /**
@@ -96,20 +96,32 @@ function Started({ prospectId, mayChange, mayDecide, startAdding }: { prospectId
   const documents = useGetProspectDocuments<DocumentsView, ApiError>(prospectId);
   const history = useGetProspectReviewHistory<ReviewEvent[], ApiError>(prospectId);
   const stage = documents.data?.stage;
-  const holders = (documents.data?.holders ?? []).map((one) => ({ id: one.customerId, name: one.name }));
+  const holders = (documents.data?.holders ?? []).map((one) => ({ id: one.customerId, name: one.name, primary: one.primary }));
+  const user = useStaffUser();
+  // The holder's tab chosen above (8 Dec 2026): with several holders, the history shows that holder's lines and the
+  // whole account's.
+  const [holderAt, setHolderAt] = useState(0);
+  const chosen = holders.length > 1 ? holders[Math.min(holderAt, holders.length - 1)] : undefined;
   return (
     <div className="space-y-4">
-      <ProspectDocuments prospectId={prospectId} mayChange={mayChange} mayDecide={mayDecide} startAdding={startAdding} />
+      <ProspectDocuments prospectId={prospectId} mayChange={mayChange} mayDecide={mayDecide} startAdding={startAdding}
+        holderAt={holderAt} onHolder={setHolderAt} />
       {mayDecide && (stage === "WITH_COMPLIANCE" || stage === "COMPLIANCE_REVIEW") && (
         <ComplianceDecision prospectId={prospectId} holders={holders} documentsAt={documents.dataUpdatedAt} />
       )}
       {mayDecide && stage === "REJECTED" && <ReopenCompliance prospectId={prospectId} />}
+      {/* The Admin's sign-off after Compliance approved (4 Dec 2026). */}
+      {(stage as string) === "ADMIN_REVIEW" && user.activeRole === "ADMIN" && (
+        <AdminSignOff prospectId={prospectId} events={history.data ?? []} />
+      )}
       {stage === "AGREEMENT_PENDING" && (
         <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">
-          Compliance approved every document and the wealth accumulation. Next: the agreement, signed by the client and the Admin.
+          Signed off by the Admin. Next: the Admin signs the agreement on the Agreement tab.
         </p>
       )}
-      <ReviewHistory events={history.data ?? []} />
+      <ReviewHistory events={history.data ?? []} prospectId={prospectId}
+        holder={chosen && { customerId: chosen.id, name: chosen.name, primary: chosen.primary }}
+        holders={holders.map((one) => ({ customerId: one.id, name: one.name, primary: one.primary }))} />
     </div>
   );
 }

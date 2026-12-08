@@ -4,6 +4,7 @@ export {
   getPriceSource,
   http,
   httpFile,
+  withDownloadPassword,
   onPriceSourceChange,
   openEventStream,
   screenAddress,

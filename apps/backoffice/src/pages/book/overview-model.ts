@@ -1,4 +1,4 @@
-import type { PanelConfig, ViewCell, ViewDefinition, ViewSettings } from "@atomprive/api-client/backoffice";
+import type { PanelConfig, ViewCell, ViewDefinition, ViewSettings } from "./overview-types";
 
 /**
  * Everything a PM can put on a client's overview, and what each choice means.

@@ -17,7 +17,7 @@ import {
 import { Alert, Avatar, Badge, Button, cn, Dialog, Field, TextArea } from "@atomprive/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, ChevronDown, ChevronLeft, LayoutGrid, PencilLine, UserRoundCog, UserX } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
@@ -32,14 +32,12 @@ import { AssignedStaffPanel } from "./assigned-staff-panel";
 import { EditClientDialog } from "./edit-client-dialog";
 import {
   ActivityPanel,
-  AgainstTheModelPanel,
   FamilyPanel,
   HoldingsPanel,
   ProposalsPanel,
   TransactionsPanel,
 } from "./client-file-panels";
 import { assignmentNotice, clientsHref, clientTypeLabels, managerAssignmentNotice } from "./client-labels";
-import { ClientAccessPanel } from "./client-access-panel";
 import { ClientDocumentsTab } from "./client-documents-tab";
 import { KycPapersPanel } from "./kyc-papers-panel";
 import { DeactivationTab } from "../deactivation/deactivation-tab";
@@ -94,7 +92,6 @@ export function ClientPage() {
   // should follow the firm rather than carry on guessing from the relationship manager one.
   const canAssignManagers = hasAuthority(user, "ASSIGN_PORTFOLIO_MANAGERS:CHANGE");
   // Whoever runs a team decides who on it sees this client, and so who reads their documents.
-  const setsAccess = hasAuthority(user, "ASSIGN_WORK:CHANGE");
   // Operations fill a client's forms but do not read the advice given to them. That was the Proposals
   // tab's guard; the tab is gone and the overview tile is the only place proposals are read on this file,
   // so the guard moves onto it. Ungated it would have handed Operations what the tab had refused them.
@@ -128,20 +125,6 @@ export function ClientPage() {
   // first has drawn, so it is left as a note here and carried out once the tab has changed. Already on
   // the overview there is nothing to wait for — and nothing to wait on either, since setting the tab to
   // the one it is on draws nothing and no effect would follow.
-  const wantsThePortfolio = useRef(false);
-  useEffect(() => {
-    if (!wantsThePortfolio.current) return;
-    wantsThePortfolio.current = false;
-    goDownToThePortfolio();
-  }, [tab]);
-  const openThePortfolio = () => {
-    if (tab === "overview") {
-      goDownToThePortfolio();
-      return;
-    }
-    wantsThePortfolio.current = true;
-    setTab("overview");
-  };
   const [editing, setEditing] = useState(false);
   const [arranging, setArranging] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
@@ -304,13 +287,8 @@ export function ClientPage() {
           onDoneArranging={() => setArranging(false)}
           // What the reference layout has no place for and the firm still works from, as cards on the same board.
           extra={[
-            ...(setsAccess && !archived ? [{ id: "access", node: <Boxed><ClientAccessPanel clientId={clientId} /></Boxed> }] : []),
             ...(readsKycPapers ? [{ id: "kyc-papers", node: <Boxed><KycPapersPanel clientId={client.id} /></Boxed> }] : []),
             ...(readsProposals ? [{ id: "proposals", node: <Boxed><ProposalsPanel clientId={client.id} arrangeable={false} /></Boxed> }] : []),
-            {
-              id: "portfolio",
-              node: <Boxed><div id="portfolio" className="scroll-mt-4"><AgainstTheModelPanel clientId={client.id} /></div></Boxed>,
-            },
             ...(application ? [{
               id: "application",
               node: (
@@ -380,7 +358,7 @@ export function ClientPage() {
         />
       )}
       {tab === "banks" && <BankAccountsPanel client={client} />}
-      {tab === "holdings" && <HoldingsPanel onSeeThePortfolio={openThePortfolio} />}
+      {tab === "holdings" && <HoldingsPanel />}
       {tab === "transactions" && <TransactionsPanel />}
       {tab === "kyc" && <ClientDocumentsTab clientId={client.id} />}
       {tab === "documents" && <ClientFormsPanel client={client} />}
@@ -463,16 +441,6 @@ function BackLink({ to, label }: { to: string; label: string }) {
       {label}
     </Link>
   );
-}
-
-/**
- * Down to what the client holds, on the screen that is already open.
- *
- * <p>The way in used to be a link to a portfolio screen of its own. Nothing on it was anywhere else, so
- * the client's file was closed and re-opened to read a table that sits under its own tiles.
- */
-function goDownToThePortfolio() {
-  document.getElementById("portfolio")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /**

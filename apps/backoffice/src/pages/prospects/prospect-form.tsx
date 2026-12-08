@@ -170,8 +170,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   // Another prospect with the same email or phone is asked about once, at saving; an existing client is refused.
   const [askedAboutClash, setAskedAboutClash] = useState<"asking" | "yes" | null>(null);
   const requestOf = (): ProspectRequest => ({
-      // A new prospect's Operations people go with it (read by cast until the API client is next generated).
-      ...(!editing && mayChooseOps && opsShown.length > 0 ? { operations: opsShown } : {}),
+      // A new prospect's Operations people go with it; an edit keeps them through Assign Ops instead.
+      operations: !editing && mayChooseOps && opsShown.length > 0 ? opsShown : null,
       fullName: draft.fullName,
       clientType: draft.clientType,
       email: email || null,

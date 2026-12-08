@@ -1,11 +1,11 @@
 import type { ExportColumn, ExportRow, ExportSheet, ReportBar, ReportFigure, ReportPair, ReportPanel } from "@atomprive/api-client/backoffice";
 import { getBookScreenExportUrl, getBookScreenReportUrl, getClientScreenReportUrl, getExportClientOverviewUrl } from "@atomprive/api-client/backoffice";
-import { Button, cn } from "@atomprive/ui";
+import { Button, cn, useProtectFile } from "@atomprive/ui";
 import * as echarts from "echarts/core";
 import { ChevronDown, FileDown, FileSpreadsheet, FileText } from "lucide-react";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { saveApiPost } from "../../lib/download";
+import { saveLockedPost } from "../../lib/download";
 
 /**
  * Report on a client's screen, as PDF or Excel: what the screen shows, in the reader's own cards, order and chart
@@ -19,13 +19,14 @@ import { saveApiPost } from "../../lib/download";
  */
 export function ReportButton() {
   const { customerId = "" } = useParams();
-  const [busy, setBusy] = useState<"pdf" | "excel" | null>(null);
+  const protect = useProtectFile();
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  async function run(kind: "pdf" | "excel") {
+  // The screen is read as it stands when the format is picked; the file opens only with a password (3 Dec 2026): the
+  // client's own on a client's screen, the firm password on the book's (4 Dec 2026).
+  function run(kind: "pdf" | "excel") {
     setProblem(null);
-    setBusy(kind);
     try {
       const read = readScreen(box.current);
       if (read.panels.length === 0 && read.figures.length === 0) throw new Error("There is nothing on this screen to report yet.");
@@ -34,33 +35,36 @@ export function ReportButton() {
       const book = !customerId;
       const name = (book ? `${read.screen} — ${day}` : `${read.client} — ${read.screen} — ${day}`).replace(/[\\/:*?"<>|]/g, " ");
       if (kind === "pdf") {
-        await saveApiPost(book ? getBookScreenReportUrl() : getClientScreenReportUrl(customerId), {
+        const url = book ? getBookScreenReportUrl() : getClientScreenReportUrl(customerId);
+        const body = {
           screen: read.screen, status: null, subtitle: read.subtitle, asOf: read.asOf,
           figures: read.figures.slice(0, 24),
           panels: (read.panels.length ? read.panels : [{ ...EMPTY, title: "Key figures", pairs: [] }]).slice(0, 40),
-        }, `${name}.pdf`);
+        };
+        protect({ name: `${name}.pdf`, of: book ? undefined : { customerId }, save: () => saveLockedPost(url, body, `${name}.pdf`) });
       } else {
-        await saveApiPost(book ? getBookScreenExportUrl() : getExportClientOverviewUrl(customerId), {
-          tab: read.screen, about: [read.subtitle, read.asOf].filter(Boolean).slice(0, 8), sheets: sheetsOf(read).slice(0, 20),
-        }, `${name}.xlsx`);
+        const url = book ? getBookScreenExportUrl() : getExportClientOverviewUrl(customerId);
+        const body = { tab: read.screen, about: [read.subtitle, read.asOf].filter(Boolean).slice(0, 8), sheets: sheetsOf(read).slice(0, 20) };
+        protect({ name: `${name}.xlsx`, of: book ? undefined : { customerId }, save: () => saveLockedPost(url, body, `${name}.xlsx`) });
       }
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : "The report could not be made.");
-    } finally {
-      setBusy(null);
     }
   }
 
   return (
-    <ReportMenu ref={box} size="sm" busy={busy} problem={problem} onPick={(kind) => void run(kind)}
-      excel="One sheet per card, figures as numbers" />
+    // The same size as Customize view, which always sits beside it (4 Dec 2026: the two read as one row).
+    <ReportMenu ref={box} busy={null} problem={problem} onPick={(kind) => run(kind)} />
   );
 }
 
-/** The Report button and its menu — PDF or Excel — shared by screens and lists; what each makes is the caller's. */
-export function ReportMenu({ ref, busy, problem, onPick, excel, note, size }: {
+/**
+ * The Report button and its menu — PDF or Excel — shared by screens and lists; what each makes is the caller's. Every
+ * report download wears it (4 Dec 2026); one that makes only a workbook lists only Download Excel.
+ */
+export function ReportMenu({ ref, busy, problem, onPick, size, excelOnly, disabled }: {
   ref?: Ref<HTMLDivElement>; size?: "sm"; busy: "pdf" | "excel" | null; problem: string | null;
-  onPick: (kind: "pdf" | "excel") => void; excel: string; note?: string;
+  onPick: (kind: "pdf" | "excel") => void; excelOnly?: boolean; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -87,16 +91,15 @@ export function ReportMenu({ ref, busy, problem, onPick, excel, note, size }: {
 
   return (
     <div ref={box} data-report-ignore className="relative">
-      <Button variant="secondary" size={size} onClick={() => setOpen((now) => !now)} aria-haspopup="menu" aria-expanded={open} disabled={busy !== null}>
+      <Button variant="secondary" size={size} onClick={() => setOpen((now) => !now)} aria-haspopup="menu" aria-expanded={open} disabled={busy !== null || disabled}>
         <FileDown aria-hidden="true" />
         {busy ? "Preparing…" : "Report"}
         <ChevronDown aria-hidden="true" className={cn("transition", open && "rotate-180")} />
       </Button>
       {open && (
-        <div role="menu" aria-label="Report" className="absolute top-full right-0 z-30 mt-1.5 w-64 rounded-xl border border-line bg-white p-1.5 shadow-xl">
-          <ReportItem icon={FileText} tone="text-red-600" label="Download PDF" lead="On the firm's letterhead, ready to print" onClick={() => pick("pdf")} />
-          <ReportItem icon={FileSpreadsheet} tone="text-emerald-600" label="Download Excel" lead={excel} onClick={() => pick("excel")} />
-          {note && <p className="px-2.5 pt-1.5 pb-1 text-2xs text-ink-muted">{note}</p>}
+        <div role="menu" aria-label="Report" className="absolute top-full right-0 z-30 mt-1.5 w-48 rounded-xl border border-line bg-white p-1.5 shadow-xl">
+          {!excelOnly && <ReportItem icon={FileText} tone="text-red-600" label="Download PDF" onClick={() => pick("pdf")} />}
+          <ReportItem icon={FileSpreadsheet} tone="text-emerald-600" label="Download Excel" onClick={() => pick("excel")} />
         </div>
       )}
       {problem && <p role="alert" className="absolute top-full right-0 z-30 mt-1.5 w-64 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">{problem}</p>}
@@ -104,14 +107,11 @@ export function ReportMenu({ ref, busy, problem, onPick, excel, note, size }: {
   );
 }
 
-function ReportItem({ icon: Icon, tone, label, lead, onClick }: { icon: typeof FileText; tone: string; label: string; lead: string; onClick: () => void }) {
+function ReportItem({ icon: Icon, tone, label, onClick }: { icon: typeof FileText; tone: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-canvas">
-      <Icon className={cn("mt-0.5 size-4.5 shrink-0", tone)} aria-hidden="true" />
-      <span>
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="block text-xs text-ink-muted">{lead}</span>
-      </span>
+    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-canvas">
+      <Icon className={cn("size-4.5 shrink-0", tone)} aria-hidden="true" />
+      <span className="text-sm font-semibold">{label}</span>
     </button>
   );
 }

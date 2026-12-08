@@ -35,7 +35,7 @@ import { AssignOperationsDialog, type ToAssignOps } from "./assign-operations-di
 import { assignmentNotice, clientKindLabels, clientTypeLabels, managerAssignmentNotice } from "./client-labels";
 import { ClientSearch } from "./client-search";
 import { operationsNotice, useOperationsAssigned } from "./operations-assignments";
-import { StaffStack } from "./staff-stack";
+import { StaffStack, StaffWithName } from "./staff-stack";
 
 
 const EARLIEST_REGISTRATION = new Date(2000, 0, 1);
@@ -206,7 +206,7 @@ function movableFor({ mine, newestProposal, operationsOn }: {
           id: "operations",
           label: "Operations",
           cell: (customer: CustomerRow) => (
-            <StaffStack people={operationsOn(customer.id)} desk="Operations people"
+            <StaffWithName people={operationsOn(customer.id)} desk="Operations people"
               empty={{ label: "Not assigned", title: "No Operations person yet" }} />
           ),
         }]),

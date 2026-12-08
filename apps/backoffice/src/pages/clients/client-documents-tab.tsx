@@ -8,13 +8,13 @@ import {
   type KycRequirement,
   type PaperLine,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Badge, Button, cn } from "@atomprive/ui";
+import { Alert, Badge, Button, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, CircleX, Clock, Download, FileText, Plus, TriangleAlert, Upload } from "lucide-react";
 import { useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { FileViewer } from "../../components/file-viewer";
-import { saveApiFile } from "../../lib/download";
+import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { formatDate, formatRelative } from "../../lib/labels";
 import { hasAnyAuthority } from "../../lib/permissions";
 import { reviewStateLabels, reviewStateTones } from "../kyc/kyc-labels";
@@ -35,6 +35,7 @@ const STANDS: Record<KycRequirement["stands"], { label: string; tone: "info" | "
  * goes to Compliance, who approve or reject it from the KYC review queue's All clients tab.
  */
 export function ClientDocumentsTab({ clientId }: { clientId: string }) {
+  const protect = useProtectFile();
   const user = useStaffUser();
   const queryClient = useQueryClient();
   const file = useGetClientKycFile<ClientKycFile, ApiError>(clientId);
@@ -55,7 +56,7 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
   const asLine = (one: KycRequirement): PaperLine => ({
     kind: one.kind ?? null, title: one.kindTitle, required: !one.exceptional, files: [], instructions: null, dueOn: null,
     requested: false, expiryRequired: false, multipleFiles: false, paperId: one.paperId, section: null, serial: null, uploads: true,
-    serialLabel: null,
+    serialLabel: null, afterOnboarding: false,
   } as PaperLine);
   const holder: HolderPapers = {
     customerId: data.customerId, name: data.clientName, primary: true, entity: data.clientType === "ENTITY",
@@ -112,7 +113,7 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
               <span className="ml-auto flex items-center gap-2">
                 {one.documentId && one.fileName && (
                   <button type="button" aria-label={`Download ${one.fileName}`} title="Download"
-                    onClick={() => void saveApiFile(api(getReadKycDocumentUrl(one.documentId as string)), one.fileName as string)}
+                    onClick={() => protect({ name: lockedPaperName(one.fileName as string), of: { customerId: clientId }, save: () => saveLockedUpload(api(getReadKycDocumentUrl(one.documentId as string)), one.fileName as string) })}
                     className="rounded p-1.5 text-ink-muted hover:bg-canvas hover:text-ink">
                     <Download aria-hidden="true" className="size-4" />
                   </button>
@@ -157,7 +158,7 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
       {uploading && (
         <AddDocumentDialog holder={holder} only={uploading.only} onClose={() => setUploading(null)} onDone={done} />
       )}
-      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} onClose={() => setViewing(null)} />}
+      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} of={{ customerId: clientId }} onClose={() => setViewing(null)} />}
     </section>
   );
 }

@@ -6,14 +6,16 @@ import {
   type KycCheck,
   type PaperLine,
 } from "@atomprive/api-client/backoffice";
-import { Button, SelectInput, cn } from "@atomprive/ui";
+import { Button, SelectInput, cn, useProtectFile } from "@atomprive/ui";
 import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, ClipboardList, Clock, Download, FileText, Landmark, RefreshCw, Send, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { FileViewer } from "../../components/file-viewer";
-import { saveApiFile } from "../../lib/download";
+import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { DecideDocument } from "./compliance-review";
 import { AddDocumentDialog, FileStatus, api } from "./prospect-documents";
+import { UploadFolderButton } from "./folder-upload";
 
 /**
  * The sections of the firm's entity sheet, in its order, each folded into one bar (24 Nov 2026). Since 24 Nov 2026 the
@@ -64,11 +66,8 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   })).filter((section) => section.rows.length > 0);
   return (
     <div className="mt-3 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-ink-muted">
-          Every row needs an approved file before Compliance can approve (System rows: marked OK). Rows marked{" "}
-          <span className="text-red-600">*</span> are needed before it can be sent.
-        </p>
+      {/* The line explaining the rows taken away (8 Dec 2026, the user: "remove this line"). */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length}</span>
       </div>
       {sections.map((section) => {
@@ -77,20 +76,35 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
         const said = section.rows.map((paper) => (paper.paperId ? byPaper.get(paper.paperId)?.availability : undefined));
         const marked = said.filter(Boolean).length;
         const done = said.every((one) => one === "OK" || one === "NOT_APPLICABLE");
-        const status = marked === 0 ? "NOT_STARTED" : done ? "COMPLETE" : "PENDING";
+        // Files uploaded and waiting to go to Compliance say so (4 Dec 2026), whatever the availability marks say.
+        const unsent = section.rows.some((paper) => paper.files.some((file) => !file.sentAt && file.reviewState === "AWAITING_REVIEW"));
+        const status = unsent ? "NOT_SENT" : marked === 0 ? "NOT_STARTED" : done ? "COMPLETE" : "PENDING";
         return (
           <section key={section.id} className="rounded-xl border border-line bg-white">
-            <button type="button" aria-expanded={shown} aria-controls={`kyc-${section.id}`}
-              onClick={() => setOpen((was) => ({ ...was, [section.id]: !shown }))}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left hover:bg-canvas">
-              <Icon aria-hidden="true" className="size-5 shrink-0 text-primary-600" />
-              <span className="text-base font-semibold">{section.title}</span>
-              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
-                {section.rows.length} {section.rows.length === 1 ? "item" : "items"}
-              </span>
-              <span className="ml-auto"><SectionStatus status={status} /></span>
-              <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 text-ink-muted transition-transform", shown && "rotate-180")} />
-            </button>
+            {/* The section's name opens and closes it; Upload folder sits beside the name (4 Dec 2026). */}
+            <div className="flex w-full flex-wrap items-center gap-3 rounded-xl px-4 py-2.5 hover:bg-canvas">
+              <button type="button" aria-expanded={shown} aria-controls={`kyc-${section.id}`}
+                onClick={() => setOpen((was) => ({ ...was, [section.id]: !shown }))}
+                className="flex items-center gap-3 py-1 text-left">
+                <Icon aria-hidden="true" className="size-5 shrink-0 text-primary-600" />
+                <span className="text-base font-semibold">{section.title}</span>
+                <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
+                  {section.rows.length} {section.rows.length === 1 ? "item" : "items"}
+                </span>
+              </button>
+              {editable && (
+                <UploadFolderButton holder={holder} rows={section.rows} sectionTitle={section.title}
+                  sectionTitleOf={(id) => SECTIONS.find((one) => one.id === (id ?? "OTHER"))?.title ?? "another section"}
+                  onDone={() => onChanged()} />
+              )}
+              <button type="button" aria-expanded={shown} aria-controls={`kyc-${section.id}`}
+                aria-label={shown ? `Close ${section.title}` : `Open ${section.title}`}
+                onClick={() => setOpen((was) => ({ ...was, [section.id]: !shown }))}
+                className="ml-auto flex flex-1 items-center justify-end gap-3 self-stretch">
+                <SectionStatus status={status} />
+                <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 text-ink-muted transition-transform", shown && "rotate-180")} />
+              </button>
+            </div>
             {shown && (
               <ul id={`kyc-${section.id}`} className="divide-y divide-line border-t border-line px-4">
                 {section.rows.map((paper, i) => {
@@ -99,7 +113,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
                     <Item key={key} prospectId={prospectId} paper={paper} index={i + 1}
                       check={paper.paperId ? byPaper.get(paper.paperId) : undefined} editable={editable}
                       mayDecide={mayDecide} sending={sending} onSend={onSend} onChanged={onChanged}
-                      onUpload={() => setUploading(paper)} withFiles={section.id !== "SYSTEM"}
+                      onUpload={() => setUploading(paper)} withFiles={paper.uploads}
                       opened={openItem === key} onToggle={() => setOpenItem((was) => (was === key ? null : key))} />
                   );
                 })}
@@ -117,7 +131,10 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
 }
 
 /** A section's state, read from its rows' availability (24 Nov 2026): none marked, some open, or every row OK or not applicable. */
-function SectionStatus({ status }: { status: "NOT_STARTED" | "PENDING" | "COMPLETE" }) {
+function SectionStatus({ status }: { status: "NOT_STARTED" | "NOT_SENT" | "PENDING" | "COMPLETE" }) {
+  if (status === "NOT_SENT") {
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-ink-soft"><Send aria-hidden="true" className="size-4" />Not sent yet</span>;
+  }
   if (status === "COMPLETE") {
     return <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><CircleCheck aria-hidden="true" className="size-5 fill-emerald-600 text-white" />Complete</span>;
   }
@@ -146,13 +163,16 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   opened: boolean;
   onToggle: () => void;
 }) {
+  const protect = useProtectFile();
   const [remark, setRemark] = useState(check?.remark ?? "");
   const [problem, setProblem] = useState<string>();
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
   useEffect(() => setRemark(check?.remark ?? ""), [check?.remark]);
   const held = paper.files.some((file) => file.reviewState !== "REJECTED");
   const mayAddMore = paper.multipleFiles || !held;
-  const mayUpload = editable && withFiles && paper.uploads && mayAddMore;
+  // No uploading on the Admin desk (8 Dec 2026, the user: "yeh option bhi hta do na fr desk me c"), as Upload folder.
+  const admin = useStaffUser().activeRole === "ADMIN";
+  const mayUpload = editable && withFiles && paper.uploads && mayAddMore && !admin;
   const unsent = paper.files.filter((file) => editable && !file.sentAt && file.reviewState === "AWAITING_REVIEW");
   const latest = paper.files[paper.files.length - 1];
   const availability = check?.availability ?? null;
@@ -182,9 +202,8 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
             {paper.title}{paper.required && <span className="text-red-600"> *</span>}
           </span>
         </button>
-        {/* Asked once the client is onboarded, not of a prospect (26 Nov 2026): listed, not counted by Approve everything.
-            Read off the line until the API client is next generated. */}
-        {(paper as { afterOnboarding?: boolean }).afterOnboarding && (
+        {/* Asked once the client is onboarded, not of a prospect (26 Nov 2026): listed, not counted by Approve everything. */}
+        {paper.afterOnboarding && (
           <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-2xs font-bold text-primary-700">
             After onboarding · not needed now
           </span>
@@ -269,7 +288,7 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
                           <DecideDocument prospectId={prospectId} documentId={file.id} fileName={file.fileName} />
                         )}
                         <button type="button" aria-label={`Download ${file.fileName}`} title="Download"
-                          onClick={() => void saveApiFile(api(getReadKycDocumentUrl(file.id)), file.fileName)}
+                          onClick={() => protect({ name: lockedPaperName(file.fileName), of: { prospectId }, save: () => saveLockedUpload(api(getReadKycDocumentUrl(file.id)), file.fileName) })}
                           className="rounded p-1 text-ink-muted hover:bg-canvas hover:text-ink">
                           <Download aria-hidden="true" className="size-4" />
                         </button>
@@ -299,7 +318,7 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
           )}
         </div>
       )}
-      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} onClose={() => setViewing(null)} />}
+      {viewing && <FileViewer url={viewing.url} fileName={viewing.fileName} of={{ prospectId }} onClose={() => setViewing(null)} />}
     </li>
   );
 }

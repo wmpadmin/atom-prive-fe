@@ -2,19 +2,21 @@ import { ApiError } from "@atomprive/api-client";
 import {
   exportStaffUser,
   getGetStaffUserQueryKey,
+  getListExportUrl,
   useGetStaffUser,
   useForStaff,
   useResetStaffUserAuthenticator,
   type StaffDeclarations,
   type StaffUserDetail,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Badge, Button, cn, Pagination, StaffAvatar } from "@atomprive/ui";
+import { Alert, Badge, Button, cn, Pagination, StaffAvatar, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Download, FileText, PencilLine, Search } from "lucide-react";
+import { ChevronLeft, FileText, PencilLine, Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
-import { downloadTextFile } from "../../lib/download";
+import { parseCsv } from "../../lib/csv";
+import { saveLockedPost } from "../../lib/download";
 import { PAGE_SIZES } from "../../lib/page-sizes";
 import { PagedFooter } from "../../lib/paged-rows";
 import { usePagedRows } from "../../lib/paged-rows";
@@ -22,11 +24,13 @@ import { deskLabel, formatDateTime, formatRelative, statusLabels } from "../../l
 import { countryName } from "../../lib/countries";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
 import { ConfirmDialog } from "../config/confirm-dialog";
+import { clip } from "../layout/report";
 import { DeclarationsProgress, DeclarationsTable } from "../staff-declarations/declarations-table";
 import { DeactivateUserDialog } from "./deactivate-user-dialog";
 import { EditStaffDialog } from "./edit-staff-dialog";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { StaffSessions } from "./staff-sessions";
+import { ReportMenu } from "../layout/report";
 
 type Notice = { tone: "success" | "danger"; message: string };
 type Tab = "overview" | "declarations" | "documents" | "security" | "sessions" | "activity";
@@ -56,7 +60,7 @@ export function UserDetailPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [dialog, setDialog] = useState<"edit" | "reset" | "reset-authenticator" | "deactivate" | null>(null);
   const [notice, setNotice] = useState<Notice>();
-  const [exporting, setExporting] = useState(false);
+  const protect = useProtectFile();
   const resetAuthenticator = useResetStaffUserAuthenticator<ApiError>({
     mutation: {
       onSuccess: () => {
@@ -81,18 +85,27 @@ export function UserDetailPage() {
   const isSelf = user.id === currentUser.id;
   const deactivated = user.status === "DEACTIVATED";
 
-  async function exportProfile() {
-    setExporting(true);
+  // An Excel workbook locked with the firm password, where it was a CSV, which can't carry one (3 and 4 Dec 2026):
+  // the same lines the profile's export gives, laid out by the API.
+  function exportProfile() {
     setNotice(undefined);
-    try {
-      const csv = await exportStaffUser(user.id);
-      const name = user.fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      downloadTextFile(`staff-${name}-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
-    } catch (caught) {
-      setNotice({ tone: "danger", message: caught instanceof ApiError ? caught.message : "Couldn't export. Try again." });
-    } finally {
-      setExporting(false);
-    }
+    const name = user.fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const file = `staff-${name}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    protect({
+      name: file,
+      save: async () => {
+        const [head = [], ...rows] = parseCsv(await exportStaffUser(user.id)).filter((row) => row.some((cell) => cell.trim()));
+        const width = Math.min(head.length, 30);
+        await saveLockedPost(getListExportUrl(), {
+          tab: clip(`Staff — ${user.fullName}`, 80), about: [],
+          sheets: [{
+            name: clip(user.fullName, 80),
+            columns: head.slice(0, width).map((label, at) => ({ label: clip(label || `Column ${at + 1}`, 120), kind: "TEXT" as const })),
+            rows: rows.map((cells) => ({ cells: head.slice(0, width).map((_, at) => clip(cells[at] ?? "", 500)), level: 0, strong: false })),
+          }],
+        }, file);
+      },
+    });
   }
 
   return (
@@ -117,10 +130,8 @@ export function UserDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => void exportProfile()} disabled={exporting}>
-            <Download aria-hidden="true" />
-            {exporting ? "Exporting…" : "Export"}
-          </Button>
+          <ReportMenu excelOnly busy={null} problem={null}
+            onPick={() => exportProfile()} />
           {!deactivated && (
             <Button
               variant="danger-soft"

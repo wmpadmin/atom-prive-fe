@@ -18,7 +18,7 @@ import { formatDate } from "../../lib/labels";
 import { hasAuthority } from "../../lib/permissions";
 import { AssignOperationsDialog, type ToAssignOps } from "../clients/assign-operations-dialog";
 import { operationsNotice, useOperationsAssigned } from "../clients/operations-assignments";
-import { StaffStack } from "../clients/staff-stack";
+import { StaffStack, StaffWithName } from "../clients/staff-stack";
 import { ListReportButton, saidFilters } from "../layout/list-report";
 import { everyPage, toCsv } from "../layout/list-rows";
 import { ProspectForm } from "./prospect-form";
@@ -32,7 +32,9 @@ type Tab = "OPEN" | "COMPLIANCE" | "DRAFT" | "CONVERTED" | "LOST" | "ALL";
 
 const OPEN_ONES: ListProspectsStatusItem[] = ["NEW", "IN_DISCUSSION", "FOLLOW_UP", "QUALIFIED"];
 
-const EVERY_STATUS: ListProspectsStatusItem[] = ["DRAFT", ...OPEN_ONES, "CONVERTED", "LOST"];
+// Every prospect still a prospect (4 Dec 2026, the user: hide the converted ones): a converted one is a client, on All
+// clients; its record stays on the Converted tab.
+const EVERY_STATUS: ListProspectsStatusItem[] = ["DRAFT", ...OPEN_ONES, "LOST"];
 
 /**
  * Prospective clients: people the firm hopes will become clients, with a few basic details, followed up until
@@ -63,6 +65,9 @@ const HIDDEN_AT_FIRST: ColumnId[] = ["type", "source", "documents", "compliance"
 export function ProspectiveClientsPage() {
   const user = useStaffUser();
   const mayAdd = hasAuthority(user, "PROSPECTIVE_CLIENTS:CHANGE") || hasAuthority(user, "PROSPECTIVE_CLIENTS:OWN_CLIENTS");
+  // Only a relationship manager or Operations add a prospect (23 Nov 2026, held by the server); the button shows on
+  // those two desks alone, not to the Admin, who oversees (4 Dec 2026).
+  const mayCreate = mayAdd && (user.activeRole === "ADVISOR" || user.activeRole === "OPERATIONS");
   const onlyMine = !hasAuthority(user, "PROSPECTIVE_CLIENTS:CHANGE");
 
   const [params] = useSearchParams();
@@ -81,7 +86,9 @@ export function ProspectiveClientsPage() {
     const asked = params.get("status");
     return asked === "CONVERTED" || asked === "LOST" || asked === "DRAFT" ? asked
       : asked === "COMPLIANCE" ? "COMPLIANCE"
-      : !asked && compliance ? "ALL"
+      // The Admin oversees every prospect (4 Dec 2026, the user: "admin should be able to see all ... and their
+      // status"): they start on All, not on what waits for Compliance.
+      : !asked && (compliance || user.activeRole === "ADMIN") ? "ALL"
       : !asked && checks ? "COMPLIANCE" : "OPEN";
   });
   const [page, setPage] = useState(0);
@@ -117,12 +124,12 @@ export function ProspectiveClientsPage() {
 
   // A prospect opens on a page of its own (22 Nov 2026); the list's own address goes with it so Back returns here.
   const navigate = useNavigate();
-  const open = (id: string | null) => {
+  const open = (id: string | null, added?: "ADDED" | "DRAFT") => {
     if (!id) return;
     const kept = new URLSearchParams(params);
     kept.delete("open");
     const list = kept.toString();
-    void navigate(`/prospective-clients/${id}`, { state: { list: list ? `?${list}` : "" } });
+    void navigate(`/prospective-clients/${id}`, { state: { list: list ? `?${list}` : "", ...(added ? { added } : {}) } });
   };
   // A link from before the page (?open=…) still lands on the prospect.
   useEffect(() => {
@@ -177,7 +184,7 @@ export function ProspectiveClientsPage() {
           </label>
         }
         // Beside the search box, as Start onboarding is on All clients: it is the work, not a way of reading it.
-        action={mayAdd ? <Button onClick={() => setForm({ editing: null })}>Add Prospective Client</Button> : undefined}
+        action={mayCreate ? <Button onClick={() => setForm({ editing: null })}>Add Prospective Client</Button> : undefined}
         filters={
           <>
             <div role="tablist" aria-label="Which prospects" className="flex rounded-lg border border-line p-0.5 text-sm font-semibold">
@@ -269,7 +276,7 @@ export function ProspectiveClientsPage() {
         loading={prospects.isLoading}
         empty={rows.length > 0 ? undefined : filtered
           ? "No prospect matches what you searched for."
-          : "No prospective clients yet. Add one with Add Prospective Client."}
+          : (mayCreate ? "No prospective clients yet. Add one with Add Prospective Client." : "No prospective clients yet.")}
         page={page}
         size={size}
         total={prospects.data?.total ?? 0}
@@ -319,7 +326,7 @@ export function ProspectiveClientsPage() {
             )}
             {show("operations") && (
               <td className="px-4 py-3">
-                <StaffStack people={operationsOn(row.id)} desk="Operations people"
+                <StaffWithName people={operationsOn(row.id)} desk="Operations people"
                   empty={{ label: "Not assigned", title: "No Operations person yet" }} />
               </td>
             )}
@@ -400,8 +407,9 @@ export function ProspectiveClientsPage() {
           me={user.id}
           onClose={() => setForm(null)}
           onSaved={(saved) => {
+            const added = form.editing ? undefined : saved.prospect.status === "DRAFT" ? "DRAFT" as const : "ADDED" as const;
             setForm(null);
-            open(saved.prospect.id);
+            open(saved.prospect.id, added);
           }}
         />
       )}
@@ -414,6 +422,7 @@ const COMPLIANCE_LABELS: Record<string, string> = {
   IN_REVIEW: "In review",
   MORE_DOCUMENTS: "Documents asked",
   REJECTED: "Rejected",
+  ADMIN_REVIEW: "Admin sign-off",
   APPROVED: "Approved",
 };
 

@@ -1,7 +1,7 @@
 import type { ExportColumn, ExportColumnKind, ExportRow, ExportSheet } from "@atomprive/api-client/backoffice";
 import { getExportClientOverviewUrl } from "@atomprive/api-client/backoffice";
 import { createContext, useContext, useEffect } from "react";
-import { saveApiPost } from "../../lib/download";
+import { saveLockedPost } from "../../lib/download";
 
 /**
  * Exporting a client's screen to Excel.
@@ -70,11 +70,15 @@ export function useExportSheet(build: Builder) {
   }, [registry, slot]);
 }
 
-/** Downloads the chosen sheets as one workbook. */
-export function downloadWorkbook(customerId: string, client: string, tab: string, about: string[], sheets: ExportSheet[]) {
+/** What a client's workbook is saved as: whose, which screen, which day. */
+export function workbookName(client: string, tab: string) {
   const day = new Date().toISOString().slice(0, 10);
-  const filename = `${client} — ${tab} — ${day}.xlsx`.replace(/[\\/:*?"<>|]/g, " ");
-  return saveApiPost(getExportClientOverviewUrl(customerId), { tab, about, sheets }, filename);
+  return `${client} — ${tab} — ${day}.xlsx`.replace(/[\\/:*?"<>|]/g, " ");
+}
+
+/** Downloads the chosen sheets as one workbook, locked with the client's own password (3 and 4 Dec 2026). */
+export function downloadWorkbook(customerId: string, filename: string, tab: string, about: string[], sheets: ExportSheet[]) {
+  return saveLockedPost(getExportClientOverviewUrl(customerId), { tab, about, sheets }, filename);
 }
 
 /** A column, by what it holds. */

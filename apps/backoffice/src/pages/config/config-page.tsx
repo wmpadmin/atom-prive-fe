@@ -15,6 +15,7 @@ import { ListReportButton } from "../layout/list-report";
 import { AssetClassesTab } from "./asset-classes-tab";
 import { BanksTab } from "./banks-tab";
 import { AgreementTemplatesTab } from "./agreement-templates-tab";
+import { DownloadPasswordTab } from "./download-password-tab";
 import { EmailTemplatesTab } from "./email-templates-tab";
 import { FieldMappingTab } from "./field-mapping-tab";
 import { FxRatesTab } from "./fx-rates-tab";
@@ -28,6 +29,8 @@ const tabs = [
   { id: "lists", title: "Product & relationship types", subtitle: "The firm's own short lists" },
   { id: "templates", title: "Email templates", subtitle: "Subject, body, versions" },
   { id: "agreements", title: "Agreement templates", subtitle: "Wording or file, versions" },
+  // The firm password for downloads that belong to no single client (4 Dec 2026).
+  { id: "download-password", title: "Download password", subtitle: "Firm-wide files" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -78,7 +81,7 @@ export function ConfigPage() {
         <div className="min-w-0">
           <h1 className="text-[1.625rem] font-bold">Config &amp; reference data</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Banks, field mapping, off-boarding approvals, FX rates, email and agreement templates. Every change here is written to the
+            Banks, field mapping, off-boarding approvals, FX rates, email and agreement templates, the download password. Every change here is written to the
             audit log with your name and timestamp.
           </p>
         </div>
@@ -147,6 +150,7 @@ export function ConfigPage() {
           <EmailTemplatesTab creating={creatingTemplate} onCreatingChange={setCreatingTemplate} />
         )}
         {active === "agreements" && <AgreementTemplatesTab />}
+        {active === "download-password" && <DownloadPasswordTab />}
       </div>
     </div>
   );

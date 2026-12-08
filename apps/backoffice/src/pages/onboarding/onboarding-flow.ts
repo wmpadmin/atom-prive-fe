@@ -134,6 +134,36 @@ export function buildFlow(application: FormApplication, steps: ReviewStep[], { a
   return [...flow, ...finish];
 }
 
+/** One part of the form: a client, a questionnaire, a self-certification, the signing authority or Review. */
+export interface FormPart {
+  group: string;
+  /** The part's first step, which a click on the part opens. */
+  first: FlowStep;
+  complete: boolean;
+  /** How many of its steps still need something. */
+  toFill: number;
+}
+
+/**
+ * Every part of the form, in the order the form asks them, for the row along the top of the pop-up (4 Dec 2026, the
+ * client: "all steps should be open from the start, not locked in sequence"). A question between parts belongs to
+ * none of them. Review & submit is never complete and has nothing of its own to fill.
+ */
+export function formParts(flow: FlowStep[]): FormPart[] {
+  const parts: FormPart[] = [];
+  for (const step of flow) {
+    if (step.question) continue;
+    let part = parts.find((one) => one.group === step.group);
+    if (!part) {
+      part = { group: step.group, first: step, complete: true, toFill: 0 };
+      parts.push(part);
+    }
+    part.complete &&= step.complete;
+    if (!step.complete && step.fields.length > 0) part.toFill += 1;
+  }
+  return parts;
+}
+
 /**
  * Where a saved draft opens: the first screen of the part still missing something, except that a draft whose clients
  * are done and whose risk questionnaire isn't started opens on the question after the last client, still to be answered.
