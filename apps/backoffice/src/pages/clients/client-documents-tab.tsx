@@ -19,6 +19,8 @@ import { formatDate, formatRelative } from "../../lib/labels";
 import { hasAnyAuthority } from "../../lib/permissions";
 import { reviewStateLabels, reviewStateTones } from "../kyc/kyc-labels";
 import { AddDocumentDialog, api } from "../prospects/prospect-documents";
+import { useWealthAndAgreement } from "../prospects/wealth-and-agreement";
+import { WealthAndAgreementLines } from "../prospects/wealth-and-agreement-section";
 
 const STANDS: Record<KycRequirement["stands"], { label: string; tone: "info" | "warning" | "success" | "danger" | "neutral" }> = {
   NOT_SENT: { label: "Still needed", tone: "neutral" },
@@ -43,6 +45,10 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
     "UPLOAD_CLIENT_DOCUMENTS:ASSIGNED");
   const [uploading, setUploading] = useState<{ only?: PaperLine } | null>(null);
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
+  // The wealth sheet and the agreement with their papers (8 Dec 2026), from the prospect they came from; read by shape
+  // until the API client is next generated, and left out where there is none or the reader may not open them.
+  const cameFrom = (file.data as { onboardedFrom?: string | null } | undefined)?.onboardedFrom ?? null;
+  const extra = useWealthAndAgreement(cameFrom);
 
   if (file.isError) return <Alert tone="danger">{file.error.message}</Alert>;
   if (!file.data) return <p className="text-sm text-ink-muted">Loading the documents…</p>;
@@ -51,6 +57,11 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
   // Papers on file that are not the current copy of a checklist line: a new copy waiting on Compliance, an extra paper.
   const others = data.documents.filter((one) => !listed.has(one.id));
   const expired = data.checklist.filter((one) => one.stands === "EXPIRED");
+  // The holder the account is in the name of, or one holding alone: their wealth sheet is the main holder's.
+  const sharing = (data as { holders?: { customerId: string; name: string; primary: boolean }[] }).holders ?? [];
+  const primaryHolder = sharing.length === 0 || sharing.some((one) => one.customerId === data.customerId && one.primary);
+  // The files are the account's, named after the holder it is in the name of, as on the prospect's tabs.
+  const accountName = sharing.find((one) => one.primary)?.name ?? data.clientName;
 
   // The upload box takes the prospect's shape of a person and their papers; a client's checklist is put in it.
   const asLine = (one: KycRequirement): PaperLine => ({
@@ -151,6 +162,10 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
         ))}
         {data.checklist.length === 0 && others.length === 0 && (
           <li className="py-8 text-center text-sm text-ink-muted">No KYC paper is on this client&apos;s file yet.</li>
+        )}
+        {extra && cameFrom && (
+          <WealthAndAgreementLines prospectId={cameFrom} name={accountName} entity={data.clientType === "ENTITY"}
+            holder={{ customerId: data.customerId, primary: primaryHolder }} wealth={extra.wealth} agreement={extra.agreement} />
         )}
       </ul>
       <p className="text-xs text-ink-muted">Click a file name to view it here. Compliance approve or reject new copies from KYC review queue › All clients.</p>

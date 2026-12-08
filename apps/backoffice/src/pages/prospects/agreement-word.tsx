@@ -9,21 +9,17 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn, useProtectFile } from "@atomprive/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { renderAsync } from "docx-preview";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { saveLockedPaper } from "../../lib/download";
 import { formatDateTime } from "../../lib/labels";
 import { hasAnyAuthority } from "../../lib/permissions";
-import { holderName, namedControllers, toForm, type FormApplication } from "../onboarding/application";
+import { toForm, type FormApplication } from "../onboarding/application";
 import { useLockedPaper } from "../onboarding/locked-paper";
 import { CertEditProvider, OnboardingPdf, SelfCertificationPages } from "../onboarding/onboarding-print";
-import { bannered, editable, filled, numbered, prepared, withoutEmptyPages, type AgreementValues } from "./agreement-docx";
-import entityFile from "./agreement-files/Investment_Advisory_Agreement_Entity.docx?url";
-import individualFile from "./agreement-files/Investment_Advisory_Agreement_Individual.docx?url";
-// Word's own drawing of the Schedule 6 risk-profile matrix, an EMF in the file that no browser can show (25 Nov 2026).
-import riskMatrix from "./agreement-files/risk-profile-matrix.png?url";
+import { filled, type AgreementValues } from "./agreement-docx";
+import { certChips, drawAgreement } from "./agreement-download";
 import "./agreement-word.css";
 
 /**
@@ -114,25 +110,11 @@ export function AgreementWord({ prospectId, entity, signed }: { prospectId: stri
     setDrawing("loading");
     void (async () => {
       try {
-        const file = await (await fetch(kind === "ENTITY" ? entityFile : individualFile)).blob();
-        if (cancelled) return;
-        original.current = file;
-        const matrix = await (await fetch(riskMatrix)).blob();
-        if (cancelled) return;
-        const ready = await prepared(file, { "image2.emf": matrix });
-        if (cancelled) return;
-        root.innerHTML = "";
-        // Pages break only where the file itself breaks them. Word's record of where its own pages last ended is not
-        // followed: the viewer cut a clause in two there and numbered the second half again. The footer's page
-        // number is not drawn either, since these pages are not Word's: Download Word has them as Word lays them out.
-        await renderAsync(ready.file, root, undefined, {
-          inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: false, renderFooters: false,
-        });
-        if (cancelled) return;
-        numbered(root, ready.labels);
-        bannered(root);
-        withoutEmptyPages(root);
-        setCount(editable(root, ready.start, values.current, mayChange, (key, value) => keep.current(key, value)));
+        const drawn = await drawAgreement(root, kind === "ENTITY", values.current, mayChange,
+          (key, value) => keep.current(key, value), () => cancelled);
+        if (!drawn) return;
+        original.current = drawn.original;
+        setCount(drawn.count);
         setDrawing("ready");
       } catch {
         if (!cancelled) setDrawing("failed");
@@ -263,15 +245,7 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
     },
   } : null), [mayEdit, draft]);
 
-  const chips = useMemo(() => {
-    if (!application) return [];
-    if (application.clientType === "ENTITY") {
-      const form = application.entity.selfCertification;
-      return [`${application.entity.legalName || name} (entity)`,
-        ...namedControllers(form).map((place) => `Controlling person · ${form.controllingPersons[place]!.fullName!.trim()}`)];
-    }
-    return application.holders.flatMap((holder, index) => (index === 0 || !holder.details.skipped ? [holderName(holder, index)] : []));
-  }, [application, name]);
+  const chips = useMemo(() => (application ? certChips(application, name) : []), [application, name]);
 
   function go(at: number) {
     setShown(at);

@@ -20,6 +20,8 @@ import { saveLockedFile } from "../../lib/download";
 import { formatDate } from "../../lib/labels";
 import { WealthGrid, WealthText, type SaveRegister } from "./wealth-grid";
 import { ReportMenu } from "../layout/report";
+import { approvedOf, decisionOf, sentAtOf, standsOf } from "./wealth-stands";
+export type { WealthDecision } from "./wealth-stands";
 
 const usd = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const api = (url: string) => `/api${url.replace("/api", "")}`;
@@ -53,26 +55,6 @@ export function ProspectWealth({ prospectId, prospectName, mayChange }: { prospe
     </div>
   );
 }
-
-/** When a holder's table last went to Compliance (8 Dec 2026). Read by shape until the API client is next generated. */
-const sentAtOf = (holder: WealthView["holders"][number]) => (holder as { sentAt?: string | null }).sentAt ?? null;
-
-/** Compliance's decision on a holder's table since it was last sent (8 Dec 2026). Read by shape, as above. */
-export type WealthDecision = { decision?: "APPROVED" | "REJECTED" | null; decidedAt?: string | null; decidedBy?: string | null; reason?: string | null };
-const decisionOf = (holder: WealthView["holders"][number]) => holder as WealthView["holders"][number] & WealthDecision;
-
-/** Where one holder's table stands (8 Dec 2026), for their tab and the send. */
-function standsOf(holder: WealthView["holders"][number], approved: boolean): { label: string; tone: string } {
-  const decided = decisionOf(holder).decision;
-  if (approved || decided === "APPROVED") return { label: "Approved", tone: "bg-emerald-50 text-emerald-700" };
-  if (decided === "REJECTED") return { label: "Rejected", tone: "bg-red-50 text-red-700" };
-  if (sentAtOf(holder)) return { label: "With Compliance", tone: "bg-primary-50 text-primary-700" };
-  return { label: holder.periods.length > 0 ? "Not sent" : "Not filled", tone: "bg-amber-50 text-amber-800" };
-}
-
-/** Compliance have approved the tables: the agreement stages and the Admin's sign-off. */
-const approvedOf = (view: WealthView) =>
-  view.stage === "AGREEMENT_PENDING" || view.stage === "ONBOARDED" || (view.stage as string) === "ADMIN_REVIEW";
 
 /** One tab per holder (8 Dec 2026), as on Documents: name, main or joint holder, where their own table stands. */
 function WealthHolderTabs({ view, chosen, onChoose }: {

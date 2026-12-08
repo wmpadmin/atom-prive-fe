@@ -8,7 +8,7 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Button, SelectInput, cn, useProtectFile } from "@atomprive/ui";
 import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, ClipboardList, Clock, Download, FileText, Landmark, RefreshCw, Send, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { FileViewer } from "../../components/file-viewer";
@@ -16,6 +16,7 @@ import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { DecideDocument } from "./compliance-review";
 import { AddDocumentDialog, FileStatus, api } from "./prospect-documents";
 import { UploadFolderButton } from "./folder-upload";
+import { paperDone, sectionState, type SectionStatus as Status } from "./section-status";
 
 /**
  * The sections of the firm's entity sheet, in its order, each folded into one bar (24 Nov 2026). Since 24 Nov 2026 the
@@ -43,7 +44,7 @@ const AVAILABILITY: { id: string; label: string }[] = [
  * cover, its availability and a remark, and its files: uploaded on the row, sent to Compliance from the row, approved or
  * rejected there by Compliance. The System rows are the firm's own checks: marked, not uploaded.
  */
-export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, sending, onSend, onChanged }: {
+export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, sending, onSend, onChanged, extra }: {
   prospectId: string;
   holder: HolderPapers;
   checks: KycCheck[];
@@ -52,6 +53,8 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   sending: string | null;
   onSend: (documentId: string) => void;
   onChanged: (next?: DocumentsView) => void;
+  /** One more section after the firm's (8 Dec 2026): the wealth sheet and the agreement, counted with them. */
+  extra?: ReactNode;
 }) {
   const [uploading, setUploading] = useState<PaperLine | null>(null);
   const byPaper = new Map(checks.map((one) => [one.paperId, one]));
@@ -68,17 +71,14 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
     <div className="mt-3 space-y-3">
       {/* The line explaining the rows taken away (8 Dec 2026, the user: "remove this line"). */}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length}</span>
+        <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length + (extra ? 1 : 0)}</span>
       </div>
       {sections.map((section) => {
         const Icon = section.icon;
         const shown = Boolean(open[section.id]);
-        const said = section.rows.map((paper) => (paper.paperId ? byPaper.get(paper.paperId)?.availability : undefined));
-        const marked = said.filter(Boolean).length;
-        const done = said.every((one) => one === "OK" || one === "NOT_APPLICABLE");
-        // Files uploaded and waiting to go to Compliance say so (4 Dec 2026), whatever the availability marks say.
-        const unsent = section.rows.some((paper) => paper.files.some((file) => !file.sentAt && file.reviewState === "AWAITING_REVIEW"));
-        const status = unsent ? "NOT_SENT" : marked === 0 ? "NOT_STARTED" : done ? "COMPLETE" : "PENDING";
+        // Read from the papers, as Approve everything counts them (8 Dec 2026), not from the availability marks alone.
+        const state = sectionState(section.rows,
+          (i) => { const id = section.rows[i].paperId; return id ? byPaper.get(id)?.availability : undefined; });
         return (
           <section key={section.id} className="rounded-xl border border-line bg-white">
             {/* The section's name opens and closes it; Upload folder sits beside the name (4 Dec 2026). */}
@@ -101,7 +101,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
                 aria-label={shown ? `Close ${section.title}` : `Open ${section.title}`}
                 onClick={() => setOpen((was) => ({ ...was, [section.id]: !shown }))}
                 className="ml-auto flex flex-1 items-center justify-end gap-3 self-stretch">
-                <SectionStatus status={status} />
+                <SectionStatus {...state} />
                 <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 text-ink-muted transition-transform", shown && "rotate-180")} />
               </button>
             </div>
@@ -122,6 +122,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
           </section>
         );
       })}
+      {extra}
       {uploading && (
         <AddDocumentDialog holder={holder} only={uploading} onClose={() => setUploading(null)}
           onDone={() => { setUploading(null); onChanged(); }} />
@@ -130,8 +131,8 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   );
 }
 
-/** A section's state, read from its rows' availability (24 Nov 2026): none marked, some open, or every row OK or not applicable. */
-function SectionStatus({ status }: { status: "NOT_STARTED" | "NOT_SENT" | "PENDING" | "COMPLETE" }) {
+/** A section's state (8 Dec 2026): a file not sent yet, every paper done, how many are done so far, or nothing started. */
+export function SectionStatus({ status, done, owed }: { status: Status; done: number; owed: number }) {
   if (status === "NOT_SENT") {
     return <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-ink-soft"><Send aria-hidden="true" className="size-4" />Not sent yet</span>;
   }
@@ -139,7 +140,7 @@ function SectionStatus({ status }: { status: "NOT_STARTED" | "NOT_SENT" | "PENDI
     return <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><CircleCheck aria-hidden="true" className="size-5 fill-emerald-600 text-white" />Complete</span>;
   }
   if (status === "PENDING") {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-700"><Clock aria-hidden="true" className="size-5 fill-amber-500 text-white" />Pending</span>;
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-700"><Clock aria-hidden="true" className="size-5 fill-amber-500 text-white" />Pending{owed > 0 && ` · ${done} of ${owed} approved`}</span>;
   }
   return <span className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted"><CircleMinus aria-hidden="true" className="size-5" />Not started</span>;
 }
@@ -176,8 +177,8 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   const unsent = paper.files.filter((file) => editable && !file.sentAt && file.reviewState === "AWAITING_REVIEW");
   const latest = paper.files[paper.files.length - 1];
   const availability = check?.availability ?? null;
-  const done = availability === "NOT_APPLICABLE" || paper.files.some((file) => file.reviewState === "APPROVED")
-    || (!withFiles && availability === "OK");
+  // The same rule as its section and Approve everything (8 Dec 2026): Not applicable no longer ticks a paper with no file.
+  const done = paperDone(paper, availability);
   const started = paper.files.length > 0 || availability != null;
   async function mark(next: string | null, nextRemark: string) {
     if (!paper.paperId) return;
