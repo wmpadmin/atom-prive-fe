@@ -137,6 +137,15 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   const afterSave = (detail: ProspectDetail) => {
     void queryClient.invalidateQueries({ queryKey: getListProspectsQueryKey().slice(0, 1) });
     void queryClient.invalidateQueries({ queryKey: getGetClientManagementOverviewQueryKey() });
+    if (editing) {
+      // A changed name reaches the Documents and Wealth tabs and the onboarding form at once (8 Dec 2026).
+      const own = `/api/backoffice/prospects/${detail.prospect.id}/`;
+      void queryClient.invalidateQueries({ predicate: (query) => {
+        const key = query.queryKey[0];
+        return typeof key === "string" && (key.startsWith(own) || key.startsWith("/api/backoffice/onboarding/")
+          || key.startsWith("/api/backoffice/kyc/"));
+      } });
+    }
     queryClient.setQueryData(getGetProspectQueryKey(detail.prospect.id), detail);
     if (closingAsDraft.current) onClose();
     else onSaved(detail);

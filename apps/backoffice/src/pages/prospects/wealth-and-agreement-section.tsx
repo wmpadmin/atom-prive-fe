@@ -1,4 +1,12 @@
-import { getDownloadProspectWealthUrl, type AgreementView, type WealthView } from "@atomprive/api-client/backoffice";
+import {
+  getDownloadProspectWealthUrl,
+  getGetProspectDocumentsQueryKey,
+  getGetProspectQueryKey,
+  getGetProspectWealthQueryKey,
+  type AgreementView,
+  type WealthView,
+} from "@atomprive/api-client/backoffice";
+import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, cn, useProtectFile } from "@atomprive/ui";
 import { ChevronDown, CircleCheck, CircleDashed, CircleX, Clock, Download, Eye, FileSpreadsheet, FileText, Signature } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -12,6 +20,7 @@ import { filledAgreement } from "./agreement-download";
 import { AgreementViewer, SelfCertificationViewer } from "./agreement-viewers";
 import { SectionStatus } from "./entity-checklist";
 import { api } from "./prospect-documents";
+import { UploadButton } from "./prospect-wealth";
 import { agreementRow, extraSection, useSelfCertification, wealthOf, wealthRow, type ExtraRow } from "./wealth-and-agreement";
 
 /**
@@ -20,22 +29,32 @@ import { agreementRow, extraSection, useSelfCertification, wealthOf, wealthRow, 
  * The agreement's row holds its two files, the agreement and the self-certification, each seen in a box or downloaded,
  * at any time (8 Dec 2026, the user: "i should be able to see and downlaod the agrement both self one and the other one").
  */
-export function WealthAndAgreementSection({ prospectId, name, entity, holder, wealth, agreement, agreementTab }: {
+export function WealthAndAgreementSection({ prospectId, name, entity, holder, wealth, agreement, agreementTab, mayFill }: {
   prospectId: string;
   /** The prospect's name, as the Wealth and Agreement tabs name their files. */
   name: string;
   entity: boolean;
   holder: { customerId: string; name: string; primary: boolean };
-  wealth: WealthView;
+  /** Null when the reader's role may not open the wealth sheet (8 Dec 2026, the permission matrix): no row for it. */
+  wealth: WealthView | null;
   agreement: AgreementView;
   /** Whether the reader has the Agreement tab: Compliance do not. */
   agreementTab: boolean;
+  /** Whether the reader may fill the wealth sheet in now: Upload filled template is on its row (8 Dec 2026). */
+  mayFill: boolean;
 }) {
   const files = useAgreementFiles(prospectId, name, entity);
+  const queryClient = useQueryClient();
+  const uploaded = (next: WealthView) => {
+    queryClient.setQueryData(getGetProspectWealthQueryKey(prospectId), next);
+    void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(prospectId) });
+    void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
+  };
+  const upload = mayFill && wealth?.mayFill && wealth.editable ? <UploadButton prospectId={prospectId} onSaved={uploaded} /> : null;
   const [shown, setShown] = useState(false);
   const [openRow, setOpenRow] = useState<"wealth" | "agreement" | null>(null);
-  const table = wealthOf(wealth, holder);
-  const sheet = table ? wealthRow(table, wealth) : null;
+  const table = wealth ? wealthOf(wealth, holder) : undefined;
+  const sheet = table && wealth ? wealthRow(table, wealth) : null;
   const signed = agreementRow(agreement);
   const rows: ExtraRow[] = sheet ? [sheet, signed] : [signed];
   const status = extraSection(rows);
@@ -60,8 +79,13 @@ export function WealthAndAgreementSection({ prospectId, name, entity, holder, we
               file={sheet.filled ? (
                 <FileLine icon={FileSpreadsheet} fileName={files.sheetName} chip={{ tone: sheet.tone, label: sheet.done ? "Approved" : sheet.label }}
                   said={[sheet.at && formatDate(sheet.at), sheet.reason && `“${sheet.reason}”`].filter(Boolean).join(" · ")}
-                  actions={<ReportMenu size="sm" excelOnly busy={null} problem={null} onPick={files.saveSheet} />} />
-              ) : <p className="text-sm text-ink-muted">Not filled in yet.</p>}
+                  actions={<>{upload}<ReportMenu size="sm" excelOnly busy={null} problem={null} onPick={files.saveSheet} /></>} />
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-ink-muted">Not filled in yet.</p>
+                  {upload}
+                </div>
+              )}
               tab={{ to: `/prospective-clients/${prospectId}?tab=wealth`, label: "Open the Wealth tab" }} />
           )}
           <Line index={sheet ? 2 : 1} title="Investment Advisory Agreement" whose="whole account"
@@ -211,12 +235,12 @@ export function WealthAndAgreementLines({ prospectId, name, entity, holder, weal
   name: string;
   entity: boolean;
   holder: { customerId: string; primary: boolean };
-  wealth: WealthView;
+  wealth: WealthView | null;
   agreement: AgreementView;
 }) {
   const files = useAgreementFiles(prospectId, name, entity);
-  const table = wealthOf(wealth, holder);
-  const sheet = table ? wealthRow(table, wealth) : null;
+  const table = wealth ? wealthOf(wealth, holder) : undefined;
+  const sheet = table && wealth ? wealthRow(table, wealth) : null;
   const signed = agreementRow(agreement);
   const toneOf = (row: ExtraRow) => (row.done ? "success" : row.label === "Rejected" ? "danger"
     : row.label === "With Compliance" ? "warning" : "neutral") as "success" | "danger" | "warning" | "neutral";

@@ -411,7 +411,14 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
     }
     const holder = application.holders[at];
     if (!holder) return null;
-    return <Step index={at} holder={holder} onChange={(patch: Partial<FormHolder>) => changeHolder(at, patch)} field={field} />;
+    // A joint holder's address can be copied from the main holder's or another joint holder's (8 Dec 2026).
+    const others = part === "address" && at > 0
+      ? shown.filter((i) => i !== at && application.holders[i]).map((i) => ({
+        name: `${application.holders[i]?.fullName?.trim() || `Holder ${i + 1}`} (${i === 0 ? "main holder" : "joint holder"})`,
+        holder: application.holders[i]!,
+      }))
+      : undefined;
+    return <Step index={at} holder={holder} onChange={(patch: Partial<FormHolder>) => changeHolder(at, patch)} field={field} others={others} />;
   }
 
   // A risk questionnaire's steps carry whose it is beside the title.
