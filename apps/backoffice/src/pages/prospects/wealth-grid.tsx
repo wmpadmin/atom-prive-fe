@@ -15,8 +15,8 @@ import { countries, countryName } from "../../lib/countries";
 
 const usd = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-type Key = "fromYear" | "toYear" | "employmentDetails" | "country" | "turnover" | "marginPercent" | "salary"
-  | "increasePercent" | "expensePercent" | "equity" | "realEstate";
+type Key = "fromYear" | "toYear" | "employmentDetails" | "country" | "turnover" | "salary" | "expensePercent" | "equity"
+  | "realEstate";
 type Row = {
   id: string | null; key: string; values: Record<Key, string>; errors: Record<string, string>; saving: boolean;
   /** What the server last had for the row (sent, or read): a cell typed into since is kept when its copy comes back. */
@@ -24,7 +24,7 @@ type Row = {
 };
 
 const MONEY: Key[] = ["turnover", "salary", "equity", "realEstate"];
-const PERCENT: Key[] = ["marginPercent", "increasePercent", "expensePercent"];
+const PERCENT: Key[] = ["expensePercent"];
 
 function money(value: number) {
   return value === 0 ? "" : usd.format(value);
@@ -34,8 +34,8 @@ function rowOf(period: WealthPeriod): Row {
   const pct = (value: number) => (value === 0 ? "" : String(value));
   const values = {
     fromYear: String(period.fromYear), toYear: String(period.toYear), employmentDetails: period.employmentDetails ?? "",
-    country: period.country ?? "", turnover: money(period.turnover), marginPercent: pct(period.marginPercent),
-    salary: money(period.salary), increasePercent: pct(period.increasePercent), expensePercent: pct(period.expensePercent),
+    country: period.country ?? "", turnover: money(period.turnover), salary: money(period.salary),
+    expensePercent: pct(period.expensePercent),
     equity: money(period.equity), realEstate: money(period.realEstate),
   };
   return { id: period.id, key: period.id, errors: {}, saving: false, values, sent: values };
@@ -44,8 +44,8 @@ function rowOf(period: WealthPeriod): Row {
 let fresh = 0;
 const blank = (): Row => ({
   id: null, key: `new-${++fresh}`, errors: {}, saving: false, sent: null,
-  values: { fromYear: "", toYear: "", employmentDetails: "", country: "", turnover: "", marginPercent: "", salary: "",
-    increasePercent: "", expensePercent: "", equity: "", realEstate: "" },
+  values: { fromYear: "", toYear: "", employmentDetails: "", country: "", turnover: "", salary: "", expensePercent: "",
+    equity: "", realEstate: "" },
 });
 
 /**
@@ -136,8 +136,8 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
     const body = {
       holderId: holder.holderId, fromYear: num("fromYear"), toYear: num("toYear"),
       employmentDetails: v.employmentDetails.trim() || null, country: v.country || null,
-      salary: num("salary"), increasePercent: num("increasePercent"), turnover: num("turnover"),
-      marginPercent: num("marginPercent"), expensePercent: num("expensePercent"), equity: num("equity"), realEstate: num("realEstate"),
+      salary: num("salary"), turnover: num("turnover"), expensePercent: num("expensePercent"), equity: num("equity"),
+      realEstate: num("realEstate"),
     };
     setRows((was) => was.map((one) => (one.key === row.key ? { ...one, saving: true } : one)));
     try {
@@ -219,26 +219,24 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full min-w-[1180px] border-collapse">
+        <table className="w-full min-w-[1000px] border-collapse">
           <colgroup>
             <col className="w-16" /><col className="w-16" /><col className="w-12" /><col className="w-52" /><col className="w-40" />
-            <col className="w-32" /><col className="w-20" /><col className="w-32" /><col className="w-20" /><col className="w-28" />
-            <col className="w-32" /><col className="w-20" /><col className="w-28" /><col className="w-32" /><col className="w-32" />
-            <col className="w-28" />{editable && <col className="w-10" />}
+            <col className="w-32" /><col className="w-32" /><col className="w-32" /><col className="w-20" /><col className="w-28" />
+            <col className="w-32" /><col className="w-32" /><col className="w-28" />{editable && <col className="w-10" />}
           </colgroup>
           <thead>
             <tr className="bg-slate-100 text-center text-xs font-bold text-ink">
               <th scope="colgroup" colSpan={5} className="border border-line px-2 py-1.5">Particulars</th>
-              <th scope="colgroup" colSpan={5} className="border border-line px-2 py-1.5">Source of income</th>
+              <th scope="colgroup" colSpan={2} className="border border-line px-2 py-1.5">Source of income</th>
               <th scope="colgroup" colSpan={1} className="border border-line px-2 py-1.5">Earnings</th>
               <th scope="colgroup" colSpan={2} className="border border-line px-2 py-1.5">Expense</th>
               <th scope="colgroup" colSpan={3} className="border border-line px-2 py-1.5">Wealth accumulation</th>
               {editable && <th className="border border-line" />}
             </tr>
             <tr className="bg-slate-50 text-xs font-semibold text-ink-soft">
-              {(["From", "To", "Yrs", "Employment details", "Country", "Business turnover p.a.", "Profit margin", "Avg salary p.a.",
-                "% incr. a year", "Income p.a.", "Total earnings", "% expense", "Total expenses", "Total savings", "Equity / fixed income",
-                "Real estate"]).map((label) => (
+              {(["From", "To", "Yrs", "Employment details", "Country", "Business turnover p.a.", "Avg salary p.a.",
+                "Total earnings", "% expense", "Total expenses", "Total savings", "Equity / fixed income", "Real estate"]).map((label) => (
                 <th key={label} scope="col" className="border border-line px-2 py-1.5 text-center leading-tight">{label}</th>
               ))}
               {editable && <th scope="col" className="border border-line"><span className="sr-only">Remove</span></th>}
@@ -268,10 +266,7 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
                     </td>
                   ) : input(row, "country", "left")}
                   {input(row, "turnover")}
-                  {input(row, "marginPercent")}
                   {input(row, "salary")}
-                  {input(row, "increasePercent")}
-                  {worked(p?.incomePerYear)}
                   {worked(p?.earnings)}
                   {input(row, "expensePercent")}
                   {worked(p?.expenses)}
@@ -287,7 +282,7 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
                 </tr>,
                 Object.keys(row.errors).length > 0 && (
                   <tr key={`${row.key}-errors`}>
-                    <td colSpan={editable ? 17 : 16} className="border border-line bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                    <td colSpan={editable ? 14 : 13} className="border border-line bg-red-50 px-3 py-1.5 text-xs text-red-700">
                       {Object.values(row.errors).join(" ")}
                     </td>
                   </tr>
@@ -296,7 +291,7 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
             })}
             {editable && (
               <tr>
-                <td colSpan={17} className="border border-line p-0">
+                <td colSpan={14} className="border border-line p-0">
                   <button type="button" onClick={() => setRows((was) => [...was, blank()])}
                     className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-sm font-semibold text-primary-700 hover:bg-primary-50">
                     <Plus aria-hidden="true" className="size-4" />Add a row
@@ -305,12 +300,12 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
               </tr>
             )}
             {rows.length === 0 && !editable && (
-              <tr><td colSpan={16} className="border border-line px-3 py-6 text-center text-sm text-ink-muted">No periods yet for {holder.name}.</td></tr>
+              <tr><td colSpan={13} className="border border-line px-3 py-6 text-center text-sm text-ink-muted">No periods yet for {holder.name}.</td></tr>
             )}
             <tr className="bg-slate-100 text-sm font-bold">
               <td colSpan={2} className="border border-line px-2 py-2">Total</td>
               <td className="border border-line px-2 py-2 text-center tabular-nums">{t.years || ""}</td>
-              <td colSpan={7} className="border border-line" />
+              <td colSpan={4} className="border border-line" />
               <td className="border border-line px-2 py-2 text-right tabular-nums">{usd.format(t.earnings)}</td>
               <td className="border border-line" />
               <td className="border border-line px-2 py-2 text-right tabular-nums">{usd.format(t.expenses)}</td>
@@ -328,7 +323,7 @@ export function WealthGrid({ prospectId, holder, editable, onSaved, register }: 
 
 const LABELS: Record<Key, string> = {
   fromYear: "From", toYear: "To", employmentDetails: "Employment details", country: "Country", turnover: "Business turnover",
-  marginPercent: "Profit margin", salary: "Avg salary", increasePercent: "% increase a year", expensePercent: "% expense",
+  salary: "Avg salary", expensePercent: "% expense",
   equity: "Equity / fixed income", realEstate: "Real estate",
 };
 
