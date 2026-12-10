@@ -26,6 +26,8 @@ import { ProspectHolders } from "./prospect-holders";
 import { ProspectWealth } from "./prospect-wealth";
 import { ProspectPricing } from "./prospect-pricing";
 import { ProspectForm } from "./prospect-form";
+import { withCompliance } from "./prospect-labels";
+import { WorldCheckLine } from "./world-check-line";
 import { LOST_REASONS, OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
 import { EmailBox, LogFollowUp, LostDialog, Muted, Reopen } from "./prospect-panel";
 import { rmNames, rmsOf } from "./relationship-managers";
@@ -194,6 +196,7 @@ export function ProspectPage() {
                 <Row label="Phone">{row.phone ?? <Muted>None given</Muted>}</Row>
                 <Row label="Country">{row.country ? countryName(row.country) : <Muted>Not said</Muted>}</Row>
                 {detail.lostReason && <Row label="Inactive because">{LOST_REASONS[detail.lostReason]}</Row>}
+                <WorldCheckLine prospectId={row.id} row={(label, value) => <Row label={label}>{value}</Row>} />
               </dl>
             </section>
             <p className="flex items-center gap-2.5 rounded-xl border border-line bg-slate-50 px-5 py-3 text-sm text-ink-soft">
@@ -225,7 +228,12 @@ export function ProspectPage() {
       <LostDialog open={losing} detail={detail} onClose={() => setLosing(false)} />
       {editing && (
         <ProspectForm open editing={detail} onlyMine={false} me={user.id} onClose={() => setEditing(false)}
-          onSaved={() => { setEditing(false); void prospect.refetch(); }} />
+          onSaved={(saved) => {
+            setEditing(false);
+            // A draft completed goes to Compliance for World-Check: closed to everyone till then (10 Dec 2026).
+            if (saved.prospect.worldCheck === "PENDING") void navigate(back, { state: { notice: withCompliance(saved.prospect.fullName) } });
+            else void prospect.refetch();
+          }} />
       )}
       {justSaved && (
         <JustSavedDialog name={row.fullName} saved={justSaved} mayChange={detail.mayChange}

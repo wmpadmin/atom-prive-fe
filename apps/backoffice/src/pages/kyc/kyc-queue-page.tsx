@@ -37,6 +37,8 @@ import { useDueAgain } from "./fresh-copies";
 import { remindedWhen, SendKycReminder } from "./send-kyc-reminder";
 import { useKycNews } from "./kyc-news";
 import { NewOnTab, NewTag } from "./kyc-news-marks";
+import { useWorldCheckWaiting } from "./world-check";
+import { WorldCheckTab } from "./world-check-tab";
 
 /**
  * The queue Compliance work through: the clients whose KYC is pending.
@@ -186,10 +188,15 @@ export function KycReviewQueuePage() {
   // (24 Nov 2026). They are decided on the prospect's own Documents tab; this is the door to it.
   const prospects = useListProspectsForReview<ProspectQueue, ApiError>();
   const waitingProspects = prospects.data?.waiting ?? 0;
-  const [tab, setTab] = useState<"PC" | "CLIENTS" | "DUE">(() => {
-    const asked = new URLSearchParams(window.location.search).get("tab");
-    return asked === "clients" ? "CLIENTS" : asked === "due" ? "DUE" : "PC";
+  // World-Check first (10 Dec 2026): a prospect just added waits for Compliance before anyone opens it. Compliance's
+  // own tab, first and open by default while anything waits.
+  const atCompliance = useStaffUser().activeRole === "COMPLIANCE";
+  const worldCheck = useWorldCheckWaiting(atCompliance);
+  const [asked, setTab] = useState<"WC" | "PC" | "CLIENTS" | "DUE" | null>(() => {
+    const said = new URLSearchParams(window.location.search).get("tab");
+    return said === "clients" ? "CLIENTS" : said === "due" ? "DUE" : said === "pc" ? "PC" : said === "world-check" ? "WC" : null;
   });
+  const tab = asked ?? (atCompliance && (worldCheck.data?.length ?? 0) > 0 ? "WC" : "PC");
   // Papers due again within 30 days or overdue (26 Nov 2026), counted on the tab.
   const dueAgain = useDueAgain();
   // Clients who were approved and whose paper has since run out. Not pending, so not in the queue below, and
@@ -222,6 +229,7 @@ export function KycReviewQueuePage() {
           the clients themselves, whose papers are kept current afterwards; and since 26 Nov 2026 what is due again. */}
       <div role="tablist" aria-label="Whose KYC" className="flex w-fit rounded-lg border border-line bg-white p-0.5 text-sm font-semibold">
         {([
+          ...(atCompliance ? [["WC", `World-Check${worldCheck.data?.length ? ` (${worldCheck.data.length})` : ""}`, news.data?.worldCheck?.length ?? 0] as const] : []),
           ["PC", `Prospective clients${waitingProspects ? ` (${waitingProspects})` : ""}`, news.data?.prospects.length ?? 0],
           ["CLIENTS", "All clients", freshClients.size],
           ["DUE", `Due again${dueAgain.data?.length ? ` (${dueAgain.data.length})` : ""}`, 0],
@@ -235,7 +243,10 @@ export function KycReviewQueuePage() {
         ))}
       </div>
 
-      {tab === "DUE" ? (
+      {tab === "WC" ? (
+        <WorldCheckTab rows={worldCheck.data} failed={worldCheck.isError ? worldCheck.error.message : undefined}
+          onUsed={() => setTab("WC")} />
+      ) : tab === "DUE" ? (
         <DueAgainTab lines={dueAgain.data} failed={dueAgain.isError ? dueAgain.error.message : undefined} />
       ) : tab === "PC" ? (
         <ProspectsReviewTab data={prospects.data} failed={prospects.isError ? prospects.error.message : undefined} />

@@ -509,7 +509,18 @@ export interface ProspectRow {
   documentsRequired: number | null;
   toCheck: number;
   relationshipManagers: StaffMember[];
+  /** Where Compliance's World-Check stands (10 Dec 2026); null for one added before it, which counts as cleared. */
+  worldCheck?: ProspectRowWorldCheck | null;
 }
+
+export type ProspectRowWorldCheck = typeof ProspectRowWorldCheck[keyof typeof ProspectRowWorldCheck];
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ProspectRowWorldCheck = {
+  PENDING: 'PENDING',
+  CLEARED: 'CLEARED',
+  STOPPED: 'STOPPED',
+} as const;
 
 export interface ProspectDetail {
   prospect: ProspectRow;
