@@ -583,7 +583,6 @@ export interface WealthTotals {
   savings: number;
   equity: number;
   realEstate: number;
-  cashAndOther: number;
   netWorth: number;
 }
 
@@ -695,6 +694,7 @@ export interface DetailRow {
   forHolding: boolean;
   required: boolean;
   retired: boolean;
+  indiaOnly: boolean;
 }
 
 export interface MethodRow {
@@ -737,6 +737,7 @@ export interface PartyRow {
   /** @nullable */
   contactMethod: string | null;
   details: PartyRowDetails;
+  indian: boolean;
 }
 
 export interface PartySettings {
@@ -966,6 +967,15 @@ export interface PaperLine {
   /** @nullable */
   serialLabel: string | null;
   afterOnboarding: boolean;
+  offList: boolean;
+  /** @nullable */
+  ownSection: string | null;
+}
+
+export interface OwnList {
+  /** @nullable */
+  savedBy: string | null;
+  savedAt: string;
 }
 
 export interface HolderPapers {
@@ -975,6 +985,7 @@ export interface HolderPapers {
   entity: boolean;
   papers: PaperLine[];
   missing: number;
+  ownList: OwnList | null;
 }
 
 export type SharedDocumentReceivedHow = typeof SharedDocumentReceivedHow[keyof typeof SharedDocumentReceivedHow];
@@ -3653,9 +3664,8 @@ export const JsonNodeNodeType = {
 } as const;
 
 export interface JsonNode {
-  container?: boolean;
-  nodeType?: JsonNodeNodeType;
   string?: boolean;
+  number?: boolean;
   integralNumber?: boolean;
   missingNode?: boolean;
   valueNode?: boolean;
@@ -3671,7 +3681,8 @@ export interface JsonNode {
   boolean?: boolean;
   binary?: boolean;
   floatingPointNumber?: boolean;
-  number?: boolean;
+  container?: boolean;
+  nodeType?: JsonNodeNodeType;
   empty?: boolean;
   array?: boolean;
   null?: boolean;
@@ -3704,6 +3715,71 @@ export interface MyDeclaration {
   /** @nullable */
   signedOn: string | null;
   complete: boolean;
+}
+
+export interface AddedPaper {
+  /** @nullable */
+  paperId: string | null;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  section: string | null;
+  /** @nullable */
+  ownSection: string | null;
+  ticked: boolean;
+}
+
+export interface SaveOwnListRequest {
+  paperIds: string[];
+  /** @nullable */
+  added: AddedPaper[] | null;
+}
+
+export interface OwnListPaper {
+  paperId: string;
+  title: string;
+  /** @nullable */
+  section: string | null;
+  /** @nullable */
+  serial: number | null;
+  /** @nullable */
+  serialLabel: string | null;
+  ticked: boolean;
+  onDefaultList: boolean;
+  afterOnboarding: boolean;
+  hasFile: boolean;
+  added: boolean;
+  /** @nullable */
+  ownSection: string | null;
+}
+
+export type OwnListPersonClientType = typeof OwnListPersonClientType[keyof typeof OwnListPersonClientType];
+
+
+export const OwnListPersonClientType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  ENTITY: 'ENTITY',
+} as const;
+
+export interface OwnListPerson {
+  customerId: string;
+  name: string;
+  clientType: OwnListPersonClientType;
+  /** @nullable */
+  mainHolder: string | null;
+  prospectId: string;
+  prospectName: string;
+  ownList: boolean;
+}
+
+export interface OwnListView {
+  person: OwnListPerson;
+  /** @nullable */
+  savedBy: string | null;
+  /** @nullable */
+  savedAt: string | null;
+  defaultCount: number;
+  papers: OwnListPaper[];
 }
 
 /**
@@ -7370,6 +7446,7 @@ export interface KycDocumentRow {
   uploadedByName: string | null;
   uploadedAt: string;
   clientArchived: boolean;
+  withCompliance: boolean;
 }
 
 export interface KycDecision {
@@ -10286,6 +10363,7 @@ export const DownloadChoicesPreselected = {
   DATE_OF_BIRTH: 'DATE_OF_BIRTH',
   TRADE_LICENCE: 'TRADE_LICENCE',
   FIRM: 'FIRM',
+  RANDOM: 'RANDOM',
 } as const;
 
 export interface DownloadChoices {
@@ -10293,6 +10371,7 @@ export interface DownloadChoices {
   dateOfBirthOnFile: boolean;
   tradeLicenceOnFile: boolean;
   firmSet: boolean;
+  randomAllowed: boolean;
 }
 
 export interface DeactivationQueue {
@@ -19739,6 +19818,252 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveMineMutationOptions(options), queryClient);
+    }
+
+export const getGetOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const getOwnList = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+  return http<OwnListView>(getGetOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOwnListQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/own-lists/${customerId}`
+    ] as const;
+    }
+
+
+export const getGetOwnListQueryOptions = <TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOwnListQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOwnList>>> = ({ signal }) => getOwnList(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOwnListQueryResult = NonNullable<Awaited<ReturnType<typeof getOwnList>>>
+export type GetOwnListQueryError = unknown
+
+
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOwnList>>,
+          TError,
+          Awaited<ReturnType<typeof getOwnList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOwnList>>,
+          TError,
+          Awaited<ReturnType<typeof getOwnList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOwnListQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const saveOwnList = async (customerId: string,
+    saveOwnListRequest: SaveOwnListRequest, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<OwnListView>(getSaveOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveOwnListRequest)
+  }
+);}
+
+
+
+
+
+export const getSaveOwnListMutationKey = () => ['saveOwnList'] as const;
+
+export const getSaveOwnListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext> => {
+
+const mutationKey = getSaveOwnListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveOwnList>>, SaveOwnListMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  saveOwnList(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveOwnListMutationResult = NonNullable<Awaited<ReturnType<typeof saveOwnList>>>
+    export type SaveOwnListMutationBody = SaveOwnListRequest
+    export type SaveOwnListMutationError = unknown
+    export type SaveOwnListMutationVariables = {customerId: string;data: SaveOwnListRequest}
+
+    export const useSaveOwnList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveOwnList>>,
+        TError,
+        SaveOwnListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveOwnListMutationOptions(options), queryClient);
+    }
+
+export const getClearOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const clearOwnList = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+  return http<OwnListView>(getClearOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getClearOwnListMutationKey = () => ['clearOwnList'] as const;
+
+export const getClearOwnListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext> => {
+
+const mutationKey = getClearOwnListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearOwnList>>, ClearOwnListMutationVariables> = (props) => {
+          const {customerId} = props ?? {};
+
+          return  clearOwnList(customerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearOwnListMutationResult = NonNullable<Awaited<ReturnType<typeof clearOwnList>>>
+
+    export type ClearOwnListMutationError = unknown
+    export type ClearOwnListMutationVariables = {customerId: string}
+
+    export const useClearOwnList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clearOwnList>>,
+        TError,
+        ClearOwnListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClearOwnListMutationOptions(options), queryClient);
     }
 
 export const getChangeKycPaperFrequencyUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',
@@ -48810,6 +49135,101 @@ export function useListProspectsForReview<TData = Awaited<ReturnType<typeof list
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectsForReviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOwnListPeopleUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists`
+}
+
+export const listOwnListPeople = async ( options?: Parameters<typeof http>[1]): Promise<OwnListPerson[]> => {
+
+  return http<OwnListPerson[]>(getListOwnListPeopleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOwnListPeopleQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/own-lists`
+    ] as const;
+    }
+
+
+export const getListOwnListPeopleQueryOptions = <TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOwnListPeopleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOwnListPeople>>> = ({ signal }) => listOwnListPeople({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOwnListPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listOwnListPeople>>>
+export type ListOwnListPeopleQueryError = unknown
+
+
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwnListPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOwnListPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwnListPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOwnListPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOwnListPeopleQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

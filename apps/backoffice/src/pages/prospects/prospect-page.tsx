@@ -141,7 +141,7 @@ export function ProspectPage() {
             {draft && detail.mayChange && <Action onClick={() => setEditing(true)} active={editing}>Complete details</Action>}
             {detail.mayChange && open && <Action icon={ChartNoAxesColumn} onClick={() => setLogging((was) => !was)} active={logging}>Log follow-up</Action>}
             {detail.mayChange && !draft && row.status !== "CONVERTED" && <Action icon={Pencil} onClick={() => setEditing(true)} active={editing}>Edit</Action>}
-            {detail.mayChange && open && <Action icon={Bookmark} onClick={() => setLosing(true)} active={losing}>Mark as lost</Action>}
+            {detail.mayChange && open && <Action icon={Bookmark} onClick={() => setLosing(true)} active={losing}>Mark as inactive</Action>}
             {detail.mayChange && row.status === "LOST" && <Reopen id={row.id} />}
             {row.status === "CONVERTED" && detail.onboardingCaseId && !row.onboardingStage && (
               <Link to={`/onboarding/${detail.onboardingCaseId}`}
@@ -193,7 +193,7 @@ export function ProspectPage() {
                 <Row label="Email">{row.email ?? <Muted>None given</Muted>}{row.doNotEmail && <span className="ml-2 text-xs text-ink-muted">· asked not to be emailed</span>}</Row>
                 <Row label="Phone">{row.phone ?? <Muted>None given</Muted>}</Row>
                 <Row label="Country">{row.country ? countryName(row.country) : <Muted>Not said</Muted>}</Row>
-                {detail.lostReason && <Row label="Lost because">{LOST_REASONS[detail.lostReason]}</Row>}
+                {detail.lostReason && <Row label="Inactive because">{LOST_REASONS[detail.lostReason]}</Row>}
               </dl>
             </section>
             <p className="flex items-center gap-2.5 rounded-xl border border-line bg-slate-50 px-5 py-3 text-sm text-ink-soft">

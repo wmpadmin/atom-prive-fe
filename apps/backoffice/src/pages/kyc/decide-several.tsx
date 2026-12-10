@@ -34,8 +34,9 @@ export function TickBox({ label, checked, partly = false, onChange }: {
 
 /**
  * Several of one holder's papers approved or rejected at once (9 Dec 2026, the user: "approve all … or select … and give
- * remarks on all or particular"): one remark for all, and any paper's own remark in its place. Every paper needs one,
- * its own or the one for all, as a paper decided on its own screen does.
+ * remarks on all or particular"). 10 Dec 2026 (mockup `4 Mockups/Compliance/remark-per-paper/`): every paper has its own
+ * box, always open, under one remark for all written once; a paper keeps both, the one for all first (the server joins
+ * them). Every paper needs one or the other, as a paper decided on its own screen needs a remark.
  */
 export function DecideSeveral({ approve, papers, holderName, onClose, onDone }: {
   approve: boolean;
@@ -46,13 +47,17 @@ export function DecideSeveral({ approve, papers, holderName, onClose, onDone }: 
 }) {
   const queryClient = useQueryClient();
   const [forAll, setForAll] = useState("");
-  // A paper's own remark; absent while it takes the one for all.
+  // Each paper's own remark, kept after the one for all.
   const [own, setOwn] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const remarkOf = (id: string) => (own[id]?.trim() ? own[id].trim() : forAll.trim());
-  const ready = papers.length > 0 && papers.every((one) => remarkOf(one.id).length > 0);
+  const hasRemark = (id: string) => forAll.trim().length > 0 || (own[id]?.trim().length ?? 0) > 0;
+  const withRemark = papers.filter((one) => hasRemark(one.id)).length;
+  const ready = papers.length > 0 && withRemark === papers.length;
+  // No red boxes on a fresh box: only once something has been typed.
+  const started = forAll.trim().length > 0 || Object.values(own).some((one) => one.trim().length > 0);
   const word = approve ? "remark" : "reason";
+  const Word = approve ? "Remark" : "Reason";
   const count = `${papers.length} paper${papers.length === 1 ? "" : "s"}`;
 
   async function record() {
@@ -84,45 +89,35 @@ export function DecideSeveral({ approve, papers, holderName, onClose, onDone }: 
     <Dialog open title={`${approve ? "Approve" : "Reject"} ${count} · ${holderName}`} size="lg" onClose={onClose}>
       <div className="space-y-3">
         {problem && <Alert tone="danger">{problem}</Alert>}
-        <Field id="several-for-all" label={approve ? "Remark for all" : "Reason for all"}>
-          <TextArea id="several-for-all" rows={3} maxLength={MOST_CHARACTERS} value={forAll}
+        <Field id="several-for-all" label={`${Word} for all`}>
+          <TextArea id="several-for-all" rows={2} maxLength={MOST_CHARACTERS} value={forAll}
             onChange={(event) => setForAll(event.target.value)} />
         </Field>
-        <ul className="max-h-[45vh] space-y-2 overflow-y-auto">
-          {papers.map((one) => {
-            const writing = own[one.id] !== undefined;
-            return (
-              <li key={one.id} className="rounded-xl border border-line px-3 py-2">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0">
-                    <span className="font-semibold" title={one.kindTitle}>{shortTitle(one.kindTitle)}</span>
-                    <span className="ml-2 text-xs text-ink-muted">{one.fileName}</span>
-                  </span>
-                  <button type="button" className="shrink-0 text-xs font-semibold text-primary-700 hover:underline"
-                    onClick={() => setOwn((was) => {
-                      const next = { ...was };
-                      if (writing) delete next[one.id];
-                      else next[one.id] = "";
-                      return next;
-                    })}>
-                    {writing ? `Remove own ${word}` : `Own ${word}`}
-                  </button>
-                </div>
-                {writing && (
-                  <TextArea aria-label={`Own ${word} for ${one.kindTitle}`} rows={2} maxLength={MOST_CHARACTERS}
-                    className="mt-2" value={own[one.id]}
-                    onChange={(event) => setOwn((was) => ({ ...was, [one.id]: event.target.value }))} />
-                )}
-              </li>
-            );
-          })}
+        <ul className="max-h-[50vh] divide-y divide-line overflow-y-auto rounded-xl border border-line">
+          {papers.map((one) => (
+            <li key={one.id} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] items-center gap-3 px-3 py-2">
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold" title={one.kindTitle}>{shortTitle(one.kindTitle)}</span>
+                <span className="block truncate text-xs text-ink-muted" title={one.fileName}>{one.fileName}</span>
+              </span>
+              <TextArea aria-label={`Own ${word} for ${one.kindTitle}`} rows={2} maxLength={MOST_CHARACTERS}
+                placeholder={`Own ${word}`} value={own[one.id] ?? ""}
+                aria-invalid={started && !hasRemark(one.id) ? true : undefined}
+                onChange={(event) => setOwn((was) => ({ ...was, [one.id]: event.target.value }))} />
+            </li>
+          ))}
         </ul>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant={approve ? "primary" : "danger"} disabled={busy || !ready} onClick={() => void record()}>
-            {approve && <Check aria-hidden="true" />}
-            {busy ? "Recording…" : `${approve ? "Approve" : "Reject"} ${count}`}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-ink-muted">
+            <span className="font-bold text-ink">{withRemark} of {papers.length}</span> have a {word}
+          </span>
+          <span className="flex gap-2">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant={approve ? "primary" : "danger"} disabled={busy || !ready} onClick={() => void record()}>
+              {approve && <Check aria-hidden="true" />}
+              {busy ? "Recording…" : `${approve ? "Approve" : "Reject"} ${count}`}
+            </Button>
+          </span>
         </div>
       </div>
     </Dialog>

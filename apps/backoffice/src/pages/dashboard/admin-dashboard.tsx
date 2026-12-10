@@ -234,7 +234,7 @@ export function AdminDashboard() {
         note: "Clients with a deactivation request waiting. The list is read on the deactivation requests screen; it isn't available here yet.",
         link: linkTo("/deactivation-requests", "Open deactivation requests") },
       { name: "Prospects", value: data.lifecycle.prospects,
-        note: "Prospects not yet converted or lost. The list is read on the prospective clients screen; it isn't available here yet.",
+        note: "Prospects not yet converted or marked inactive. The list is read on the prospective clients screen; it isn't available here yet.",
         link: linkTo("/prospective-clients", "Open prospective clients") },
     ];
     const part = parts[index];

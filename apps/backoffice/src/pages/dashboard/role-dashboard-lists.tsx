@@ -125,7 +125,7 @@ export function Cases({ status, signOff, keep, title, linkFor }: {
 }
 
 const PROSPECT_LABEL: Record<string, string> = {
-  NEW: "New", IN_DISCUSSION: "In discussion", FOLLOW_UP: "Follow-up", QUALIFIED: "Qualified", CONVERTED: "Converted", LOST: "Lost",
+  NEW: "New", IN_DISCUSSION: "In discussion", FOLLOW_UP: "Follow-up", QUALIFIED: "Qualified", CONVERTED: "Converted", LOST: "Inactive",
 };
 
 /** Prospects at one stage of the pipeline. */

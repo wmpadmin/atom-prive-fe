@@ -67,11 +67,11 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
   const asLine = (one: KycRequirement): PaperLine => ({
     kind: one.kind ?? null, title: one.kindTitle, required: !one.exceptional, files: [], instructions: null, dueOn: null,
     requested: false, expiryRequired: false, multipleFiles: false, paperId: one.paperId, section: null, serial: null, uploads: true,
-    serialLabel: null, afterOnboarding: false,
+    serialLabel: null, afterOnboarding: false, offList: false, ownSection: null,
   } as PaperLine);
   const holder: HolderPapers = {
     customerId: data.customerId, name: data.clientName, primary: true, entity: data.clientType === "ENTITY",
-    papers: data.checklist.map(asLine), missing: 0,
+    papers: data.checklist.map(asLine), missing: 0, ownList: null,
   } as HolderPapers;
   const done = () => {
     setUploading(null);

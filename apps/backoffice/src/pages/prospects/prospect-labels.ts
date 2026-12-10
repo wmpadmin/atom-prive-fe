@@ -58,10 +58,10 @@ export const STATUS_LABELS: Record<ProspectRowStatus, string> = {
   FOLLOW_UP: "Follow Up",
   QUALIFIED: "Qualified",
   CONVERTED: "Converted",
-  LOST: "Lost",
+  LOST: "Inactive",
 };
 
-/** The four a prospect is worked through by hand; Converted and Lost close them and have buttons of their own. */
+/** The four a prospect is worked through by hand; Converted and Inactive close them and have buttons of their own. */
 export const OPEN_STATUSES: ProspectRowStatus[] = ["NEW", "IN_DISCUSSION", "FOLLOW_UP", "QUALIFIED"];
 
 /** Each status its own colour, as in the firm's picture: blue, amber, violet, green; grey once closed. */

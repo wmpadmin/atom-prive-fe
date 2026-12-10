@@ -155,6 +155,14 @@ export function splitMobileNumber(saved: string | null | undefined): { country: 
   return { country: defaultMobileCountry, national: saved ?? "" };
 }
 
+/**
+ * Whether a saved number is Indian, +91, as the server reads it: an entity's stakeholder then owes their PAN
+ * (10 Dec 2026, the client's feedback point 2).
+ */
+export function isIndianNumber(saved: string | null | undefined) {
+  return (saved ?? "").replace(/[^+\d]/g, "").startsWith("+91");
+}
+
 /** A saved number for reading, such as "+91 98765 43210". */
 export function formatMobileNumber(saved: string | null | undefined) {
   if (!saved) return null;

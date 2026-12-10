@@ -1,5 +1,6 @@
 import { ApiError } from "@atomprive/api-client";
 import { MobileNumberInput } from "../../components/mobile-number-input";
+import { isIndianNumber } from "../../lib/mobile-numbers";
 import { useGetPartySettings, type PartySettings } from "@atomprive/api-client/backoffice";
 import {
   addOnboardingParty,
@@ -19,7 +20,7 @@ import {
   type PartyRow,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Building2, Landmark, Pencil, Plus, Trash2, User } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
@@ -64,11 +65,14 @@ function rolesOf(one: PartyRow, signatory = true) {
   return roles.join(" · ");
 }
 
-/** The required details a party should have given and has not, as Entity details asked for sets them. */
+/**
+ * The required details a party should have given and has not, as Entity details asked for sets them; the PAN only of
+ * someone with an Indian phone number, as the server reads it (10 Dec 2026).
+ */
 export function missingDetails(one: PartyRow, details: DetailRow[]) {
   return details.filter((detail) => !detail.retired && detail.required && (one.kind === "PERSON"
     ? (one.director && detail.forDirector) || ((one.owner || one.ubo) && detail.forOwner) || (one.signatory && detail.forSignatory)
-    : detail.forHolding) && !(one.details[detail.id] ?? "").trim());
+    : detail.forHolding) && !(detail.indiaOnly && !one.indian) && !(one.details[detail.id] ?? "").trim());
 }
 
 /** Whoever owns more than the line (a quarter unless said) of the entity, and every trust and company above them on the way. */
@@ -98,11 +102,20 @@ export type PartiesApi = {
   prospectId?: string;
 };
 
-function partiesApi(prospectId: string | undefined, caseId: string | undefined): PartiesApi {
+function partiesApi(prospectId: string | undefined, caseId: string | undefined, queryClient: QueryClient): PartiesApi {
   if (caseId) {
     return {
       key: getListOnboardingPartiesQueryKey(caseId),
-      add: (body) => addOnboardingParty(caseId, body),
+      add: async (body) => {
+        const view = await addOnboardingParty(caseId, body);
+        // Added after approval, the profile goes back to the desk (10 Dec 2026): the stage and the tabs read again.
+        void queryClient.invalidateQueries({ predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === "string" && !key.includes("/parties") && (key.startsWith("/api/backoffice/prospects/")
+            || key.startsWith("/api/backoffice/onboarding/") || key.startsWith("/api/backoffice/kyc/"));
+        } });
+        return view;
+      },
       update: (partyId, body) => updateOnboardingParty(caseId, partyId, body),
       remove: (partyId) => removeOnboardingParty(caseId, partyId),
     };
@@ -129,7 +142,8 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
   const onProspect = useListProspectParties<PartiesView, ApiError>(prospectId ?? "", { query: { enabled: !caseId && Boolean(prospectId) } });
   const onCase = useListOnboardingParties<PartiesView, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId) } });
   const parties = caseId ? onCase : onProspect;
-  const api = partiesApi(prospectId, caseId);
+  const queryClient = useQueryClient();
+  const api = partiesApi(prospectId, caseId, queryClient);
   const [mode, setMode] = useState<"list" | "graph" | "flow">(startOn);
   const [role, setRole] = useState<Role>("ALL");
   const [line, setLine] = useState<number | null>(null);
@@ -137,7 +151,6 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
   const [removing, setRemoving] = useState<PartyRow | null>(null);
   // Opened by clicking a name in the list or a box in the graph (22 Nov 2026).
   const [viewing, setViewing] = useState<PartyRow | null>(null);
-  const queryClient = useQueryClient();
   const rows = useMemo(() => parties.data?.parties ?? [], [parties.data]);
   const overLine = useMemo(() => (line == null ? null : overTheLine(rows, line)), [rows, line]);
   const depth = useMemo(() => {
@@ -332,6 +345,7 @@ function stagedRow(id: string, body: PartyRequest, settings: PartySettings): Par
     contactMethodId: body.contactMethodId ?? null,
     contactMethod: settings.contactMethods.find((one) => one.id === body.contactMethodId)?.name ?? null,
     details: body.details ?? {},
+    indian: isIndianNumber(body.phone),
   };
 }
 
@@ -342,8 +356,8 @@ function checkStaged(body: PartyRequest, id: string, rows: PartyRow[]) {
   if (person && !(body.email ?? "").trim()) wrong.email = "Enter their email.";
   if (person && !(body.phone ?? "").trim()) wrong.phone = "Enter their phone number.";
   if (person && !body.director && !body.owner && !body.ubo && !body.signatory) wrong.roles = "Choose at least one role.";
-  if (!person && body.sharePercent == null) wrong.sharePercent = "Enter the share it owns.";
-  if (body.sharePercent != null && (body.sharePercent <= 0 || body.sharePercent > 100)) wrong.sharePercent = "A share is more than 0% and at most 100%.";
+  // Blank or 0% for anyone, a trust or company included (10 Dec 2026), as the server allows.
+  if (body.sharePercent != null && (body.sharePercent < 0 || body.sharePercent > 100)) wrong.sharePercent = "A share is from 0% to 100%.";
   if (body.ownedThrough) {
     let up: string | null = body.ownedThrough;
     while (up) {
@@ -832,6 +846,7 @@ function PartyDialog({ api, view, editing, onClose }: {
     ? (director && one.forDirector) || ((owner || ubo) && one.forOwner) || (signatory && one.forSignatory)
     : one.forHolding);
   const fields = view.settings.details.filter((one) => asked(one) || (details[one.id] ?? "") !== "");
+  const indian = isIndianNumber(phone);
   const methods = view.settings.contactMethods.filter((one) => !one.retired || one.id === method);
 
   async function save() {
@@ -922,7 +937,7 @@ function PartyDialog({ api, view, editing, onClose }: {
                 {holdings.map((one) => <option key={one.id} value={one.id}>{one.fullName} ({KIND_LABEL[one.kind].toLowerCase()})</option>)}
               </SelectInput>
             </Field>
-            <Field id="party-share" label="Share %" required error={errors.sharePercent}>
+            <Field id="party-share" label="Share %" error={errors.sharePercent}>
               <TextInput id="party-share" inputMode="decimal" value={share} aria-invalid={Boolean(errors.sharePercent) || undefined}
                 onChange={(event) => { setShare(event.target.value.replace(/[^0-9.]/g, "")); cleared("sharePercent"); }} placeholder="40" />
             </Field>
@@ -932,7 +947,7 @@ function PartyDialog({ api, view, editing, onClose }: {
           <div className="space-y-1">
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map((one) => (
-                <Field key={one.id} id={`party-detail-${one.id}`} label={one.name} required={one.required}>
+                <Field key={one.id} id={`party-detail-${one.id}`} label={one.name} required={one.required && (!one.indiaOnly || indian)}>
                   <TextInput id={`party-detail-${one.id}`} value={details[one.id] ?? ""} maxLength={200}
                     onChange={(event) => { setDetails((was) => ({ ...was, [one.id]: event.target.value.toUpperCase() })); cleared("details"); }} />
                 </Field>

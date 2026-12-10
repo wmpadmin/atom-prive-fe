@@ -6,9 +6,13 @@ import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { matchFolder, shortRow } from "./folder-match";
 
-/** Whether a row still takes a file: one that takes several always does; one that takes one, until a copy counts. */
+/**
+ * Whether a row still takes a file: one that takes several does until a copy is approved (10 Dec 2026); one that takes
+ * one, until a copy counts.
+ */
 function takesAFile(paper: PaperLine) {
-  return paper.uploads && (paper.multipleFiles || !paper.files.some((file) => file.reviewState !== "REJECTED"));
+  return paper.uploads && !paper.files.some((file) => file.reviewState === "APPROVED")
+    && (paper.multipleFiles || !paper.files.some((file) => file.reviewState !== "REJECTED"));
 }
 
 /**
@@ -81,7 +85,7 @@ function FolderCheck({ holder, rows, sectionTitle, sectionTitleOf, folder, files
     const other = one.row ? undefined : elsewhere.get(one.file);
     return {
       ...one,
-      leftOut: one.leftOut ?? (other ? `Belongs to ${sectionTitleOf(other.section)}` : null),
+      leftOut: one.leftOut ?? (other ? `Belongs to ${sectionTitleOf(other.ownSection ?? other.section)}` : null),
       at,
       to: one.row?.title ?? LEAVE_OUT,
       matched: one.row !== null,

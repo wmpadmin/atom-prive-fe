@@ -166,6 +166,9 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
   const [said, setSaid] = useState<{ ok: boolean; text: string }>();
   const holder = view.holders[Math.min(holderAt, view.holders.length - 1)];
   if (!holder) return null;
+  // A holder's table Compliance approved is locked for good (10 Dec 2026, the user: "once something is approved … i
+  // should not be able to change"); another holder's stays open until theirs is.
+  const open = editable && decisionOf(holder).decision !== "APPROVED";
   async function saveAll() {
     setSaving(true);
     setSaid(undefined);
@@ -190,9 +193,9 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {aside}
-          {editable && view.holders.length > 1 && <CopyFrom prospectId={prospectId} view={view} holder={holder} onSaved={saved} />}
-          {editable && <Button size="sm" variant="secondary" onClick={template}><FileSpreadsheet aria-hidden="true" />Blank template</Button>}
-          {editable && <UploadButton prospectId={prospectId} onSaved={saved} />}
+          {open && view.holders.length > 1 && <CopyFrom prospectId={prospectId} view={view} holder={holder} onSaved={saved} />}
+          {open && <Button size="sm" variant="secondary" onClick={template}><FileSpreadsheet aria-hidden="true" />Blank template</Button>}
+          {open && <UploadButton prospectId={prospectId} onSaved={saved} />}
           <ReportMenu size="sm" excelOnly busy={null} problem={null} onPick={download} />
         </div>
       </div>
@@ -209,29 +212,24 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
       )}
 
       <div className="mt-4 space-y-4">
-        <WealthText key={`profile-${holder.holderId}`} prospectId={prospectId} holder={holder} field="briefProfile" editable={editable} onSaved={saved} register={register} />
-        <WealthGrid key={holder.holderId} prospectId={prospectId} holder={holder} editable={editable} onSaved={saved} register={register} />
+        <WealthText key={`profile-${holder.holderId}`} prospectId={prospectId} holder={holder} field="briefProfile" editable={open} onSaved={saved} register={register} />
+        <WealthGrid key={holder.holderId} prospectId={prospectId} holder={holder} editable={open} onSaved={saved} register={register} />
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Net worth = savings + equity + real estate (10 Dec 2026), worked out on the server. */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Stat label="Total savings" value={t.savings} />
         <Stat label="Equity / fixed income" value={t.equity} />
         <Stat label="Real estate" value={t.realEstate} />
-        <Stat label="Cash and other" value={t.cashAndOther} warn={t.cashAndOther < 0} />
       </div>
       <div className="mt-3 rounded-xl bg-primary-50 px-4 py-3">
         <p className="text-sm text-primary-700">Total net worth (approx.)</p>
         <p className="text-2xl font-bold text-primary-700 tabular-nums">USD {usd.format(t.netWorth)}</p>
       </div>
-      {t.cashAndOther < 0 && (
-        <p className="mt-2 text-xs text-amber-800">
-          Equity and real estate come to more than the savings worked out. Check the periods, or note where the rest came from.
-        </p>
-      )}
       <div className="mt-4">
-        <WealthText key={`note-${holder.holderId}`} prospectId={prospectId} holder={holder} field="note" editable={editable} onSaved={saved} register={register} />
+        <WealthText key={`note-${holder.holderId}`} prospectId={prospectId} holder={holder} field="note" editable={open} onSaved={saved} register={register} />
       </div>
-      {editable && (
+      {open && (
         <div className="mt-4 flex items-center justify-end gap-3">
           {said && <span className={cn("text-sm", said.ok ? "text-emerald-700" : "text-red-700")}>{said.text}</span>}
           <Button size="lg" disabled={saving} onClick={() => void saveAll()}><Save aria-hidden="true" />{saving ? "Saving…" : "Save"}</Button>
@@ -242,11 +240,11 @@ export function WealthTables({ prospectId, prospectName, view, editable, onSaved
 }
 
 
-function Stat({ label, value, strong, warn }: { label: string; value: number; strong?: boolean; warn?: boolean }) {
+function Stat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return (
     <div className={cn("rounded-lg px-3 py-2", strong ? "bg-primary-50" : "bg-canvas")}>
       <p className={cn("text-xs", strong ? "text-primary-700" : "text-ink-muted")}>{label}</p>
-      <p className={cn("text-lg font-bold tabular-nums", strong && "text-primary-700", warn && "text-amber-800")}>{usd.format(value)}</p>
+      <p className={cn("text-lg font-bold tabular-nums", strong && "text-primary-700")}>{usd.format(value)}</p>
     </div>
   );
 }
