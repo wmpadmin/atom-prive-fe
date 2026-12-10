@@ -6,8 +6,8 @@ const file = (reviewState: string, sent = true): PaperFile => ({
   id: crypto.randomUUID(), fileName: "a.pdf", uploadedAt: "2026-12-08T10:00:00Z", uploadedBy: "Ops",
   reviewState, decisionReason: null, expiresOn: null, sentAt: sent ? "2026-12-08T10:05:00Z" : null,
 });
-const paper = (files: PaperFile[] = [], more: { uploads?: boolean; afterOnboarding?: boolean } = {}) => ({
-  uploads: more.uploads ?? true, afterOnboarding: more.afterOnboarding ?? false, files,
+const paper = (files: PaperFile[] = [], more: { uploads?: boolean; afterOnboarding?: boolean; offList?: boolean } = {}) => ({
+  uploads: more.uploads ?? true, afterOnboarding: more.afterOnboarding ?? false, offList: more.offList ?? false, files,
 });
 const none = () => null;
 
@@ -53,6 +53,11 @@ describe("sectionState", () => {
 
   it("leaves out papers asked for only after onboarding", () => {
     const rows = [paper([file("APPROVED")]), paper([], { afterOnboarding: true })];
+    expect(sectionState(rows, none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
+  });
+
+  it("leaves out papers Compliance left off the holder's own list", () => {
+    const rows = [paper([file("APPROVED")]), paper([file("AWAITING_REVIEW")], { offList: true })];
     expect(sectionState(rows, none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
   });
 });

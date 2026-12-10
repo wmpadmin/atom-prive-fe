@@ -36,7 +36,18 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
   const { labelFor } = useRelationshipTypes();
   const [editing, setEditing] = useState<HolderRow | "new" | null>(null);
   const rows = holders.data ?? [];
-  const refresh = (next: HolderRow[]) => queryClient.setQueryData(getListProspectHoldersQueryKey(prospectId), next);
+  const refresh = (next: HolderRow[]) => {
+    queryClient.setQueryData(getListProspectHoldersQueryKey(prospectId), next);
+    // A holder named after approval sends the profile back to the desk (10 Dec 2026): the stage, Documents and Wealth
+    // tabs read again, as do the holders' onboarding form and KYC lists.
+    const own = `/api/backoffice/prospects/${prospectId}`;
+    const list = getListProspectHoldersQueryKey(prospectId)[0];
+    void queryClient.invalidateQueries({ predicate: (query) => {
+      const key = query.queryKey[0];
+      return typeof key === "string" && key !== list && (key === own || key.startsWith(`${own}/`)
+        || key.startsWith("/api/backoffice/onboarding/") || key.startsWith("/api/backoffice/kyc/"));
+    } });
+  };
   const remove = (one: HolderRow) => void removeProspectHolder(prospectId, one.id).then(refresh);
   return (
     <div className="space-y-5">

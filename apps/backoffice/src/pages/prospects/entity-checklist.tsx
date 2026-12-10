@@ -23,7 +23,7 @@ import { paperDone, sectionState, type SectionStatus as Status } from "./section
  * entity list is the WM_Entity Review sheet: its periodic review, its trust accounts, its system checks and the documents
  * that follow submission. On-boarding and Foundation stay for any row Compliance file under them in settings.
  */
-const SECTIONS: { id: string; title: string; icon: LucideIcon }[] = [
+export const SECTIONS: { id: string; title: string; icon: LucideIcon }[] = [
   { id: "REVIEW", title: "Periodic review", icon: Landmark },
   { id: "ONBOARDING", title: "On-boarding", icon: Landmark },
   { id: "TRUST", title: "Trust account with individual name", icon: ShieldCheck },
@@ -59,12 +59,18 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // One document open at a time (24 Nov 2026), anywhere in the list.
   const [openItem, setOpenItem] = useState<string | null>(null);
-  const sections = SECTIONS.map((section) => ({
-    ...section,
-    rows: holder.papers
-      .filter((paper) => (paper.section ?? "OTHER") === section.id)
-      .sort((x, y) => (x.serial ?? 999) - (y.serial ?? 999)),
-  })).filter((section) => section.rows.length > 0);
+  // A section Compliance made for this holder on their own list (10 Dec 2026) comes after the checklist's own, before
+  // Asked for by Compliance.
+  const ownSections = [...new Set(holder.papers.flatMap((paper) => (paper.ownSection ? [paper.ownSection] : [])))];
+  const inSection = (id: string) => holder.papers
+    .filter((paper) => !paper.ownSection && (paper.section ?? "OTHER") === id)
+    .sort((x, y) => (x.serial ?? 999) - (y.serial ?? 999));
+  const sections = [
+    ...SECTIONS.filter((section) => section.id !== "OTHER").map((section) => ({ ...section, rows: inSection(section.id) })),
+    ...ownSections.map((name, i) => ({ id: `own-${i}`, title: name, icon: FileText,
+      rows: holder.papers.filter((paper) => paper.ownSection === name) })),
+    ...SECTIONS.filter((section) => section.id === "OTHER").map((section) => ({ ...section, rows: inSection(section.id) })),
+  ].filter((section) => section.rows.length > 0);
   return (
     <div className="mt-3 space-y-3">
       {/* The line explaining the rows taken away (8 Dec 2026, the user: "remove this line"). */}
@@ -92,7 +98,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
               </button>
               {editable && (
                 <UploadFolderButton holder={holder} rows={section.rows} sectionTitle={section.title}
-                  sectionTitleOf={(id) => SECTIONS.find((one) => one.id === (id ?? "OTHER"))?.title ?? "another section"}
+                  sectionTitleOf={(id) => SECTIONS.find((one) => one.id === (id ?? "OTHER"))?.title ?? id ?? "another section"}
                   onDone={() => onChanged()} />
               )}
               <button type="button" aria-expanded={shown} aria-controls={`kyc-${section.id}`}
@@ -167,7 +173,9 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
   useEffect(() => setRemark(check?.remark ?? ""), [check?.remark]);
   const held = paper.files.some((file) => file.reviewState !== "REJECTED");
-  const mayAddMore = paper.multipleFiles || !held;
+  // An approved paper takes no more files (10 Dec 2026, the user: "doc also should not be allowed to upload after approval").
+  const approved = paper.files.some((file) => file.reviewState === "APPROVED");
+  const mayAddMore = !approved && (paper.multipleFiles || !held);
   // No uploading on the Admin desk (8 Dec 2026, the user: "yeh option bhi hta do na fr desk me c"), as Upload folder.
   const admin = useStaffUser().activeRole === "ADMIN";
   const mayUpload = editable && withFiles && paper.uploads && mayAddMore && !admin;
@@ -204,6 +212,12 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
         {paper.afterOnboarding && (
           <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-2xs font-bold text-primary-700">
             After onboarding · not needed now
+          </span>
+        )}
+        {/* Left off this holder's own list by Compliance (10 Dec 2026), kept here only for the file on it. */}
+        {paper.offList && (
+          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-bold text-ink-soft">
+            Not on Compliance's list · not needed
           </span>
         )}
         {withFiles && (

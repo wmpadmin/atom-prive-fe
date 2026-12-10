@@ -160,7 +160,7 @@ export function ProspectPanel({ id, onClose, onEdit }: {
                   <Button size="sm" variant="secondary" onClick={() => onEdit(detail)}>Edit</Button>
                 )}
                 {detail.mayChange && open && (
-                  <Button size="sm" variant="secondary" onClick={() => setLosing(true)}>Mark as Lost</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setLosing(true)}>Mark as inactive</Button>
                 )}
                 {detail.mayChange && row.status === "LOST" && <Reopen id={row.id} />}
                 {row.status === "CONVERTED" && detail.onboardingCaseId && (
@@ -191,7 +191,7 @@ export function ProspectPanel({ id, onClose, onEdit }: {
                         </span>
                       ) : <Muted>Not set</Muted>}
                     </Fact>
-                    {detail.lostReason && <Fact label="Lost because">{LOST_REASONS[detail.lostReason]}</Fact>}
+                    {detail.lostReason && <Fact label="Inactive because">{LOST_REASONS[detail.lostReason]}</Fact>}
                     <Fact label="Notes">{detail.notes ? <span className="whitespace-pre-wrap">{detail.notes}</span> : <Muted>None</Muted>}</Fact>
                   </dl>
                 ),
@@ -453,7 +453,7 @@ export function LostDialog({ open, detail, onClose }: { open: boolean; detail: P
     },
   });
   return (
-    <Dialog open={open} title={`Mark ${detail.prospect.fullName} as lost`} onClose={onClose}>
+    <Dialog open={open} title={`Mark ${detail.prospect.fullName} as inactive`} onClose={onClose}>
       <div className="space-y-4">
         <Field id="lost-reason" label="Why" required>
           <SelectInput id="lost-reason" value={reason} onChange={(event) => setReason(event.target.value as LostRequestReason)}>
@@ -473,7 +473,7 @@ export function LostDialog({ open, detail, onClose }: { open: boolean; detail: P
             disabled={lost.isPending}
             onClick={() => lost.mutate({ id: detail.prospect.id, data: { reason, note: note.trim() || null } })}
           >
-            Mark as lost
+            Mark as inactive
           </Button>
         </div>
       </div>

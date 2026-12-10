@@ -38,7 +38,7 @@ const EVERY_STATUS: ListProspectsStatusItem[] = ["DRAFT", ...OPEN_ONES, "LOST"];
 
 /**
  * Prospective clients: people the firm hopes will become clients, with a few basic details, followed up until
- * they are converted — which starts their onboarding — or lost. A row opens the prospect in a panel over the
+ * they are converted — which starts their onboarding — or marked inactive. A row opens the prospect in a panel over the
  * list, so the list stays where it was.
  */
 /**
@@ -187,7 +187,7 @@ export function ProspectiveClientsPage() {
         filters={
           <>
             <div role="tablist" aria-label="Which prospects" className="flex rounded-lg border border-line p-0.5 text-sm font-semibold">
-              {([["OPEN", "Open"], ["COMPLIANCE", "With Compliance"], ["DRAFT", "Drafts"], ["CONVERTED", "Converted"], ["LOST", "Lost"], ["ALL", "All"]] as const).map(([id, label]) => (
+              {([["OPEN", "Open"], ["COMPLIANCE", "With Compliance"], ["DRAFT", "Drafts"], ["CONVERTED", "Converted"], ["LOST", "Inactive"], ["ALL", "All"]] as const).map(([id, label]) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id}
                   onClick={() => { setTab(id); setPage(0); }}
                   className={cn("rounded-md px-3 py-1", tab === id ? "bg-primary-50 text-primary-700" : "text-ink-muted hover:text-ink")}>

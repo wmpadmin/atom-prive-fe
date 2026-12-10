@@ -16,11 +16,12 @@ export type SectionStatus = "NOT_SENT" | "NOT_STARTED" | "PENDING" | "COMPLETE";
  * onboarding are not counted, as Approve everything passes them over.
  */
 export function sectionState(
-  rows: Pick<PaperLine, "uploads" | "files" | "afterOnboarding">[],
+  rows: Pick<PaperLine, "uploads" | "files" | "afterOnboarding" | "offList">[],
   availabilityOf: (row: number) => string | null | undefined,
 ): { status: SectionStatus; done: number; owed: number } {
   const unsent = rows.some((paper) => paper.files.some((file) => !file.sentAt && file.reviewState === "AWAITING_REVIEW"));
-  const owed = rows.map((paper, i) => ({ paper, i })).filter(({ paper }) => !paper.afterOnboarding);
+  // Nor those Compliance left off the holder's own list, shown only for the file on them (10 Dec 2026).
+  const owed = rows.map((paper, i) => ({ paper, i })).filter(({ paper }) => !paper.afterOnboarding && !paper.offList);
   const done = owed.filter(({ paper, i }) => paperDone(paper, availabilityOf(i))).length;
   const started = rows.some((paper, i) => paper.files.length > 0 || availabilityOf(i) != null);
   const status: SectionStatus = unsent ? "NOT_SENT"

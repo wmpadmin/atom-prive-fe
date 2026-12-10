@@ -119,13 +119,18 @@ export function onPriceSourceChange(listener: () => void) {
  */
 let downloadPassword: string | null = null;
 
+/** The random password made in the download box for a prospect's file (10 Dec 2026), sent along with RANDOM. */
+let downloadRandomPassword: string | null = null;
+
 /** Runs a download with the password picked in the download box; nothing else is sent with it afterwards. */
-export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>): Promise<T> {
+export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>, random?: string): Promise<T> {
   downloadPassword = picked;
+  downloadRandomPassword = picked === "RANDOM" ? (random ?? null) : null;
   try {
     return await run();
   } finally {
     downloadPassword = null;
+    downloadRandomPassword = null;
   }
 }
 
@@ -138,6 +143,9 @@ function send(url: string, options: RequestInit) {
   }
   if (downloadPassword) {
     headers.set("X-Download-Password", downloadPassword);
+  }
+  if (downloadRandomPassword) {
+    headers.set("X-Download-Random-Password", downloadRandomPassword);
   }
   const token = auth.getAccessToken();
   if (token && !isPublicAuthEndpoint(url)) {

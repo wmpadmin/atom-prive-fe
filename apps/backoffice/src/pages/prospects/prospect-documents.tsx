@@ -118,6 +118,10 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
                   <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "main holder" : "joint holder"}</span>
                 )}
               </h3>
+              {/* Compliance's own list for this holder (10 Dec 2026) in place of the firm's default one. */}
+              {holder.ownList && (
+                <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Compliance's list</span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {/* Every paper on this holder's tab as one locked zip (9 Dec 2026): the latest copy of each, by section. */}
@@ -163,7 +167,7 @@ function HolderTabs({ holders, chosen, onChoose, action }: {
     <div className="-mx-5 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line px-5">
       <div role="tablist" aria-label="Whose documents" className="flex flex-wrap">
         {holders.map((one, i) => {
-          const owed = one.papers.filter((paper) => !paper.afterOnboarding);
+          const owed = one.papers.filter((paper) => !paper.afterOnboarding && !paper.offList);
           const inHand = owed.filter((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")).length;
           const on = one.customerId === chosen.customerId;
           return (

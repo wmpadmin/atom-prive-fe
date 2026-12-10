@@ -285,7 +285,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
             />
           </Field>
           <Field id="prospect-phone" label="Phone" error={errors.phone}>
-            <MobileNumberInput id="prospect-phone" value={draft.phone} onChange={(value) => set("phone", value)} />
+            <MobileNumberInput id="prospect-phone" value={draft.phone} onChange={(value) => set("phone", value)}
+              followCountry={draft.country || null} />
           </Field>
         </div>
 
