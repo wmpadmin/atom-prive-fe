@@ -9,7 +9,12 @@ import { useStaffUser } from "../../auth/session";
  * Compliance since the reader last opened their KYC page, or never opened, and still waiting. Each Compliance user
  * their own. Read with a hand-written call until the API client is next generated.
  */
-export type KycNews = { prospects: string[]; clients: string[] };
+export type KycNews = {
+  prospects: string[];
+  clients: string[];
+  /** Prospects waiting for World-Check the reader has not opened yet (10 Dec 2026). */
+  worldCheck?: string[];
+};
 
 const NEWS = "/api/backoffice/kyc-news";
 

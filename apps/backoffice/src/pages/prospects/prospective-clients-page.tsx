@@ -6,9 +6,9 @@ import {
   type StaffMember,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, IconButton, SelectInput, TextInput, cn } from "@atomprive/ui";
-import { Mail, UsersRound } from "lucide-react";
+import { Lock, Mail, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { BackToOverview } from "../../components/back-to-overview";
 import { ColumnPicker } from "../../components/column-picker";
@@ -23,7 +23,7 @@ import { ListReportButton, saidFilters } from "../layout/list-report";
 import { everyPage, toCsv } from "../layout/list-rows";
 import { ProspectForm } from "./prospect-form";
 import { rmsOf } from "./relationship-managers";
-import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
+import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS, withCompliance } from "./prospect-labels";
 
 type StatusFilter = "OPEN" | ListProspectsStatusItem;
 
@@ -99,7 +99,9 @@ export function ProspectiveClientsPage() {
   // Prospects ticked for Assign Ops, on the page shown; a new page or tab starts afresh.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [assigningOps, setAssigningOps] = useState<ToAssignOps[] | null>(null);
-  const [notice, setNotice] = useState<string>();
+  // Said once on arriving from a prospect's page, e.g. a draft completed and gone to World-Check (10 Dec 2026).
+  const location = useLocation();
+  const [notice, setNotice] = useState<string | undefined>(() => (location.state as { notice?: string } | null)?.notice);
   const view = useTableView("prospective-clients", COLUMNS.map((one) => one.id), HIDDEN_AT_FIRST);
   const show = (id: ColumnId) => view.shown.includes(id);
 
@@ -285,12 +287,16 @@ export function ProspectiveClientsPage() {
           setPage(0);
         }}
       >
-        {rows.map((row) => (
+        {rows.map((row) => {
+          // Waiting for Compliance's World-Check, or stopped there: listed, greyed, opened by nobody (10 Dec 2026).
+          const locked = row.worldCheck === "PENDING" || row.worldCheck === "STOPPED";
+          return (
           <tr
             key={row.id}
-            onClick={() => open(row.id)}
-            className={cn("cursor-pointer border-t border-line hover:bg-slate-50/60", opened === row.id && "bg-primary-50/60",
-              selected.has(row.id) && "bg-primary-50/40")}
+            onClick={locked ? undefined : () => open(row.id)}
+            aria-disabled={locked || undefined}
+            className={cn("border-t border-line", locked ? "bg-slate-50 text-ink-muted" : "cursor-pointer hover:bg-slate-50/60",
+              opened === row.id && "bg-primary-50/60", selected.has(row.id) && "bg-primary-50/40")}
           >
             {canAssignOps && (
               <td className="w-10 py-3 pl-5" onClick={(event) => event.stopPropagation()}>
@@ -312,7 +318,10 @@ export function ProspectiveClientsPage() {
               </td>
             )}
             <td className="px-5 py-3 font-mono text-xs whitespace-nowrap text-ink-soft">{row.reference}</td>
-            <td className="px-4 py-3 font-semibold text-ink">{row.fullName}</td>
+            <td className={cn("px-4 py-3 font-semibold", locked ? "text-ink-muted" : "text-ink")}>
+              {locked && <Lock aria-label="Locked" className="mr-1.5 inline size-3.5 -translate-y-px" />}
+              {row.fullName}
+            </td>
             {show("type") && (
               <td className="px-4 py-3">{row.clientType === "ENTITY" ? "Entity" : "Individual"}</td>
             )}
@@ -336,10 +345,17 @@ export function ProspectiveClientsPage() {
             {show("status") && (
               <td className="px-4 py-3">
                 {/* One short status (23 Nov 2026): the onboarding stage's name once documents are being collected. */}
+                {locked ? (
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+                    row.worldCheck === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800")}>
+                    {row.worldCheck === "PENDING" ? "World-Check pending" : "Stopped at World-Check"}
+                  </span>
+                ) : (
                 <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
                   row.onboardingStage && row.onboardingStage !== "ONBOARDED" ? ONBOARDING_STAGE_PILLS[row.onboardingStage] : STATUS_PILLS[row.status])}>
                   {row.onboardingStage && row.onboardingStage !== "ONBOARDED" ? ONBOARDING_STAGE_LABELS[row.onboardingStage] : STATUS_LABELS[row.status]}
                 </span>
+                )}
               </td>
             )}
             {show("documents") && (
@@ -365,7 +381,7 @@ export function ProspectiveClientsPage() {
             )}
             {show("email") && (
               <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-                {mayAdd && row.email && !row.doNotEmail && row.status !== "CONVERTED" && row.status !== "LOST" && (
+                {mayAdd && !locked && row.email && !row.doNotEmail && row.status !== "CONVERTED" && row.status !== "LOST" && (
                   <IconButton label={`Email ${row.fullName}`} onClick={() => emailFrom(row.id)}>
                     <Mail aria-hidden="true" />
                   </IconButton>
@@ -373,7 +389,8 @@ export function ProspectiveClientsPage() {
               </td>
             )}
           </tr>
-        ))}
+          );
+        })}
       </RecordList>
 
       <AssignOperationsDialog
@@ -398,7 +415,9 @@ export function ProspectiveClientsPage() {
           onSaved={(saved) => {
             const added = form.editing ? undefined : saved.prospect.status === "DRAFT" ? "DRAFT" as const : "ADDED" as const;
             setForm(null);
-            open(saved.prospect.id, added);
+            // Added, it goes to Compliance for World-Check and nobody opens it till then (10 Dec 2026): the list stays.
+            if (saved.prospect.worldCheck === "PENDING") setNotice(withCompliance(saved.prospect.fullName));
+            else open(saved.prospect.id, added);
           }}
         />
       )}

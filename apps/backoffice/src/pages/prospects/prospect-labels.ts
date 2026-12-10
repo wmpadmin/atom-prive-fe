@@ -102,3 +102,8 @@ export const LOST_REASONS: Record<NonNullable<ProspectDetailLostReason>, string>
 export function statusLabel(status: ProspectRowStatus | FollowUpStatusAfter) {
   return STATUS_LABELS[status];
 }
+
+/** Said when a prospect has just gone to Compliance for World-Check (10 Dec 2026). */
+export function withCompliance(name: string) {
+  return `${name} is with Compliance for World-Check and opens once Compliance gives the go-ahead.`;
+}

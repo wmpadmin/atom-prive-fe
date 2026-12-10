@@ -243,7 +243,8 @@ function useWaitingOn(to: string) {
  */
 function useNewOn(to: string) {
   const news = useKycNews(to === "/kyc");
-  return to === "/kyc" ? (news.data?.prospects.length ?? 0) + (news.data?.clients.length ?? 0) : 0;
+  return to === "/kyc" ? (news.data?.prospects.length ?? 0) + (news.data?.clients.length ?? 0)
+    + (news.data?.worldCheck?.length ?? 0) : 0;
 }
 
 /** Yours rather than a desk's: owed once by the person, so only in the workspace they call home. */
