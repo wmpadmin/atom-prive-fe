@@ -14,7 +14,7 @@ import { CircleCheck, CircleDashed, CircleX, Clock, Download, FileText, Plus, Tr
 import { useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { FileViewer } from "../../components/file-viewer";
-import { lockedPaperName, saveLockedUpload } from "../../lib/download";
+import { documentsZipName, lockedPaperName, saveLockedFile, saveLockedUpload } from "../../lib/download";
 import { formatDate, formatRelative } from "../../lib/labels";
 import { hasAnyAuthority } from "../../lib/permissions";
 import { reviewStateLabels, reviewStateTones } from "../kyc/kyc-labels";
@@ -86,9 +86,20 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
           <h2 className="text-lg font-bold">KYC documents</h2>
           <p className="mt-0.5 text-sm text-ink-muted">The papers on file. A new copy goes to Compliance to approve.</p>
         </div>
-        {mayUpload && (
-          <Button variant="secondary" onClick={() => setUploading({})}><Plus aria-hidden="true" />Add a document</Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Every paper on the file as one locked zip (9 Dec 2026): the latest copy of each. */}
+          <Button variant="secondary" disabled={!data.documents.some((one) => one.reviewState !== "REJECTED")}
+            onClick={() => {
+              const name = documentsZipName(data.clientName);
+              protect({ name, of: { customerId: clientId },
+                save: () => saveLockedFile(`/api/backoffice/kyc/clients/${clientId}/documents/zip`, name) });
+            }}>
+            <Download aria-hidden="true" />Download all (.zip)
+          </Button>
+          {mayUpload && (
+            <Button variant="secondary" onClick={() => setUploading({})}><Plus aria-hidden="true" />Add a document</Button>
+          )}
+        </div>
       </div>
 
       {expired.map((one) => (

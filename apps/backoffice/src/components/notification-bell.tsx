@@ -16,6 +16,7 @@ import { formatRelative } from "../lib/labels";
 import { useStaffUser } from "../auth/session";
 import { clientFileHref } from "../lib/permissions";
 import { mayOpenScreen } from "../lib/screen-access";
+import { KYC_NEWS_KEY } from "../pages/kyc/kyc-news";
 
 /**
  * How often the bell asks anyway, with the live channel open.
@@ -60,6 +61,8 @@ export function NotificationBell() {
       openEventStream("/api/backoffice/bell/stream", (event) => {
         if (event === "bell") {
           void queryClient.invalidateQueries({ queryKey: getListMyNotificationsQueryKey({ unreadOnly: false }) });
+          // A desk's send to Compliance rings the bell; the KYC queue's new count follows at once (9 Dec 2026).
+          void queryClient.invalidateQueries({ queryKey: KYC_NEWS_KEY });
         }
       }, stopped.signal)
         .catch(() => {

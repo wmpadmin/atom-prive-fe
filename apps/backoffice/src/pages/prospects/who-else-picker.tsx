@@ -3,17 +3,16 @@ import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Who else was at a call, as a dropdown (8 Dec 2026, mockup approved): every active member of staff A to Z, then the
- * names added on this client's earlier notes, newest last, then a box to add anyone else by name. Several can be
- * ticked; each shows as a chip in the box, taken off with its ×.
+ * Who else was at a call, as a dropdown (8 Dec 2026, mockup approved): every active member of staff A to Z, then Other,
+ * which asks for a name (9 Dec 2026, the user). Several can be ticked; each shows as a chip in the box, taken off with
+ * its ×. A name typed under Other is this note's only: it is not offered again on later notes (9 Dec 2026, the user:
+ * "it should not go in dropdown list for future"; on 8 Dec they had asked for it to come back).
  */
-export function WhoElsePicker({ id, staff, loading, added, value, onChange, invalid }: {
+export function WhoElsePicker({ id, staff, loading, value, onChange, invalid }: {
   id: string;
   /** Staff names, A to Z, the writer left out. */
   staff: string[];
   loading: boolean;
-  /** Names added on this client's earlier notes, oldest first. */
-  added: string[];
   value: string[];
   onChange: (value: string[]) => void;
   invalid?: boolean;
@@ -21,6 +20,7 @@ export function WhoElsePicker({ id, staff, loading, added, value, onChange, inva
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [other, setOther] = useState("");
+  const [writingOther, setWritingOther] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -43,18 +43,13 @@ export function WhoElsePicker({ id, staff, loading, added, value, onChange, inva
   const chosen = new Set(value.map(key));
   const toggle = (name: string) =>
     onChange(chosen.has(key(name)) ? value.filter((one) => key(one) !== key(name)) : [...value, name]);
-  // A name added in this form shows with the earlier ones, at the end, so it can be taken off here too.
   const staffKeys = new Set(staff.map(key));
-  const others = [...added];
-  for (const one of value) {
-    if (!staffKeys.has(key(one)) && !others.some((was) => key(was) === key(one))) others.push(one);
-  }
   const matches = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase());
   const add = () => {
     const name = other.trim().replace(/\s+/g, " ").replace(/,/g, "");
     if (!name) return;
-    // A name already listed is ticked rather than added twice.
-    const listed = [...staff, ...others].find((one) => key(one) === key(name));
+    // A staff name is ticked rather than added twice; a name already on this note is not added again.
+    const listed = staff.find((one) => key(one) === key(name));
     if (!chosen.has(key(listed ?? name))) onChange([...value, listed ?? name]);
     setOther("");
   };
@@ -91,16 +86,17 @@ export function WhoElsePicker({ id, staff, loading, added, value, onChange, inva
             <Group title="Staff" />
             {loading && <li className="px-3 py-2 text-sm text-ink-muted">Loading the staff…</li>}
             {staff.filter(matches).map((name) => <Option key={name} name={name} on={chosen.has(key(name))} onToggle={toggle} />)}
-            {others.some(matches) && <Group title="Added before" />}
-            {others.filter(matches).map((name) => <Option key={name} name={name} on={chosen.has(key(name))} onToggle={toggle} />)}
+            <Option name="Other" on={writingOther} onToggle={() => setWritingOther((was) => !was)} />
           </ul>
-          <div className="flex items-center gap-2 border-t border-line bg-slate-50 p-2">
-            <input value={other} maxLength={200} onChange={(event) => setOther(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
-              placeholder="Add other: a name not in the list" aria-label="Add other"
-              className="min-w-0 flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-primary-600" />
-            <Button size="sm" onClick={add} disabled={!other.trim()}>Add</Button>
-          </div>
+          {writingOther && (
+            <div className="flex items-center gap-2 border-t border-line bg-slate-50 p-2">
+              <input value={other} maxLength={200} onChange={(event) => setOther(event.target.value)} autoFocus
+                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
+                placeholder="Enter name" aria-label="Other: enter name"
+                className="min-w-0 flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-primary-600" />
+              <Button size="sm" onClick={add} disabled={!other.trim()}>Add</Button>
+            </div>
+          )}
         </div>
       )}
     </div>

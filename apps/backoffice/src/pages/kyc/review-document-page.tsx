@@ -22,6 +22,7 @@ import { hasAuthority } from "../../lib/permissions";
 import { DocumentReader } from "./document-reader";
 import { fileMark, pageCount, reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { DecidedBy } from "./kyc-who";
+import { useMarkKycOpened } from "./kyc-news";
 
 const MOST_CHARACTERS = 500;
 
@@ -39,6 +40,8 @@ export function ReviewDocumentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useStaffUser();
+  // A paper of this client's opened: their KYC is opened too, so nothing of theirs is new to this reader (9 Dec 2026).
+  useMarkKycOpened(customerId);
   // Deciding on a paper is Compliance's. A relationship manager opens the same file to put papers on it, and sees
   // what has been decided, but is not offered the decision.
   const decides = hasAuthority(me, "APPROVE_ONBOARDING:CHANGE");

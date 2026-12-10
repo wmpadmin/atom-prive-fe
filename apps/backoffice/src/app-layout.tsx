@@ -73,6 +73,8 @@ import { ScreenGate } from "./components/screen-gate";
 import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
 import { fullMoney, fullNumber } from "./lib/money";
+import { useKycNews } from "./pages/kyc/kyc-news";
+import { NewInMenu } from "./pages/kyc/kyc-news-marks";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
 // A null authority is a screen everyone signed in can reach, such as their own declarations.
@@ -233,6 +235,15 @@ function useWaitingOn(to: string) {
     // Waiting on this reader, not visible to them: a bell that counts somebody else's work sends
     // people to a queue with nothing in it for them.
     + (modelChanges.data?.waitingOnYou ?? 0);
+}
+
+/**
+ * How many clients and prospects have something new for this reader behind a menu entry (9 Dec 2026): the KYC review
+ * queue's, on the Compliance desk. Everything else answers nought.
+ */
+function useNewOn(to: string) {
+  const news = useKycNews(to === "/kyc");
+  return to === "/kyc" ? (news.data?.prospects.length ?? 0) + (news.data?.clients.length ?? 0) : 0;
 }
 
 /** Yours rather than a desk's: owed once by the person, so only in the workspace they call home. */
@@ -594,12 +605,13 @@ function NavEntry({
   const here = !holdOpen && (isHere(item, pathname, search)
     || (closed && item.below.some((under) => isHere(under, pathname, search))));
   const waiting = useWaitingOn(item.to);
+  const fresh = useNewOn(item.to);
 
   if (rail) {
     return (
       <>
         <li>
-          <RailTip label={waiting > 0 ? `${item.label} · ${waiting}` : item.label} show>
+          <RailTip label={fresh > 0 ? `${item.label} · ${fresh} new` : waiting > 0 ? `${item.label} · ${waiting}` : item.label} show>
             <Link
               to={item.to}
               aria-label={item.label}
@@ -608,7 +620,7 @@ function NavEntry({
                 here ? HERE_CLASS : IDLE_CLASS)}
             >
               <Icon className="size-4.5" aria-hidden="true" />
-              {waiting > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary-600" aria-hidden="true" />}
+              {(waiting > 0 || fresh > 0) && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary-600" aria-hidden="true" />}
             </Link>
           </RailTip>
         </li>
@@ -656,6 +668,8 @@ function NavEntry({
             is a queue people stop looking at; the number is what makes somebody open it on the day there
             is something in it, and its absence is what lets them leave it alone on the days there is not. */}
         {waiting > 0 && <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums">{waiting}</span>}
+        {/* What is new in the KYC review queue for this Compliance reader (9 Dec 2026). */}
+        {fresh > 0 && <NewInMenu count={fresh} />}
         {/* The arrow says whether the section is open; the entry itself opens and closes it. */}
         {closes && (
           <ChevronDown

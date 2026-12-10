@@ -14,6 +14,8 @@ import { PagedFooter } from "../../lib/paged-rows";
 import { useTableView } from "../../lib/table-view";
 import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { ProspectDecisionPanel } from "./prospect-decision-panel";
+import { useKycNews } from "./kyc-news";
+import { NewTag } from "./kyc-news-marks";
 
 const STANDINGS = [
   { id: "", label: "Every prospect" },
@@ -270,6 +272,8 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
   // Compliance do not see a prospect's Agreement tab (24 Nov 2026), so for them the approved box only says what is next.
   const compliance = user.activeRole === "COMPLIANCE";
   const [deciding, setDeciding] = useState<ProspectReviewRow | null>(null);
+  // Prospects with something new to this Compliance reader (9 Dec 2026).
+  const fresh = new Set(useKycNews().data?.prospects ?? []);
   const acts: Acts = { open: (row, holder) => void navigate(holder ? `/kyc/${holder}?from=queue` : documentsOf(row)) };
   const [typed, setTyped] = useState("");
   const [standing, setStanding] = useState("");
@@ -481,7 +485,10 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
                     <div className="flex items-center gap-3">
                       <Avatar name={row.fullName} />
                       <div className="min-w-0">
-                        <span className="block font-semibold whitespace-nowrap">{row.fullName}</span>
+                        <span className="flex items-center gap-2 font-semibold whitespace-nowrap">
+                          {row.fullName}
+                          {fresh.has(row.prospectId) && <NewTag />}
+                        </span>
                         <span className="block text-xs text-ink-muted">{who(row)}</span>
                       </div>
                     </div>

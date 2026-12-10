@@ -6,7 +6,7 @@
 .agreement-paper .docx-wrapper { background: transparent !important; padding: 10px !important; }
 .agreement-paper .docx-wrapper > section.docx { box-shadow: 0 6px 20px -10px rgb(15 23 42 / 0.35); margin-bottom: 14px !important; }
 
-/* A navy title box as Word draws it: one box for its paragraphs, the border's space inside it (6pt by 8pt). */
+/* A title box as Word draws it: one box for its paragraphs, the border's space inside it (6pt by 8pt). */
 .agreement-paper .agreement-banner { padding: 6pt 8.5pt; }
 .agreement-paper .agreement-banner > p { margin-left: 0 !important; margin-right: 0 !important; }
 

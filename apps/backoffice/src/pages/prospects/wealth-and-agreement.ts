@@ -60,13 +60,6 @@ export function agreementRow(view: AgreementView): ExtraRow & { at: string | nul
   };
 }
 
-/** The section's state from its rows, as the checklist's sections read theirs. */
-export function extraSection(rows: ExtraRow[]): "COMPLETE" | "PENDING" | "NOT_STARTED" {
-  if (rows.length > 0 && rows.every((row) => row.done)) return "COMPLETE";
-  if (rows.some((row) => row.done || row.started)) return "PENDING";
-  return "NOT_STARTED";
-}
-
 /**
  * The prospect's wealth tables and agreement, from the queries their own tabs use; null while loading, when there is no
  * prospect, or when the reader may not open them.
@@ -83,6 +76,9 @@ export function useWealthAndAgreement(prospectId: string | null | undefined) {
 
 /** The permission matrix's Wealth accumulation sheet line (8 Dec 2026), by the address the matrix gives it. */
 export const WEALTH_SHEET = "/prospective-clients/wealth-sheet";
+
+/** The permission matrix's Pricing line (9 Dec 2026): who sees a prospect's Pricing tab. */
+export const PRICING = "/prospective-clients/pricing";
 
 /**
  * The self-certification as filled in at onboarding (8 Dec 2026), for its line beside the agreement: the onboarding

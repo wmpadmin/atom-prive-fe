@@ -355,7 +355,7 @@ export function withoutEmptyPages(root: HTMLElement) {
 }
 
 /**
- * The navy title boxes (the agreement's title, each Schedule's heading) as Word draws them (27 Nov 2026). Each is two
+ * The title boxes (the agreement's title, each Schedule's heading; black since 9 Dec 2026) as Word draws them. Each is two
  * or three paragraphs that share one border and one fill, and Word draws a run of such paragraphs as a single box,
  * with the border's own space (6pt above and below, 8pt either side) inside it. The viewer drew each paragraph as a
  * strip of its own, with white gaps between them and no room around the words, and left out the letter spacing of

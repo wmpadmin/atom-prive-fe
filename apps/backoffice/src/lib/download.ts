@@ -1,5 +1,6 @@
 import { httpFile } from "@atomprive/api-client";
 import { getLockPaperUrl } from "@atomprive/api-client/backoffice";
+import { formatDate } from "./labels";
 
 /**
  * Saves a file the API holds under the name the API gave it. Used for exports that are not text — a report on
@@ -106,4 +107,9 @@ export async function saveLockedUpload(url: string, fileName: string): Promise<v
 /** The name a paper is saved under once locked: a photograph's ends .pdf. */
 export function lockedPaperName(fileName: string): string {
   return /\.(jpe?g|png)$/i.test(fileName) ? fileName.replace(/\.(jpe?g|png)$/i, ".pdf") : fileName;
+}
+
+/** What a zip of every paper on a Documents tab is saved as (9 Dec 2026): whose papers they are, and the day. */
+export function documentsZipName(whose: string): string {
+  return `${whose} · Documents ${formatDate(new Date().toISOString())}.zip`.replace(/[\\/:*?"<>|]/g, " ");
 }

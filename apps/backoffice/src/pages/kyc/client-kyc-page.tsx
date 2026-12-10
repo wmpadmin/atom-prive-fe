@@ -36,10 +36,21 @@ import { hasAnyAuthority, hasAuthority, UPLOADS_CLIENT_DOCUMENTS } from "../../l
 import { shortTitle } from "../../lib/short-title";
 import { WealthTables, type WealthDecision } from "../prospects/prospect-wealth";
 import { toFormErrors } from "../../lib/api-errors";
+import { DecideSeveral, TickBox } from "./decide-several";
+import { useMarkKycOpened } from "./kyc-news";
 
 /** One holder of a shared account, with how their papers stand (8 Dec 2026). Read by shape until the API client is next generated. */
 type KycHolder = { customerId: string; name: string; primary: boolean; approved: number; awaiting: number };
 type WithHolders = ClientKycFile & { holders?: KycHolder[]; prospectId?: string | null };
+
+/**
+ * A paper awaiting a decision that is Compliance's to make (10 Dec 2026): a prospect's only once the desk has sent it, so
+ * Approve all never takes in a paper the server would refuse. `withCompliance` is read by shape until the API client is
+ * next generated; an older server without it counts every paper awaiting review.
+ */
+function withCompliance(row: KycDocumentRow) {
+  return row.reviewState === "AWAITING_REVIEW" && (row as KycDocumentRow & { withCompliance?: boolean }).withCompliance !== false;
+}
 
 /** Where a client's file can be opened from, so Back returns to the screen the reader actually left. */
 const CAME_FROM: Record<string, { to: string; label: string }> = {
@@ -137,6 +148,8 @@ export function ClientKycPage() {
   const file = useGetClientKycFile<ClientKycFile, ApiError>(customerId, {
     query: { enabled: Boolean(customerId) },
   });
+  // Opened: nothing here is new to this Compliance reader any more (9 Dec 2026).
+  useMarkKycOpened(customerId);
   // Set when a decision was just recorded on a document's own screen and this page was returned to.
   const decided = (useLocation().state as { decided?: boolean } | null)?.decided === true;
   const [search] = useSearchParams();
@@ -151,7 +164,13 @@ export function ClientKycPage() {
   const keepsTheChecklist = hasAuthority(useStaffUser(), "APPROVE_ONBOARDING:CHANGE");
 
   const documents = file.data?.documents ?? [];
-  const waiting = documents.filter((one) => one.reviewState === "AWAITING_REVIEW");
+  const waiting = documents.filter(withCompliance);
+  // Papers ticked to decide together (9 Dec 2026), this holder's only: another holder's tab starts with none.
+  const [ticked, setTicked] = useState<{ holder: string; ids: string[] }>({ holder: "", ids: [] });
+  const chosen = waiting.filter((one) => ticked.holder === customerId && ticked.ids.includes(one.id));
+  const tick = (ids: string[]) => setTicked({ holder: customerId, ids });
+  const [together, setTogether] = useState<{ approve: boolean; papers: KycDocumentRow[] }>();
+  const [decidedTogether, setDecidedTogether] = useState<{ holder: string; said: string }>();
   // Read before the pack has arrived, because how this reader has arranged it is a thing about them and
   // not about the fetch — a hook React sees on one render and not the next is a hook it cannot keep in
   // order.
@@ -254,6 +273,20 @@ export function ClientKycPage() {
         </Alert>
       )}
 
+      {decidedTogether?.holder === customerId && <Alert tone="success">{decidedTogether.said}</Alert>}
+
+      {together && (
+        <DecideSeveral approve={together.approve} papers={together.papers}
+          holderName={shown?.name ?? file.data.clientName}
+          onClose={() => setTogether(undefined)}
+          onDone={(count) => {
+            setDecidedTogether({ holder: customerId,
+              said: `${together.approve ? "Approved" : "Rejected"} ${count} paper${count === 1 ? "" : "s"}.` });
+            setTogether(undefined);
+            tick([]);
+          }} />
+      )}
+
       {(file.data.checklist.length > 0 || file.data.exceptions.length > 0) && (
         <Checklist
           customerId={file.data.customerId}
@@ -273,6 +306,11 @@ export function ClientKycPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {keepsTheChecklist && waiting.length > 0 && (
+              <Button size="sm" onClick={() => setTogether({ approve: true, papers: waiting })}>
+                <Check aria-hidden="true" />Approve all ({waiting.length})
+              </Button>
+            )}
             <ViewTabs
               views={view.views}
               current={view.current}
@@ -297,11 +335,39 @@ export function ClientKycPage() {
             />
           </div>
         </div>
+        {chosen.length > 0 && (
+          <div className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-2 text-sm">
+            <span>
+              <span className="font-bold">{chosen.length} selected</span>
+              {" · "}
+              <button type="button" className="font-semibold text-primary-700 hover:underline" onClick={() => tick([])}>
+                Clear
+              </button>
+            </span>
+            <span className="flex gap-2">
+              <Button size="sm" variant="secondary" className="text-red-700"
+                onClick={() => setTogether({ approve: false, papers: chosen })}>
+                Reject selected ({chosen.length})
+              </Button>
+              <Button size="sm" onClick={() => setTogether({ approve: true, papers: chosen })}>
+                <Check aria-hidden="true" />Approve selected ({chosen.length})
+              </Button>
+            </span>
+          </div>
+        )}
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-                <th scope="col" className="py-3 pr-4 pl-6">Document</th>
+                {keepsTheChecklist && waiting.length > 0 && (
+                  <th scope="col" className="w-10 py-3 pl-6">
+                    <TickBox label="Select every paper awaiting review"
+                      checked={chosen.length === waiting.length}
+                      partly={chosen.length > 0 && chosen.length < waiting.length}
+                      onChange={(on) => tick(on ? waiting.map((one) => one.id) : [])} />
+                  </th>
+                )}
+                <th scope="col" className={cn("py-3 pr-4", keepsTheChecklist && waiting.length > 0 ? "pl-2" : "pl-6")}>Document</th>
                 {shownColumns.map((column, at) => (
                   <th
                     key={column.id}
@@ -327,7 +393,7 @@ export function ClientKycPage() {
             <tbody className="divide-y divide-line">
               {documents.length === 0 && (
                 <tr>
-                  <td colSpan={shownColumns.length + 1} className="px-6 py-10 text-center text-ink-muted">
+                  <td colSpan={shownColumns.length + 2} className="px-6 py-10 text-center text-ink-muted">
                     Nothing on file for this client yet.
                   </td>
                 </tr>
@@ -338,9 +404,18 @@ export function ClientKycPage() {
                   // A document is read on its own screen, where it has the room: any of them opens, decided
                   // on or not, because a decision already taken is still worth reading back.
                   onClick={() => void navigate(`/kyc/${customerId}/documents/${row.id}${from ? `?from=${from}` : ""}`)}
-                  className="cursor-pointer hover:bg-slate-50/60"
+                  className={cn("cursor-pointer hover:bg-slate-50/60", chosen.some((one) => one.id === row.id) && "bg-primary-50/60")}
                 >
-                  <td className="py-3 pr-4 pl-6">
+                  {keepsTheChecklist && waiting.length > 0 && (
+                    <td className="w-10 py-3 pl-6">
+                      {withCompliance(row) && (
+                        <TickBox label={`Select ${row.kindTitle}`} checked={chosen.some((one) => one.id === row.id)}
+                          onChange={(on) => tick(on ? [...chosen.map((one) => one.id), row.id]
+                            : chosen.filter((one) => one.id !== row.id).map((one) => one.id))} />
+                      )}
+                    </td>
+                  )}
+                  <td className={cn("py-3 pr-4", keepsTheChecklist && waiting.length > 0 ? "pl-2" : "pl-6")}>
                     <div className="flex items-center gap-3">
                       <span className="grid h-8 w-10 shrink-0 place-items-center rounded-md border border-line bg-slate-50 text-2xs font-bold text-ink-soft">
                         {fileMark(row.contentType)}

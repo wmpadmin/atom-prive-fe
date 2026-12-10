@@ -3,13 +3,13 @@ import { useGetProspect, type ProspectDetail } from "@atomprive/api-client/backo
 import { cn } from "@atomprive/ui";
 import {
   ArrowLeft, Bookmark, CalendarDays, ChartNoAxesColumn, FileText, Info, Mail, NotebookPen, Pencil,
-  FolderOpen, Landmark, Signature, Users, type LucideIcon,
+  FolderOpen, Landmark, Signature, Tag, Users, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { mayOpenScreen } from "../../lib/screen-access";
-import { WEALTH_SHEET } from "./wealth-and-agreement";
+import { PRICING, WEALTH_SHEET } from "./wealth-and-agreement";
 import { countryName } from "../../lib/countries";
 import { formatDateTime } from "../../lib/labels";
 import { ProspectPipeline } from "./next-step";
@@ -24,12 +24,13 @@ import { ProspectAgreement } from "./prospect-agreement";
 import { ProspectDocumentsTab } from "./prospect-documents-tab";
 import { ProspectHolders } from "./prospect-holders";
 import { ProspectWealth } from "./prospect-wealth";
+import { ProspectPricing } from "./prospect-pricing";
 import { ProspectForm } from "./prospect-form";
 import { LOST_REASONS, OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
 import { EmailBox, LogFollowUp, LostDialog, Muted, Reopen } from "./prospect-panel";
 import { rmNames, rmsOf } from "./relationship-managers";
 
-type Tab = "details" | "holders" | "people" | "documents" | "wealth" | "agreement" | "call-notes" | "email";
+type Tab = "details" | "holders" | "people" | "documents" | "wealth" | "pricing" | "agreement" | "call-notes" | "email";
 
 /**
  * One prospect on a page of its own (22 Nov 2026): the firm found the side panel too tight, the ownership graph above
@@ -103,6 +104,8 @@ export function ProspectPage() {
       { id: "documents" as const, label: "Documents", icon: FolderOpen },
       ...(mayOpenScreen(user, WEALTH_SHEET) ? [{ id: "wealth" as const, label: "Wealth", icon: Landmark }] : []),
     ] : []),
+    // Pricing, after Wealth (9 Dec 2026): the permission matrix's Pricing line alone decides who sees it, on every desk.
+    ...(mayOpenScreen(user, PRICING) ? [{ id: "pricing" as const, label: "Pricing", icon: Tag }] : []),
     // Meetings and Activity log were taken off (25 Nov 2026): each contact is on Call notes.
     { id: "call-notes", label: "Call notes", icon: NotebookPen },
     ...(detail.mayChange && open && row.email && !row.doNotEmail ? [{ id: "email" as const, label: "Send email", icon: Mail }] : []),
@@ -213,6 +216,7 @@ export function ProspectPage() {
         {current === "documents" && <ProspectDocumentsTab detail={detail} />}
         {current === "agreement" && <ProspectAgreement prospectId={row.id} entity={entity} />}
         {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} />}
+        {current === "pricing" && <ProspectPricing prospectName={row.fullName} />}
         {current === "call-notes" && <CallNotes prospectId={row.id} mayWrite={detail.mayChange && !draft} />}
         {current === "email" && <EmailBox detail={detail} />}
       </section>

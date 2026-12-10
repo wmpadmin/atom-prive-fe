@@ -8,7 +8,7 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Button, SelectInput, cn, useProtectFile } from "@atomprive/ui";
 import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, ClipboardList, Clock, Download, FileText, Landmark, RefreshCw, Send, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { FileViewer } from "../../components/file-viewer";
@@ -44,7 +44,7 @@ const AVAILABILITY: { id: string; label: string }[] = [
  * cover, its availability and a remark, and its files: uploaded on the row, sent to Compliance from the row, approved or
  * rejected there by Compliance. The System rows are the firm's own checks: marked, not uploaded.
  */
-export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, sending, onSend, onChanged, extra }: {
+export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, sending, onSend, onChanged }: {
   prospectId: string;
   holder: HolderPapers;
   checks: KycCheck[];
@@ -53,8 +53,6 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   sending: string | null;
   onSend: (documentId: string) => void;
   onChanged: (next?: DocumentsView) => void;
-  /** One more section after the firm's (8 Dec 2026): the wealth sheet and the agreement, counted with them. */
-  extra?: ReactNode;
 }) {
   const [uploading, setUploading] = useState<PaperLine | null>(null);
   const byPaper = new Map(checks.map((one) => [one.paperId, one]));
@@ -71,7 +69,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
     <div className="mt-3 space-y-3">
       {/* The line explaining the rows taken away (8 Dec 2026, the user: "remove this line"). */}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length + (extra ? 1 : 0)}</span>
+        <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length}</span>
       </div>
       {sections.map((section) => {
         const Icon = section.icon;
@@ -122,7 +120,6 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
           </section>
         );
       })}
-      {extra}
       {uploading && (
         <AddDocumentDialog holder={holder} only={uploading} onClose={() => setUploading(null)}
           onDone={() => { setUploading(null); onChanged(); }} />
