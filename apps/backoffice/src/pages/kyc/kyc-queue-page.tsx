@@ -35,6 +35,8 @@ import { ProspectsReviewTab } from "./prospects-review-tab";
 import { DueAgainTab } from "./due-again-tab";
 import { useDueAgain } from "./fresh-copies";
 import { remindedWhen, SendKycReminder } from "./send-kyc-reminder";
+import { useKycNews } from "./kyc-news";
+import { NewOnTab, NewTag } from "./kyc-news-marks";
 
 /**
  * The queue Compliance work through: the clients whose KYC is pending.
@@ -194,6 +196,9 @@ export function KycReviewQueuePage() {
   // no longer settled either: without this box they were on no list anywhere.
   const expired = useListExpiredClients<ExpiredClient[], ApiError>();
   const lapsed = expired.data ?? [];
+  // What is new to this Compliance reader (9 Dec 2026): counted on each tab, marked on each row.
+  const news = useKycNews();
+  const freshClients = new Set(news.data?.clients ?? []);
 
   const rows = queue.data?.items ?? [];
   const found = queue.data?.totalItems ?? 0;
@@ -217,13 +222,15 @@ export function KycReviewQueuePage() {
           the clients themselves, whose papers are kept current afterwards; and since 26 Nov 2026 what is due again. */}
       <div role="tablist" aria-label="Whose KYC" className="flex w-fit rounded-lg border border-line bg-white p-0.5 text-sm font-semibold">
         {([
-          ["PC", `Prospective clients${waitingProspects ? ` (${waitingProspects})` : ""}`],
-          ["CLIENTS", "All clients"],
-          ["DUE", `Due again${dueAgain.data?.length ? ` (${dueAgain.data.length})` : ""}`],
-        ] as const).map(([id, label]) => (
+          ["PC", `Prospective clients${waitingProspects ? ` (${waitingProspects})` : ""}`, news.data?.prospects.length ?? 0],
+          ["CLIENTS", "All clients", freshClients.size],
+          ["DUE", `Due again${dueAgain.data?.length ? ` (${dueAgain.data.length})` : ""}`, 0],
+        ] as const).map(([id, label, fresh]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={cn("rounded-md px-4 py-1.5", tab === id ? "bg-primary-600 text-white" : "text-ink-soft hover:bg-canvas")}>
+            className={cn("inline-flex items-center gap-2 rounded-md px-4 py-1.5",
+              tab === id ? "bg-primary-600 text-white" : "text-ink-soft hover:bg-canvas")}>
             {label}
+            {fresh > 0 && <NewOnTab count={fresh} on={tab === id} />}
           </button>
         ))}
       </div>
@@ -423,7 +430,8 @@ export function KycReviewQueuePage() {
                 </tr>
               )}
               {rows.map((row) => (
-                <Row key={row.customerId} row={row} columns={shownColumns} decides={decides} />
+                <Row key={row.customerId} row={row} columns={shownColumns} decides={decides}
+                  fresh={freshClients.has(row.customerId)} />
               ))}
             </tbody>
           </table>
@@ -538,7 +546,7 @@ function Tile({ label, count, hint }: { label: string; count?: number; hint: str
   );
 }
 
-function Row({ row, columns, decides }: { row: ReviewRow; columns: Column[]; decides: boolean }) {
+function Row({ row, columns, decides, fresh }: { row: ReviewRow; columns: Column[]; decides: boolean; fresh: boolean }) {
   const navigate = useNavigate();
   return (
     <tr
@@ -551,7 +559,10 @@ function Row({ row, columns, decides }: { row: ReviewRow; columns: Column[]; dec
         <div className="flex items-center gap-3">
           <Avatar name={row.clientName} photo={row.clientPhoto} />
           <div className="min-w-0">
-            <span className="block truncate font-semibold">{row.clientName}</span>
+            <span className="flex items-center gap-2">
+              <span className="truncate font-semibold">{row.clientName}</span>
+              {fresh && <NewTag />}
+            </span>
             <span className="block truncate text-xs text-ink-muted">
               {clientTypeLabels[row.clientType]}
               {row.countryCode && ` · ${countryName(row.countryCode)}`}

@@ -9,17 +9,15 @@ import {
   type PaperLine,
   type UploadKycDocumentKind,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Send } from "lucide-react";
+import { Download, Send } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
+import { documentsZipName, saveLockedFile } from "../../lib/download";
 import { FileViewer } from "../../components/file-viewer";
 import { useAfterCompliance } from "./compliance-review";
 import { EntityChecklist } from "./entity-checklist";
-import { useWealthAndAgreement } from "./wealth-and-agreement";
-import { WealthAndAgreementSection } from "./wealth-and-agreement-section";
 
 export const api = (url: string) => `/api${url.replace("/api", "")}`;
 
@@ -40,11 +38,9 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   onHolder?: (index: number) => void;
 }) {
   const documents = useGetProspectDocuments<DocumentsView, ApiError>(prospectId);
+  const protect = useProtectFile();
   const queryClient = useQueryClient();
   const after = useAfterCompliance(prospectId);
-  // The wealth sheet and the agreement listed with the papers (8 Dec 2026); left out if the reader may not open them.
-  const extra = useWealthAndAgreement(prospectId);
-  const compliance = useStaffUser().activeRole === "COMPLIANCE";
   const [ownAt, setOwnAt] = useState(0);
   const holderAt = chosenAt ?? ownAt;
   const setHolderAt = onHolder ?? setOwnAt;
@@ -60,7 +56,6 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
     else void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
   };
   const holder = view.holders[Math.min(holderAt, view.holders.length - 1)];
-  const main = view.holders.find((one) => one.primary) ?? view.holders[0];
   // Open until Compliance approve everything, or reject it (23 Nov 2026).
   const closed = view.stage === "AGREEMENT_PENDING" || view.stage === "REJECTED" || view.stage === "ONBOARDED"
     || (view.stage as string) === "ADMIN_REVIEW";
@@ -97,6 +92,9 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
     }
   }
 
+  // A file on this holder's tab that Compliance haven't turned down: what Download all puts in its zip (9 Dec 2026).
+  const zipHolds = Boolean(holder?.papers.some((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")));
+
   // In the holder tabs' row when there are several holders (8 Dec 2026), beside the heading when there is one.
   const sendAllButton = editable && unsent > 0 && (
     <Button size="sm" disabled={sending !== null} onClick={() => void sendAll()}>
@@ -121,16 +119,23 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
                 )}
               </h3>
             </div>
-            {view.holders.length <= 1 && sendAllButton}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Every paper on this holder's tab as one locked zip (9 Dec 2026): the latest copy of each, by section. */}
+              <Button size="sm" variant="secondary" disabled={!zipHolds}
+                onClick={() => {
+                  const name = documentsZipName(holder.name);
+                  protect({ name, of: { customerId: holder.customerId },
+                    save: () => saveLockedFile(`/api/backoffice/prospects/${prospectId}/documents/zip?holder=${holder.customerId}`, name) });
+                }}>
+                <Download aria-hidden="true" />Download all (.zip)
+              </Button>
+              {view.holders.length <= 1 && sendAllButton}
+            </div>
           </div>
           {/* A person's documents in the same design as an entity's (24 Nov 2026): the firm's sheet row by row, by
               section, each row with its availability, remark and files, uploaded and decided on the row. */}
           <EntityChecklist prospectId={prospectId} holder={holder} checks={view.checks} editable={editable}
-            mayDecide={mayDecide && !closed} sending={sending} onSend={(id) => void send(id)} onChanged={refresh}
-            extra={extra && (
-              <WealthAndAgreementSection prospectId={prospectId} name={main?.name ?? holder.name} entity={Boolean(main?.entity)}
-                holder={holder} wealth={extra.wealth} agreement={extra.agreement} agreementTab={!compliance} mayFill={editable} />
-            )} />
+            mayDecide={mayDecide && !closed} sending={sending} onSend={(id) => void send(id)} onChanged={refresh} />
         </section>
       )}
       {adding && editable && holder && (

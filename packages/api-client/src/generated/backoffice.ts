@@ -3670,8 +3670,8 @@ export interface JsonNode {
   textual?: boolean;
   boolean?: boolean;
   binary?: boolean;
-  number?: boolean;
   floatingPointNumber?: boolean;
+  number?: boolean;
   empty?: boolean;
   array?: boolean;
   null?: boolean;
@@ -5524,6 +5524,7 @@ export const ScreenGrantScreen = {
   CLIENT_MANAGEMENT: 'CLIENT_MANAGEMENT',
   PROSPECTIVE_CLIENTS: 'PROSPECTIVE_CLIENTS',
   WEALTH_SHEET: 'WEALTH_SHEET',
+  PRICING: 'PRICING',
   ALL_CLIENTS: 'ALL_CLIENTS',
   ASSIGNED_CUSTOMERS: 'ASSIGNED_CUSTOMERS',
   DEACTIVATION_REQUESTS: 'DEACTIVATION_REQUESTS',
@@ -7388,6 +7389,47 @@ export interface KycDecisionRequest {
      * @maxLength 500
      */
   reason: string;
+}
+
+export interface KycPaperDecision {
+  documentId: string;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface KycDecisionsRequest {
+  approved: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     * @nullable
+     */
+  reason: string | null;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  papers: KycPaperDecision[];
+}
+
+export type KycDecisionsClientKycStatus = typeof KycDecisionsClientKycStatus[keyof typeof KycDecisionsClientKycStatus];
+
+
+export const KycDecisionsClientKycStatus = {
+  NOT_SUBMITTED: 'NOT_SUBMITTED',
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface KycDecisions {
+  documents: KycDocumentRow[];
+  clientKycStatus: KycDecisionsClientKycStatus;
 }
 
 export interface KycReminder {
@@ -10003,6 +10045,11 @@ export interface CustomerPage {
   page: number;
   size: number;
   totalItems: number;
+}
+
+export interface NewInQueue {
+  prospects: string[];
+  clients: string[];
 }
 
 export interface BreakAmount {
@@ -14098,6 +14145,7 @@ export const ScreenOptionScreen = {
   CLIENT_MANAGEMENT: 'CLIENT_MANAGEMENT',
   PROSPECTIVE_CLIENTS: 'PROSPECTIVE_CLIENTS',
   WEALTH_SHEET: 'WEALTH_SHEET',
+  PRICING: 'PRICING',
   ALL_CLIENTS: 'ALL_CLIENTS',
   ASSIGNED_CUSTOMERS: 'ASSIGNED_CUSTOMERS',
   DEACTIVATION_REQUESTS: 'DEACTIVATION_REQUESTS',
@@ -14615,6 +14663,10 @@ q: string;
 
 export type RejectedRecordsParams = {
 limit?: number;
+};
+
+export type ZipProspectDocumentsParams = {
+holder: string;
 };
 
 export type CheckProspectDuplicatesParams = {
@@ -22609,7 +22661,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
 
 export const getUpdateRoleScreenUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',) => {
+    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',) => {
 
 
 
@@ -22618,7 +22670,7 @@ export const getUpdateRoleScreenUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' 
 }
 
 export const updateRoleScreen = async (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',
+    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',
     updateRoleScreenRequest: UpdateRoleScreenRequest, options?: Parameters<typeof http>[1]): Promise<RoleScreensView> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -22680,7 +22732,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateRoleScreenMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoleScreen>>>
     export type UpdateRoleScreenMutationBody = UpdateRoleScreenRequest
     export type UpdateRoleScreenMutationError = unknown
-    export type UpdateRoleScreenMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL';data: UpdateRoleScreenRequest}
+    export type UpdateRoleScreenMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL';data: UpdateRoleScreenRequest}
 
     export const useUpdateRoleScreen = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleScreen>>, TError,UpdateRoleScreenMutationVariables, TContext>, request?: SecondParameter<typeof http>}
@@ -32419,6 +32471,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDecideKycDocumentMutationOptions(options), queryClient);
     }
 
+export const getDecideKycDocumentsUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/documents/decisions`
+}
+
+export const decideKycDocuments = async (kycDecisionsRequest: KycDecisionsRequest, options?: Parameters<typeof http>[1]): Promise<KycDecisions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<KycDecisions>(getDecideKycDocumentsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kycDecisionsRequest)
+  }
+);}
+
+
+
+
+
+export const getDecideKycDocumentsMutationKey = () => ['decideKycDocuments'] as const;
+
+export const getDecideKycDocumentsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext> => {
+
+const mutationKey = getDecideKycDocumentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideKycDocuments>>, DecideKycDocumentsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  decideKycDocuments(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideKycDocumentsMutationResult = NonNullable<Awaited<ReturnType<typeof decideKycDocuments>>>
+    export type DecideKycDocumentsMutationBody = KycDecisionsRequest
+    export type DecideKycDocumentsMutationError = unknown
+    export type DecideKycDocumentsMutationVariables = {data: KycDecisionsRequest}
+
+    export const useDecideKycDocuments = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideKycDocuments>>,
+        TError,
+        DecideKycDocumentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideKycDocumentsMutationOptions(options), queryClient);
+    }
+
 export const getSendKycReminderUrl = (customerId: string,) => {
 
 
@@ -32733,6 +32867,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAskForPaperMutationOptions(options), queryClient);
+    }
+
+export const getMarkKycFileOpenedUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc-news/${customerId}/opened`
+}
+
+export const markKycFileOpened = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getMarkKycFileOpenedUrl(customerId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkKycFileOpenedMutationKey = () => ['markKycFileOpened'] as const;
+
+export const getMarkKycFileOpenedMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext> => {
+
+const mutationKey = getMarkKycFileOpenedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markKycFileOpened>>, MarkKycFileOpenedMutationVariables> = (props) => {
+          const {customerId} = props ?? {};
+
+          return  markKycFileOpened(customerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkKycFileOpenedMutationResult = NonNullable<Awaited<ReturnType<typeof markKycFileOpened>>>
+
+    export type MarkKycFileOpenedMutationError = unknown
+    export type MarkKycFileOpenedMutationVariables = {customerId: string}
+
+    export const useMarkKycFileOpened = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markKycFileOpened>>,
+        TError,
+        MarkKycFileOpenedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkKycFileOpenedMutationOptions(options), queryClient);
     }
 
 export const getBankHoldingsStandingUrl = (bankId: string,) => {
@@ -44193,6 +44395,116 @@ export function useGetProspectDocuments<TData = Awaited<ReturnType<typeof getPro
 
 
 
+export const getZipProspectDocumentsUrl = (id: string,
+    params: ZipProspectDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/documents/zip?${stringifiedParams}` : `/api/backoffice/prospects/${id}/documents/zip`
+}
+
+export const zipProspectDocuments = async (id: string,
+    params: ZipProspectDocumentsParams, options?: Parameters<typeof http>[1]): Promise<Blob> => {
+
+  return http<Blob>(getZipProspectDocumentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getZipProspectDocumentsQueryKey = (id: string,
+    params?: ZipProspectDocumentsParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/documents/zip`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getZipProspectDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getZipProspectDocumentsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof zipProspectDocuments>>> = ({ signal }) => zipProspectDocuments(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ZipProspectDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof zipProspectDocuments>>>
+export type ZipProspectDocumentsQueryError = unknown
+
+
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipProspectDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipProspectDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipProspectDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipProspectDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getZipProspectDocumentsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetProspectApprovalReadinessUrl = (id: string,) => {
 
 
@@ -49299,6 +49611,101 @@ export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getCli
 
 
 
+export const getZipClientKycDocumentsUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/documents/zip`
+}
+
+export const zipClientKycDocuments = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<Blob> => {
+
+  return http<Blob>(getZipClientKycDocumentsUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getZipClientKycDocumentsQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/clients/${customerId}/documents/zip`
+    ] as const;
+    }
+
+
+export const getZipClientKycDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getZipClientKycDocumentsQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof zipClientKycDocuments>>> = ({ signal }) => zipClientKycDocuments(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ZipClientKycDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof zipClientKycDocuments>>>
+export type ZipClientKycDocumentsQueryError = unknown
+
+
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipClientKycDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipClientKycDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipClientKycDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipClientKycDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getZipClientKycDocumentsQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListClientFilesUrl = (params?: ListClientFilesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -49484,6 +49891,101 @@ export function useGetKycChecklist<TData = Awaited<ReturnType<typeof getKycCheck
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetKycChecklistQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListKycQueueNewsUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc-news`
+}
+
+export const listKycQueueNews = async ( options?: Parameters<typeof http>[1]): Promise<NewInQueue> => {
+
+  return http<NewInQueue>(getListKycQueueNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKycQueueNewsQueryKey = () => {
+    return [
+    `/api/backoffice/kyc-news`
+    ] as const;
+    }
+
+
+export const getListKycQueueNewsQueryOptions = <TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKycQueueNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKycQueueNews>>> = ({ signal }) => listKycQueueNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListKycQueueNewsQueryResult = NonNullable<Awaited<ReturnType<typeof listKycQueueNews>>>
+export type ListKycQueueNewsQueryError = unknown
+
+
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycQueueNews>>,
+          TError,
+          Awaited<ReturnType<typeof listKycQueueNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycQueueNews>>,
+          TError,
+          Awaited<ReturnType<typeof listKycQueueNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListKycQueueNewsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

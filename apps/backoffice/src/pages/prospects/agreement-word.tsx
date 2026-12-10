@@ -299,7 +299,7 @@ export function AgreementSelfCertification({ prospectId, entity }: { prospectId:
             </div>
           )}
           <div ref={pages} className="agreement-cert mt-4">
-            <div className="op-doc">
+            <div className="op-doc op-brand">
               <CertEditProvider value={editing}><SelfCertificationPages application={application} /></CertEditProvider>
             </div>
           </div>

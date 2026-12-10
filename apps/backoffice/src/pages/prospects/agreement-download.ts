@@ -39,8 +39,9 @@ export async function drawAgreement(root: HTMLElement, entity: boolean, kept: Ag
   if (gone()) return null;
   root.innerHTML = "";
   // The footer's page number is not drawn: these pages are not Word's. Download Word has them as Word lays them out.
+  // The header is: it is the firm's logo, at the top of every page (9 Dec 2026).
   await renderAsync(ready.file, root, undefined, {
-    inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: false, renderFooters: false,
+    inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, renderHeaders: true, renderFooters: false,
   });
   if (gone()) return null;
   numbered(root, ready.labels);

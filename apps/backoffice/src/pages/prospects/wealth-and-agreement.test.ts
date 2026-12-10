@@ -1,6 +1,6 @@
 import type { AgreementView, WealthView } from "@atomprive/api-client/backoffice";
 import { describe, expect, it } from "vitest";
-import { agreementRow, extraSection, wealthOf, wealthRow } from "./wealth-and-agreement";
+import { agreementRow, wealthOf, wealthRow } from "./wealth-and-agreement";
 
 type Holder = WealthView["holders"][number];
 
@@ -47,13 +47,5 @@ describe("the wealth sheet and agreement on Documents", () => {
     expect(agreementRow(agreement({}))).toMatchObject({ label: "Not signed yet", done: false });
     expect(agreementRow(agreement({ adminSignedAt: "2026-12-08T10:00:00Z", adminSignedBy: "Portal Admin" })))
       .toMatchObject({ label: "Signed by the Admin", done: true, by: "Portal Admin" });
-  });
-
-  it("reads the section from its two rows", () => {
-    const row = (done: boolean, started: boolean) => ({ label: "", tone: "", done, started });
-    expect(extraSection([row(true, true), row(true, true)])).toBe("COMPLETE");
-    expect(extraSection([row(false, true), row(false, false)])).toBe("PENDING");
-    expect(extraSection([row(true, true), row(false, false)])).toBe("PENDING");
-    expect(extraSection([row(false, false), row(false, false)])).toBe("NOT_STARTED");
   });
 });

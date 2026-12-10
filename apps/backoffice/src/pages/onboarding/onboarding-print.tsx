@@ -2,6 +2,7 @@ import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import logo from "../../assets/brand/atom-prive-logo.png";
 import { countries, countryName } from "../../lib/countries";
 import { saveLockedPaper, type PaperOf } from "../../lib/download";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
@@ -151,6 +152,8 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (cancelled || !frame.current || !flow.current) return;
         const pages = paginate(flow.current);
+        // The self-certification carries the firm's logo at the top of every page (9 Dec 2026), as the agreement does.
+        const mark = selfCertificationOnly ? await picture(logo) : null;
         const pdf = new jsPDF({ unit: "mm", format: "a4" });
         const sheet = document.createElement("canvas");
         sheet.width = Math.round(PAGE_WIDTH * SCALE);
@@ -183,6 +186,7 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
             pdf.setFillColor(255, 255, 255);
             pdf.rect(0, 0, 210, 297, "F");
             pdf.addImage(sheet.toDataURL("image/jpeg", 0.88), "JPEG", 14, 14, 182, 267, undefined, "FAST");
+            if (mark) pdf.addImage(mark, "PNG", 14, 4.5, 32, (32 * mark.naturalHeight) / mark.naturalWidth);
             pdf.setFontSize(8);
             pdf.setTextColor(138, 148, 166);
             pdf.text(selfCertificationOnly ? SELF_CERT_TITLE[entity ? "entity" : "individual"]
@@ -207,7 +211,7 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
 
   return createPortal(
     <div ref={frame} className="op-capture" aria-hidden="true">
-      <div ref={flow} className="op-doc">
+      <div ref={flow} className={selfCertificationOnly ? "op-doc op-brand" : "op-doc"}>
         {selfCertificationOnly ? (
           <SignedAt.Provider value={signedAt}><SelfCertificationPages application={application} /></SignedAt.Provider>
         ) : (
@@ -217,6 +221,16 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
     </div>,
     document.body,
   );
+}
+
+/** A picture loaded, to be drawn onto the PDF's pages. */
+function picture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("The logo could not be loaded. Try again."));
+    image.src = url;
+  });
 }
 
 /**
@@ -1052,7 +1066,8 @@ function CertOpening({ kind }: { kind: "individual" | "entity" }) {
   );
 }
 
-const GUIDE_TINT = { navy: "#eef2f8", teal: "#e9f2f1", indigo: "#eceef8", brown: "#f6efe8" };
+// The tints are the stylesheet's, so the self-certification in the logo's colours (9 Dec 2026) can turn them grey.
+const GUIDE_TINT = { navy: "var(--op-tint-navy)", teal: "var(--op-tint-teal)", indigo: "var(--op-tint-indigo)", brown: "var(--op-tint-brown)" };
 
 /** "…at this link." as the paper prints it, the word underlined. */
 function Linked({ text }: { text: string }) {

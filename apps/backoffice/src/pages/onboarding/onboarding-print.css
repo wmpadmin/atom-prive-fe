@@ -8,6 +8,7 @@
 .op-doc {
   --op-navy: #233554; --op-teal: #2f6b6e; --op-indigo: #3f4e8c; --op-brown: #8a5a35; --op-gold: #d8b36a; --op-label: #eef2f8;
   --op-line: #e2e8f0; --op-ink: #1e293b; --op-muted: #6b7486; --op-value: #0f2a5a;
+  --op-tint-navy: #eef2f8; --op-tint-teal: #e9f2f1; --op-tint-indigo: #eceef8; --op-tint-brown: #f6efe8;
   /* Fonts every browser can also paint with: the screen's own system font can't be painted, and words run together. */
   color: var(--op-ink); font: 9.5pt/1.22 "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -119,3 +120,22 @@
 .op-gloss-line { position: relative; }
 .op-mark { position: absolute; margin-left: -16px; width: 13px; text-align: right; }
 .op-gloss-head { color: var(--op-teal); font-weight: 700; margin-top: 3px; }
+
+/* The self-certification in the Atom Privé logo's colours (9 Dec 2026), as the agreement: black bands and table heads,
+   red accents, light grey label cells, and the logo over each form on the screen (the PDF puts it on every page).
+   The yellow note and the red warning keep their colours. */
+.op-doc.op-brand {
+  --op-navy: #111111; --op-teal: #111111; --op-indigo: #111111; --op-brown: #111111; --op-gold: #cf031a;
+  --op-label: #f3f3f3; --op-line: #d9d9d9; --op-value: #111111;
+  --op-tint-navy: #f3f3f3; --op-tint-teal: #f3f3f3; --op-tint-indigo: #f3f3f3; --op-tint-brown: #f3f3f3;
+}
+.op-brand .op-hero { background: #111111; }
+.op-brand .op-reasons { background: #f3f3f3; }
+.op-brand .op-gloss td.op-term { border-left-color: #cf031a; }
+.op-brand .op-v, .op-brand .op-ins { border-bottom-color: #9a9a9a; }
+.op-brand .op-other, .op-brand .op-bands div { border-color: #d9d9d9; }
+.op-doc.op-brand > section::before {
+  content: ""; display: block; height: 22px; margin-bottom: 12px;
+  background: url("../../assets/brand/atom-prive-logo.png") left center / auto 18px no-repeat;
+}
+.op-capture .op-doc.op-brand > section::before { content: none; }

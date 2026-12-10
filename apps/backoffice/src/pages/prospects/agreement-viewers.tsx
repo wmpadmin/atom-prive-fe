@@ -92,7 +92,7 @@ export function SelfCertificationViewer({ application, name, fileName, busy, onD
           </div>
         )}
         <div ref={pages} className="agreement-cert min-h-0 flex-1">
-          <div className="op-doc"><SelfCertificationPages application={application} /></div>
+          <div className="op-doc op-brand"><SelfCertificationPages application={application} /></div>
         </div>
         <div className="flex justify-end">
           <Button variant="secondary" disabled={busy} onClick={onDownload}>
