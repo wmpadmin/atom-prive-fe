@@ -62,4 +62,6 @@ section.agreement-word:fullscreen .agreement-paper { flex: 1 1 0; min-height: 0;
 .agreement-read .agreement-field[contenteditable="false"] { background: none; outline: none; border-bottom: 1px solid #94a3b8; border-radius: 0; min-width: 6em; cursor: default; }
 .agreement-read .agreement-field:empty::before { content: none; }
 .agreement-read .agreement-field.agreement-hit, .agreement-read .agreement-box.agreement-hit { background: #fff7cc; outline: 2px solid #2563eb; }
+/* The blank "Go to first blank" went to, marked for a moment (14 Dec 2026). */
+.agreement-form [data-form-key].agreement-jump { outline: 2px solid #f59e0b; outline-offset: 4px; border-radius: 0.5rem; }
 section.agreement-word:fullscreen .agreement-form { flex: 1 1 0; min-height: 0; overflow: auto; }

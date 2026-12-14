@@ -7,7 +7,10 @@ import { COUNTRY_BOXES } from "./agreement-fill";
 import { asCountry } from "./agreement-to-onboarding";
 import { numberMark, openList, type FormItem, type Opened } from "./agreement-form-read";
 
-/** One page's blanks as a form; each change goes to `onChange`, which keeps it and writes it on the page too. */
+/**
+ * One page's blanks as a form; each change goes to `onChange`, which keeps it and writes it on the page too. Each box is
+ * marked with its key (`data-form-key`), so "Go to first blank" can find it (14 Dec 2026).
+ */
 export function AgreementForm({ items, values, editable, must, opened, onOpen, onChange, onFocus }: {
   items: FormItem[];
   values: AgreementValues;
@@ -58,7 +61,7 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
         if (item.kind === "text") {
           return (
             // A long label, and the signing line ("SIGNED by", 13 Dec 2026: "signed by ko full elnght krdo"), take the full width.
-            <label key={item.key} className={cn("block", (item.label.length > 70 || /^signed by/i.test(item.label)) && "md:col-span-2")}>
+            <label key={item.key} data-form-key={item.key} className={cn("block", (item.label.length > 70 || /^signed by/i.test(item.label)) && "md:col-span-2")}>
               <span className="mb-1.5 block text-sm font-semibold text-ink">{item.label}{must.has(item.key) && <RequiredMark />}</span>
               {box(item.key, item.label)}
             </label>
@@ -72,7 +75,7 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
                   In the form's own two columns, so these boxes line up with the rest ("Two columns everywhere"). */}
               <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
                 {item.keys.map((key, place) => (
-                  <label key={key} className="block">
+                  <label key={key} data-form-key={key} className="block">
                     <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
                       <span className="text-sm font-bold text-primary-700" aria-hidden="true">{numberMark(place)}</span>
                       {item.names[place]}
@@ -98,7 +101,7 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
               )}
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {item.boxes.map((one) => (
-                  <label key={one.key} className="inline-flex items-center gap-2 text-sm">
+                  <label key={one.key} data-form-key={one.key} className="inline-flex items-center gap-2 text-sm">
                     <input type="checkbox" className="size-4 accent-primary-600" checked={values[one.key] === true} disabled={!editable}
                       onFocus={() => onFocus(one.key)} onChange={(event) => onChange(one.key, event.target.checked)} />
                     {one.label}
@@ -110,7 +113,7 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
         }
         const list = openList(item, values, opened);
         const cell = (row: (typeof item.rows)[number], cells: (typeof item.rows)[number]["cells"], index: number) => cells.map((one, place) => (
-          <td key={place} className="py-1 pr-2 align-top">
+          <td key={place} data-form-key={"key" in one ? one.key : undefined} className="py-1 pr-2 align-top">
             {"key" in one ? box(one.key, `${row.label || index + 1} · ${item.columns[place + 1] ?? ""}`, "h-9")
               : <span className="text-ink-soft">{one.text}</span>}
           </td>

@@ -55,3 +55,27 @@ describe("what must still be filled on a page (13 Dec 2026)", () => {
     expect(mustBlank(items, { t1: " ", t4: "May", c3: true }, must)).toBe(3);
   });
 });
+
+describe("the blanks Go to first blank goes to (14 Dec 2026)", () => {
+  const items: FormItem[] = [
+    { kind: "heading", text: "Client" },
+    { kind: "text", key: "t1", label: "Full name" },
+    { kind: "text", key: "t2", label: "Fax" },
+    { kind: "ticks", question: "Gender", boxes: [{ key: "c1", label: "Male" }, { key: "c2", label: "Female" }] },
+    { kind: "sentence", text: "Dated this ① Day of ②", keys: ["t3", "t4"], names: ["Day", "Month"], choices: [null, null] },
+  ];
+
+  it("lists the * boxes mustBlank counts, in the page's order, a question by its first * box", async () => {
+    const { mustBlank, mustBlankKeys } = await import("./agreement-form-read");
+    const must = new Set(["t1", "t4", "c2"]);
+    expect(mustBlankKeys(items, {}, must)).toEqual(["t1", "c2", "t4"]);
+    expect(mustBlankKeys(items, { t1: "Roger", c1: true }, must)).toEqual(["t4"]);
+    expect(mustBlankKeys(items, { t1: "Roger", c1: true }, must)).toHaveLength(mustBlank(items, { t1: "Roger", c1: true }, must));
+  });
+
+  it("lists every empty box while the * boxes aren't known, a list's closed rows left out", async () => {
+    const { emptyKeys } = await import("./agreement-form-read");
+    expect(emptyKeys(items, { t2: "x" }, [])).toEqual(["t1", "t3", "t4"]);
+    expect(emptyKeys([shareholders], { n1: "ABC Ltd" }, closedOn([shareholders], { n1: "ABC Ltd" }, {}))).toEqual(["p1", "c1a"]);
+  });
+});

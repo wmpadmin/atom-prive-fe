@@ -11,7 +11,7 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn, useProtectFile } from "@atomprive/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileText, Maximize2, Minimize2, PenLine, Save } from "lucide-react";
+import { ArrowRight, Download, FileText, Maximize2, Minimize2, PenLine, Save } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { useOverrideAsk } from "../../components/override-ask";
@@ -40,7 +40,7 @@ import { firmSignatures, formsByKey, useSelfCertifications } from "./self-cert-f
 import { prospectFormsKey } from "./prospect-forms-api";
 import { drawAgreement } from "./agreement-download";
 import { AgreementForm } from "./agreement-form";
-import { closedOn, formOf, mustBlank, valuesOf, type FormItem, type Opened } from "./agreement-form-read";
+import { closedOn, emptyKeys, formOf, mustBlankKeys, valuesOf, type FormItem, type Opened } from "./agreement-form-read";
 import { fillFromOnboarding, mustBoxes } from "./agreement-fill";
 import "./agreement-word.css";
 
@@ -177,11 +177,19 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
   const pages = useMemo(() => drawnPages.flatMap((page, drawn) => {
     if (!entity && page.part === "Schedule 2(A)") return [];
     const items = forms[drawn] ?? [];
-    const blank = mustKnown ? mustBlank(items, typed, must) : Math.max(0, page.blank - closedOn(items, typed, opened).length);
-    return [{ ...page, drawn, blank }];
+    const closed = mustKnown ? [] : closedOn(items, typed, opened);
+    // The blanks themselves too, in the page's order, for "Go to first blank" (14 Dec 2026).
+    const blankKeys = mustKnown ? mustBlankKeys(items, typed, must) : emptyKeys(items, typed, closed);
+    const blank = mustKnown ? blankKeys.length : Math.max(0, page.blank - closed.length);
+    return [{ ...page, drawn, blank, blankKeys }];
   }), [drawnPages, forms, typed, opened, entity, must, mustKnown]);
   const shownSection = pages[at]?.drawn ?? -1;
   const [seePage, setSeePage] = useState(false);
+  // "Go to first blank" (14 Dec 2026, the user: "when i click on incomplete it should take me to the field that is
+  // incomplete"): the blank last gone to, after which "Next blank" goes on, and the box to put the cursor in once its
+  // page is drawn (`n` so the same box can be gone to again).
+  const [lastBlank, setLastBlank] = useState<{ page: number; key: string | null } | null>(null);
+  const [jump, setJump] = useState<{ key: string | null; n: number } | null>(null);
   const [lastKey, setLastKey] = useState<string | null>(null);
   // Full screen (12 Dec 2026, the user: "let them do full s reen for aggremet to see them properly"; the whole screen,
   // browser bars too): the agreement alone, its steps, typing and saving as on the tab. Esc brings it back.
@@ -402,6 +410,43 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
     setSeePage(false);
     setAt(to);
   };
+  // Every blank in the agreement's order: the box, or the page alone where its boxes can't be told.
+  const blanks = pages.flatMap((one, page): { page: number; key: string | null }[] => (one.blankKeys.length > 0
+    ? one.blankKeys.map((key) => ({ page, key })) : one.blank > 0 ? [{ page, key: null }] : []));
+  if (blank === 0 && lastBlank) setLastBlank(null);
+  // The first blank, then the one after the blank last gone to; from the page shown when another page was opened since.
+  const nextBlank = () => {
+    if (!lastBlank) return blanks[0];
+    if (lastBlank.page !== at) return blanks.find((one) => one.page >= at) ?? blanks[0];
+    const order = (forms[pages[at]?.drawn ?? -1] ?? []).flatMap(keysOf);
+    const place = (key: string | null) => (key === null ? -1 : order.indexOf(key));
+    return blanks.find((one) => one.page > at || (one.page === at && place(one.key) > place(lastBlank.key))) ?? blanks[0];
+  };
+  const goBlank = () => {
+    const to = nextBlank();
+    if (!to) return;
+    setSeePage(false);
+    setAt(to.page);
+    setLastBlank(to);
+    setJump((now) => ({ key: to.key, n: (now?.n ?? 0) + 1 }));
+  };
+  // The blank gone to: in sight, the cursor in it, marked for a moment.
+  useEffect(() => {
+    if (!jump) return;
+    const form = sheet.current?.querySelector<HTMLElement>(".agreement-form");
+    if (!form) return;
+    const box = jump.key === null ? null : form.querySelector<HTMLElement>(`[data-form-key="${CSS.escape(jump.key)}"]`);
+    (box ?? form).scrollIntoView({ block: "center" });
+    [...(box?.querySelectorAll<HTMLElement>("input:not([type=hidden]), button, textarea") ?? [])]
+      .find((one) => one.getClientRects().length > 0)?.focus({ preventScroll: true });
+    if (!box) return;
+    box.classList.add("agreement-jump");
+    const done = window.setTimeout(() => box.classList.remove("agreement-jump"), 2500);
+    return () => {
+      window.clearTimeout(done);
+      box.classList.remove("agreement-jump");
+    };
+  }, [jump]);
   const dirty = mayChange && unsaved().length > 0;
 
   // The Word file as filled in, saved locked (3 Dec 2026): the firm password until they are a client, then theirs (4 Dec 2026).
@@ -461,7 +506,15 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
       {fields.isError && <Alert tone="danger">The agreement's fields couldn't be loaded: {fields.error.message}</Alert>}
       {drawing === "ready" && (
         <div className="mt-4">
-          <StepParts steps={pages.map((one) => ({ part: one.part, complete: one.blank === 0 }))} at={at} onGo={go} review
+          <StepParts steps={pages.map((one) => ({ part: one.part, complete: one.blank === 0 }))} at={at} onGo={go} review noun="pages"
+            after={blank !== null && blank > 0 ? (
+              <>
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs text-amber-800">{blank} blank</span>
+                <Button variant="secondary" size="sm" onClick={goBlank}>
+                  {lastBlank ? "Next blank" : "Go to first blank"}<ArrowRight aria-hidden="true" className="size-4" />
+                </Button>
+              </>
+            ) : null}
             note={(part) => {
               const blank = pages.filter((one) => one.part === part).reduce((sum, one) => sum + one.blank, 0);
               return blank > 0 ? `${blank} blank` : null;
