@@ -10,6 +10,11 @@ export interface Problem {
   lockedUntil?: string;
   /** Present when the next try must pass "confirm you're a person" first: the key to draw it with. */
   humanCheckSiteKey?: string;
+  /**
+   * True on the 409 that means "no authenticator yet, scan the QR code". Any other 409 ("someone else changed
+   * this") must not send anyone back to the QR code (14 Dec 2026).
+   */
+  setUpRequired?: boolean;
 }
 
 /** Thrown for any non-2xx response so TanStack Query treats it as an error. */

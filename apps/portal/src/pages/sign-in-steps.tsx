@@ -207,7 +207,7 @@ export function CodeStep({
     } catch (caught) {
       if (!(caught instanceof ApiError)) {
         setError(OFFLINE);
-      } else if (caught.status === 409) {
+      } else if (caught.status === 409 && caught.problem.setUpRequired === true) {
         onShowQrAgain();
       } else if (isOver(caught) || caught.status === 429) {
         onOver(caught.message);
