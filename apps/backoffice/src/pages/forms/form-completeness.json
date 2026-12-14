@@ -345,7 +345,6 @@
         "classification": false,
         "suitability": false,
         "wealth": false,
-        "risk": false,
         "compliance": false
       }
     },
@@ -359,7 +358,6 @@
         "classification": false,
         "suitability": false,
         "wealth": false,
-        "risk": false,
         "compliance": false
       }
     },

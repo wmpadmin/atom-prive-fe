@@ -13,6 +13,11 @@ export type OperationsAssigned = {
   prospects: Record<string, StaffMember[]>;
   /** Whether the reader may assign and take people off: the Head of Operations, or an Admin. The server decides. */
   mayAssign: boolean;
+  /**
+   * The clients and prospects looked after by the Heads of Operations only by default (11 Dec 2026): approved at
+   * World-Check with nobody assigned. The first person assigned takes their place.
+   */
+  byDefault?: string[];
 };
 
 export type OperationsAssignOutcome = { assigned: number; unchanged: number };

@@ -6,11 +6,14 @@ import {
   useGetProspectWealth,
   type AgreementView,
   type CaseDetail,
+  type OnboardingApplication,
   type ProspectDetail,
   type WealthView,
 } from "@atomprive/api-client/backoffice";
 import { useMemo } from "react";
 import { toForm } from "../onboarding/application";
+import type { HolderAgreement } from "./agreement-holders";
+import { useSelfCertifications } from "./self-cert-forms";
 import { approvedOf, decisionOf, standsOf } from "./wealth-stands";
 
 /**
@@ -32,7 +35,7 @@ export function wealthOf(view: WealthView, holder: { customerId: string; primary
 export type ExtraRow = { label: string; tone: string; done: boolean; started: boolean };
 
 /** The wealth row (8 Dec 2026): as the holder's Wealth tab says it, Approved said as approved by Compliance. */
-export function wealthRow(holder: Holder, view: WealthView): ExtraRow & { at: string | null; reason: string | null; filled: boolean } {
+export function wealthRow(holder: Holder, view: WealthView): ExtraRow & { at: string | null; by: string | null; reason: string | null; filled: boolean } {
   const stands = standsOf(holder, approvedOf(view));
   const decided = decisionOf(holder);
   const done = stands.label === "Approved";
@@ -42,6 +45,7 @@ export function wealthRow(holder: Holder, view: WealthView): ExtraRow & { at: st
     done,
     started: holder.periods.length > 0,
     at: decided.decidedAt ?? null,
+    by: decided.decidedBy ?? null,
     reason: decided.reason ?? null,
     filled: holder.periods.length > 0,
   };
@@ -57,6 +61,19 @@ export function agreementRow(view: AgreementView): ExtraRow & { at: string | nul
     started: signed,
     at: view.adminSignedAt,
     by: view.adminSignedBy,
+  };
+}
+
+/** A holder's own agreement's row (14 Dec 2026, one per account holder), as the account's was said. */
+export function holderAgreementRow(one: HolderAgreement): ExtraRow & { at: string | null; by: string | null } {
+  const signed = one.state === "SIGNED";
+  return {
+    label: signed ? "Signed by the Admin" : "Not signed yet",
+    tone: signed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800",
+    done: signed,
+    started: signed,
+    at: one.adminSignedAt ?? null,
+    by: one.adminSignedBy ?? null,
   };
 }
 
@@ -83,12 +100,16 @@ export const PRICING = "/prospective-clients/pricing";
 /**
  * The self-certification as filled in at onboarding (8 Dec 2026), for its line beside the agreement: the onboarding
  * details of the prospect's case. Where it stands follows the agreement, not the forms' Submit, which nobody presses
- * since 23 Nov. Null until the case has started, or when the reader may not open it.
+ * since 23 Nov. Null until the case has started, or when the reader may not open it. Once sent to the Admin (11 Dec 2026),
+ * the details as they were sent and signed, however the onboarding forms change later; for a client signed before then,
+ * the onboarding details still.
  */
 export function useSelfCertification(prospectId: string | null | undefined) {
   const prospect = useGetProspect<ProspectDetail, ApiError>(prospectId ?? "", { query: { enabled: Boolean(prospectId), retry: false } });
   const caseId = prospect.data?.onboardingCaseId ?? null;
   const onboarding = useGetOnboardingCase<CaseDetail, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId), retry: false } });
+  const sent = useSelfCertifications(prospectId ?? "").data?.application ?? null;
   const data = onboarding.data;
-  return useMemo(() => (data ? { application: toForm(data.application) } : null), [data]);
+  return useMemo(() => (sent ? { application: toForm(sent as unknown as OnboardingApplication) }
+    : data ? { application: toForm(data.application) } : null), [sent, data]);
 }

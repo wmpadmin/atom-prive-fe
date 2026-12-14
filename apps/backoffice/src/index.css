@@ -203,3 +203,13 @@ main > div > h1::before {
 @media (prefers-reduced-motion: reduce) {
   .theme-icon-in { animation: none; }
 }
+
+/*
+ * The Agreement tab's boxes a shade darker than elsewhere (13 Dec 2026, the user: "box thora dark kro"; chose
+ * "Agreement form only"). Only the boxes' own border colour changes, so the focus and error borders stay.
+ */
+@layer components {
+  .agreement-form :is(input, select, textarea) {
+    --color-line: #b9c4d3;
+  }
+}

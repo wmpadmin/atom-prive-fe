@@ -24,7 +24,6 @@ import {
   Mail,
   Radio,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   SlidersHorizontal,
@@ -37,7 +36,6 @@ import {
   UsersRound,
   Scale,
   KeyRound,
-  Table2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -45,8 +43,6 @@ import {
   hasAuthority,
   ANSWERS_MOVE_PLANS,
   ONBOARDS_EVERY_CLIENT,
-  READS_AML_MATRIX,
-  READS_AML_RISK,
   READS_BANK_HOLDINGS,
   READS_CLIENT_PORTFOLIOS,
   READS_PROPOSALS,
@@ -225,7 +221,10 @@ const allNavigation: {
     // A relationship manager onboards from the whole book, but reads in full only the clients assigned to
     // them, which is My clients. A second screen onto every client would say otherwise.
     notFor: ["ADMIN", "ADVISOR", "PORTFOLIO_MANAGER"],
-    at: (path) => (path === "/clients" || path.startsWith("/clients/")) && !NOTICE_OF_TREATMENT.test(path),
+    // A paper read from a client's file stays on this entry, as the file does (13 Dec 2026).
+    at: (path, search) =>
+      ((path === "/clients" || path.startsWith("/clients/")) && !NOTICE_OF_TREATMENT.test(path))
+      || ownsSharedScreen(path, search, A_CLIENT_KYC, "clients"),
   },
   {
     // The portfolio manager's whole book on one page, as the firm's own design lays it out: what it is worth,
@@ -381,7 +380,8 @@ const allNavigation: {
     // A client's own KYC file hangs off /kyc and is opened from here, so this is the menu it belongs to —
     // unless it was opened from the review queue, which says so in its query.
     at: (path, search) =>
-      path.startsWith("/kyc-documents") || livesHere(path, search, A_CLIENT_KYC, ["queue", "documents"]),
+      path.startsWith("/kyc-documents")
+      || livesHere(path, search, A_CLIENT_KYC, ["queue", "documents", "clients", "my-clients"]),
   },
   {
     // What the KYC waits on, kept by the people who wait on it. Compliance's own screen: the lists were
@@ -428,12 +428,6 @@ const allNavigation: {
     authority: "MANAGE_USERS_AND_ROLES:CHANGE",
     under: "/client-management",
   },
-  // Client risk (AML) is off every role's menu at the firm's request, with the risk matrix that sat
-  // under it. Taken off the menu rather than out of the codebase: both screens, their routes and the
-  // permissions that guard them are untouched, so putting them back is these two entries.
-  // The AML risk matrix is off the menu at the firm's request, the same way as the Dashboard above: the
-  // screen, its route and its permission are untouched, and Client risk (AML) stays where it was. What
-  // went is the sheet underneath it, not client risk itself.
   { to: "/forms", label: "Forms", icon: FileText, authority: "FILL_CLIENT_FORMS:VIEW", notFor: ["ADMIN"] },
   // The register of everybody's, which is the Admin's alone: staff declarations are administration of the
   // staff, like creating them and setting what they may do. It is reached from under the staff tracker, so
@@ -467,26 +461,6 @@ const allNavigation: {
   },
   { to: "/sync-errors", label: "Sync errors", icon: TriangleAlert, authority: "MANAGE_BANK_FEEDS:CHANGE" },
   { to: "/notifications", label: "Notification log", icon: Mail, authority: "MANAGE_CONFIGURATION:VIEW" },
-  // The firm's AML sheet and where each client sits on it. On Compliance's menu since 4 Nov 2026: their
-  // dashboard counts what is due on it, and a figure with no way to its screen is no use to them.
-  {
-    to: "/aml-risk",
-    label: "AML risk",
-    icon: ShieldAlert,
-    authority: READS_AML_RISK,
-    onlyFor: ["COMPLIANCE"],
-    // The matrix has its own entry below, so it lights that rather than this one.
-    at: (path) => path.startsWith("/aml-risk") && !path.startsWith("/aml-risk/matrix"),
-  },
-  // The score sheet itself, back on Compliance's menu on 18 Nov 2026 at the firm's request: it is theirs to
-  // keep, and with no entry the only way to it was a typed address.
-  {
-    to: "/aml-risk/matrix",
-    label: "AML risk matrix",
-    icon: Table2,
-    authority: READS_AML_MATRIX,
-    onlyFor: ["COMPLIANCE"],
-  },
   { to: "/audit-log", label: "Audit log", icon: Landmark, authority: "VIEW_AUDIT_LOG:VIEW" },
   // Beside the audit log rather than inside it. "Who has been reading whose money" is a question somebody
   // comes to the screen already holding, and finding it meant knowing to filter the whole trail by a
@@ -508,6 +482,8 @@ const allNavigation: {
     icon: Contact,
     authority: "VIEW_CUSTOMER_PROFILE:OWN_CLIENTS",
     under: "/client-management",
+    at: (path, search) =>
+      path === "/my-clients" || path.startsWith("/my-clients/") || ownsSharedScreen(path, search, A_CLIENT_KYC, "my-clients"),
   },
   // Somebody's own account, which everybody signed in has one of.
   {

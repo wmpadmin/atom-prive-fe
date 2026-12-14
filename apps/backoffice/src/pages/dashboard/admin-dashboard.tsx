@@ -33,7 +33,6 @@ import {
   ListChecks,
   Mail,
   PieChart,
-  ShieldCheck,
   UserMinus,
   UserPlus,
   Users,
@@ -88,16 +87,14 @@ const PERIODS = [
 const WORKED_FROM: Record<string, string> = {
   proposals: "/approvals?queue=proposals",
   "portfolio-changes": "/approvals",
-  "model-changes": "/approvals?queue=model-changes",
   deactivations: "/deactivation-requests",
   "family-access": "/family-access-trail",
   "family-invites": "/clients",
   support: "/support",
-  "kyc-overdue": "/kyc-documents",
+  "kyc-overdue": "/kyc",
   "kyc-expired": "/kyc",
   "feeds-failed": "/ingestion",
   "kyc-renewals": "/kyc",
-  "aml-reviews": "/aml-risk",
   "staff-declarations": "/staff-declarations",
 };
 
@@ -185,7 +182,11 @@ export function AdminDashboard() {
   const cur = data?.currency ?? currency;
 
   const view = useDashboardCards("admin", CARD, DEFAULT_CARDS);
-  const openItems = data ? data.headline.openApprovals + data.headline.openRequests : undefined;
+  // Model changes are left out of the counts and lists (13 Dec 2026, the user: "remove the model change request and flow
+  // for now"); the server still counts any request raised before.
+  const approvalRows = (data?.approvals ?? []).filter((one) => one.key !== "model-changes");
+  const openApprovals = data ? approvalRows.reduce((sum, one) => sum + one.count, 0) : undefined;
+  const openItems = data ? openApprovals! + data.headline.openRequests : undefined;
   const tiles = platform.data?.tiles;
   const panel = useBookPanel();
   const open = (name: string, figure: FigureDetail) => panel?.({ name, figure });
@@ -323,7 +324,7 @@ export function AdminDashboard() {
       <Panel icon={Activity} title="Operational health">
         <OpsChart rows={data ? [
           { name: "Onboarding", value: data.operations.onboarding, to: goTo("/clients") },
-          { name: "KYC & compliance", value: data.operations.kycInReview, to: goTo("/kyc-documents", "/kyc", "/clients") },
+          { name: "KYC & compliance", value: data.operations.kycInReview, to: goTo("/kyc", "/kyc-documents", "/clients") },
           { name: "Portfolio proposals", value: data.operations.proposalsPending, to: goTo("/approvals?queue=proposals") },
           { name: "Bank feeds failed", value: data.operations.bankFeedsFailed, to: goTo("/ingestion") },
         ] : []}>
@@ -332,7 +333,7 @@ export function AdminDashboard() {
             tone="good" to={goTo("/clients")} />
           <OpsRow icon={Clock} label="KYC & compliance" state={data?.operations.kycInReview ? "Needs attention" : "Up to date"}
             value={data?.operations.kycInReview} tone={data?.operations.kycInReview ? "warn" : "good"}
-            to={goTo("/kyc-documents", "/kyc", "/clients")} />
+            to={goTo("/kyc", "/kyc-documents", "/clients")} />
           <OpsRow icon={Layers} label="Portfolio proposals" state={data?.operations.proposalsPending ? "Pending approval" : "None waiting"}
             value={data?.operations.proposalsPending} tone={data?.operations.proposalsPending ? "danger" : "good"}
             to={goTo("/approvals?queue=proposals")} />
@@ -344,9 +345,9 @@ export function AdminDashboard() {
       </Panel>
     ),
     approvals: (
-      <Panel icon={ListChecks} title={`Approvals & queues${data ? ` (${data.headline.openApprovals})` : ""}`}
+      <Panel icon={ListChecks} title={`Approvals & queues${data ? ` (${openApprovals})` : ""}`}
         to={goTo("/approvals")}>
-        <Counts rows={[...(data?.approvals ?? []), ...(data?.requests ?? [])]} linkFor={linkFor} iconFor={ICON_FOR} limit={5}
+        <Counts rows={[...approvalRows, ...(data?.requests ?? [])]} linkFor={linkFor} iconFor={ICON_FOR} limit={5}
           more={goTo("/approvals")} />
       </Panel>
     ),
@@ -363,7 +364,7 @@ export function AdminDashboard() {
     ),
     attention: (
       <Panel icon={AlertTriangle} title="Items requiring attention" to={goTo("/approvals")}>
-        <Attention rows={(data?.attention ?? []).filter((one) => one.count > 0)} linkFor={linkFor} loaded={!!data} />
+        <Attention rows={(data?.attention ?? []).filter((one) => one.count > 0 && one.key !== "model-changes")} linkFor={linkFor} loaded={!!data} />
       </Panel>
     ),
     activity: <FirmActivity platform={platform.data} attention={data?.attention ?? []} linkFor={linkFor} to={goTo("/audit-log")} />,
@@ -516,7 +517,7 @@ export function AdminDashboard() {
           { name: "KYC expired", value: data.lifecycle.kycExpired }, { name: "Deactivation", value: data.lifecycle.deactivating },
         ], (value: number) => String(Math.round(value)), ["donut", "funnel", "bar", "table"]),
         "clients.total": singleFigure("Total clients", "Clients", data.headline.clients, (value: number) => String(Math.round(value))),
-        "approvals.counts": sharesFigure("Approvals & queues, counted", "Work", ([...data.approvals, ...data.requests]).map((one) => ({ name: one.label, value: one.count })), (value: number) => String(Math.round(value)), ["horizontal-bar", "donut", "bar", "table"]),
+        "approvals.counts": sharesFigure("Approvals & queues, counted", "Work", ([...approvalRows, ...data.requests]).map((one) => ({ name: one.label, value: one.count })), (value: number) => String(Math.round(value)), ["horizontal-bar", "donut", "bar", "table"]),
         "upcoming.counts": sharesFigure("Upcoming & due, counted", "Work", (data.upcoming).map((one) => ({ name: one.label, value: one.count })), (value: number) => String(Math.round(value)), ["horizontal-bar", "donut", "bar", "table"]),
       } : undefined} screen="Admin dashboard" empty="Nothing on your dashboard. Use Customize view to add the cards you want." />
     </div>
@@ -650,13 +651,11 @@ function GrowthChart({ data, onPick }: { data: FirmDashboard; onPick?: (index: n
 const ICON_FOR: Record<string, LucideIcon> = {
   proposals: Users,
   "portfolio-changes": ArrowLeftRight,
-  "model-changes": Layers,
   deactivations: UserMinus,
   "family-access": Users,
   "family-invites": UserPlus,
   support: LifeBuoy,
   "kyc-renewals": CalendarDays,
-  "aml-reviews": ShieldCheck,
   "staff-declarations": FileText,
 };
 
@@ -759,7 +758,7 @@ function FirmActivity({ platform, attention, linkFor, to }: {
             {!platform && <Loading />}
           </div>
         )}
-        {tab === "Stuck items" && <Attention rows={attention.filter((one) => one.count > 0)} linkFor={linkFor} loaded />}
+        {tab === "Stuck items" && <Attention rows={attention.filter((one) => one.count > 0 && one.key !== "model-changes")} linkFor={linkFor} loaded />}
         {tab === "Key changes" && <ComingSoon>A list of changes to roles, permissions and reference data.</ComingSoon>}
         {tab === "System & integrations" && platform && (
           <dl className="divide-y divide-line text-sm">

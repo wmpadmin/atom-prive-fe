@@ -7,9 +7,6 @@ import { Landing } from "./pages/landing";
 import { RequireAuthority, RequireSignIn } from "./auth/guards";
 import { MyClientsPage } from "./pages/advisor/my-clients-page";
 import { ProposalPage } from "./pages/advisor/proposal-page";
-import { AmlClientPage } from "./pages/aml/aml-client-page";
-import { AmlMatrixPage } from "./pages/aml/aml-matrix-page";
-import { AmlRiskPage } from "./pages/aml/aml-risk-page";
 import { TradeLogsPage } from "./pages/portfolios/trade-logs-page";
 import { AuditLogPage } from "./pages/audit-log/audit-log-page";
 import { MyTicketPage } from "./pages/support/my-ticket-page";
@@ -38,6 +35,7 @@ import { ClientKycPage } from "./pages/kyc/client-kyc-page";
 import { ReviewDocumentPage } from "./pages/kyc/review-document-page";
 import { KycDocumentReviewPage } from "./pages/kyc/kyc-documents-page";
 import { KycReviewQueuePage } from "./pages/kyc/kyc-queue-page";
+import { WorldCheckPage } from "./pages/kyc/world-check-page";
 import { KycChecklistPage } from "./pages/kyc/kyc-checklist-page";
 import { TrailsPage } from "./pages/trails/trails-page";
 import { TrailClientPage } from "./pages/trails/trail-client-page";
@@ -60,8 +58,6 @@ import {
   OPENS_CLIENT_FILES,
   READS_CLIENT_PORTFOLIOS,
   READS_CLIENT_FORMS,
-  READS_AML_MATRIX,
-  READS_AML_RISK,
   READS_BANK_HOLDINGS,
   READS_PROPOSALS,
   STARTS_PROPOSALS,
@@ -221,6 +217,8 @@ export const router = createBrowserRouter([
             element: <RequireAuthority authority="APPROVE_ONBOARDING:VIEW" />,
             children: [
               { path: "kyc", element: <KycReviewQueuePage /> },
+              // One prospect's World-Check, Compliance's own (11 Dec 2026); the API answers no other desk.
+              { path: "kyc/world-check/:prospectId", element: <WorldCheckPage /> },
               // Compliance read the client's case here rather than under Client onboarding, which is
               // Operations' own screen and closed to them.
               { path: "kyc/cases/:caseId", element: <OnboardingCasePage /> },
@@ -301,21 +299,6 @@ export const router = createBrowserRouter([
           // Where the blotter used to be. A link in somebody's notes, or a tab they left open, lands on
           // the screen that replaced it rather than on nothing.
           { path: "trade-orders", element: <Navigate to="/trade-logs" replace /> },
-          {
-            // Where clients sit on the firm's AML sheet is read by whoever scores them and by whoever
-            // oversees the scoring; writing the sheet itself is a permission of its own.
-            element: <RequireAuthority authority={READS_AML_RISK} />,
-            children: [
-              { path: "aml-risk", element: <AmlRiskPage /> },
-              { path: "aml-risk/clients/:customerId", element: <AmlClientPage /> },
-            ],
-          },
-          {
-            // Open to whoever may read the sheet, not only whoever may write it: somebody scoring a client
-            // has to be able to see what they are scoring on. The screen itself offers no edit to a reader.
-            element: <RequireAuthority authority={READS_AML_MATRIX} />,
-            children: [{ path: "aml-risk/matrix", element: <AmlMatrixPage /> }],
-          },
           {
             // Everything waiting on somebody, on one screen. Open to whoever holds any one of the three
             // permissions its tabs sit behind; the screen draws only the tabs that reader may open, so
@@ -453,7 +436,7 @@ export const router = createBrowserRouter([
               },
               { path: "drift", element: <DriftBreachesPage /> },
               { path: "bulk-rebalancing", element: <BulkRebalancingPage /> },
-              { path: "model-changes", element: <Navigate to="/approvals?queue=model-changes" replace /> },
+              { path: "model-changes", element: <Navigate to="/approvals" replace /> },
               { path: "model-performance", element: <ModelPerformancePage /> },
               // The firm does not want a risk screen. Its figures are right now — a client joining the
               // plan is no longer counted as something the plan earned — so this is a decision about

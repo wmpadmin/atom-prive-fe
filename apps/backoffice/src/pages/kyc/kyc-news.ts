@@ -14,6 +14,11 @@ export type KycNews = {
   clients: string[];
   /** Prospects waiting for World-Check the reader has not opened yet (10 Dec 2026). */
   worldCheck?: string[];
+  /**
+   * The holders of a shared account with something new on their own KYC page (13 Dec 2026), by customer id: the mark
+   * on their tab. Absent from a server older than that.
+   */
+  holders?: string[];
 };
 
 const NEWS = "/api/backoffice/kyc-news";

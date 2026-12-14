@@ -14,6 +14,7 @@ import { toFormErrors } from "../../lib/api-errors";
 import { ConfirmDialog } from "../config/confirm-dialog";
 import {
   emptyHolder,
+  holderName,
   MOST_OWNERS,
   oneQuestionnaireEach,
   reviewApplication,
@@ -63,7 +64,7 @@ const REVIEW: ReviewStep = { id: "review", group: "Finish", label: "Review & sub
  * The design's labels (24 Nov 2026): sentence case and dark, where the rest of the back office has small grey
  * capitals. Only inside this form, so the shared field does not change anywhere else.
  */
-const SENTENCE_LABELS =
+export const SENTENCE_LABELS =
   "[&_label]:text-sm [&_label]:font-semibold [&_label]:tracking-normal [&_label]:normal-case [&_label]:text-ink "
   + "[&_legend]:text-sm [&_legend]:font-semibold [&_legend]:tracking-normal [&_legend]:normal-case [&_legend]:text-ink";
 
@@ -360,7 +361,9 @@ export function OnboardingWizard({ caseId, initial, managers, listHref, onSaved 
       const at = Number(holderCert[1]);
       const holder = application.holders[at];
       const CertStep = holderCertSteps[holderCert[2] as keyof typeof holderCertSteps];
-      return holder && CertStep ? <CertStep index={at} holder={holder} onChange={(patch: Partial<FormHolder>) => changeHolder(at, patch)} field={field} /> : null;
+      const first = application.holders[0];
+      const main = at > 0 && first ? { name: holderName(first, 0), holder: first } : undefined;
+      return holder && CertStep ? <CertStep index={at} holder={holder} onChange={(patch: Partial<FormHolder>) => changeHolder(at, patch)} field={field} main={main} /> : null;
     }
     const annex = /^cp-(\d+)-(\w+)$/.exec(current.id);
     if (annex) {

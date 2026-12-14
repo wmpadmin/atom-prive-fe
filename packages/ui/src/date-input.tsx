@@ -103,6 +103,8 @@ export function DateInput({ id, name, defaultValue, value: shownValue, clearable
       aria-expanded={open}
       aria-required={required}
       disabled={disabled}
+      // A date is set: the back office asks before a saved one is changed (14 Dec 2026).
+      data-filled={value ? "" : undefined}
       {...aria}
       className={cn(controlClasses, "flex items-center justify-between gap-2 text-left", !value && "text-slate-400")}
     >
@@ -120,6 +122,7 @@ export function DateInput({ id, name, defaultValue, value: shownValue, clearable
             <button
               type="button"
               aria-label="Clear the date"
+              data-override=""
               onClick={clear}
               className="absolute top-1/2 right-2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-ink-muted hover:bg-slate-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-600"
             >

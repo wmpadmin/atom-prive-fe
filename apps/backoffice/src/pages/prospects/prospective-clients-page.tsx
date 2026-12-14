@@ -5,8 +5,8 @@ import {
   type ProspectDetail,
   type StaffMember,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, IconButton, SelectInput, TextInput, cn } from "@atomprive/ui";
-import { Lock, Mail, UsersRound } from "lucide-react";
+import { Alert, Button, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { Lock, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
@@ -22,8 +22,10 @@ import { StaffStack, StaffWithName } from "../clients/staff-stack";
 import { ListReportButton, saidFilters } from "../layout/list-report";
 import { everyPage, toCsv } from "../layout/list-rows";
 import { ProspectForm } from "./prospect-form";
+import { ComplianceWaitingSign } from "./compliance-waiting-sign";
+import { useProspectNews, type Waiting } from "./prospect-news";
 import { rmsOf } from "./relationship-managers";
-import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS, withCompliance } from "./prospect-labels";
+import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, STATUS_LABELS, shownStatus, withCompliance } from "./prospect-labels";
 
 type StatusFilter = "OPEN" | ListProspectsStatusItem;
 
@@ -47,7 +49,6 @@ const EVERY_STATUS: ListProspectsStatusItem[] = ["DRAFT", ...OPEN_ONES, "LOST"];
  */
 const COLUMNS = [
   { id: "type", label: "Client type" },
-  { id: "source", label: "Source" },
   { id: "assigned", label: "Assigned to" },
   { id: "operations", label: "Operations" },
   { id: "next", label: "Next follow up" },
@@ -56,10 +57,10 @@ const COLUMNS = [
   { id: "compliance", label: "Compliance" },
   { id: "createdBy", label: "Created by" },
   { id: "updated", label: "Last updated" },
-  { id: "email", label: "Email" },
 ] as const;
 type ColumnId = (typeof COLUMNS)[number]["id"];
-const HIDDEN_AT_FIRST: ColumnId[] = ["type", "source", "documents", "compliance", "createdBy", "updated", "email"];
+// No Email column (12 Dec 2026, the user: "remove email also"): prospects are no longer emailed from the platform.
+const HIDDEN_AT_FIRST: ColumnId[] = ["type", "documents", "compliance", "createdBy", "updated"];
 
 export function ProspectiveClientsPage() {
   const user = useStaffUser();
@@ -71,24 +72,24 @@ export function ProspectiveClientsPage() {
 
   const [params] = useSearchParams();
   const opened = params.get("open");
+  // "New" on a row the bell told the reader about since they last opened it (13 Dec 2026), as on the KYC review queue.
+  const news = useProspectNews().data;
+  const marked = new Set(news?.prospects ?? []);
+  // What Compliance said, by prospect, for the box beside each one's warning sign.
+  const said = new Map<string, Waiting[]>();
+  for (const one of news?.waiting ?? []) said.set(one.prospectId, [...(said.get(one.prospectId) ?? []), one]);
   const [query, setQuery] = useState("");
   // Opened at one stage from the overview's pipeline, which says which in the address.
   const [status, setStatus] = useState<StatusFilter>(() => {
     const asked = params.get("status");
     return asked && asked in STATUS_LABELS ? (asked as StatusFilter) : "OPEN";
   });
-  // Whoever checks documents starts on what waits for them (23 Nov 2026); Compliance themselves start on every
-  // prospect (24 Nov 2026), the With Compliance tab one click away.
-  const checks = hasAuthority(user, "APPROVE_ONBOARDING:CHANGE");
-  const compliance = checks && onlyMine;
+  // Every desk starts on Open (12 Dec 2026, the user: "by default admin ya kisi ka bhi open hi khule"), the Admin and
+  // Compliance included, who started on All or With Compliance before; a link that names a tab still opens it.
   const [tab, setTab] = useState<Tab>(() => {
     const asked = params.get("status");
     return asked === "CONVERTED" || asked === "LOST" || asked === "DRAFT" ? asked
-      : asked === "COMPLIANCE" ? "COMPLIANCE"
-      // The Admin oversees every prospect (4 Dec 2026, the user: "admin should be able to see all ... and their
-      // status"): they start on All, not on what waits for Compliance.
-      : !asked && (compliance || user.activeRole === "ADMIN") ? "ALL"
-      : !asked && checks ? "COMPLIANCE" : "OPEN";
+      : asked === "COMPLIANCE" ? "COMPLIANCE" : "OPEN";
   });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
@@ -102,6 +103,16 @@ export function ProspectiveClientsPage() {
   // Said once on arriving from a prospect's page, e.g. a draft completed and gone to World-Check (10 Dec 2026).
   const location = useLocation();
   const [notice, setNotice] = useState<string | undefined>(() => (location.state as { notice?: string } | null)?.notice);
+  // A bell link naming a tab (?status=LOST, a prospect stopped at World-Check) moves to it when the list is already open.
+  const statusAsked = params.get("status");
+  const [statusSeen, setStatusSeen] = useState(statusAsked);
+  if (statusAsked !== statusSeen) {
+    setStatusSeen(statusAsked);
+    if (statusAsked === "CONVERTED" || statusAsked === "LOST" || statusAsked === "DRAFT" || statusAsked === "COMPLIANCE") {
+      setTab(statusAsked);
+      setPage(0);
+    }
+  }
   const view = useTableView("prospective-clients", COLUMNS.map((one) => one.id), HIDDEN_AT_FIRST);
   const show = (id: ColumnId) => view.shown.includes(id);
 
@@ -137,7 +148,6 @@ export function ProspectiveClientsPage() {
     if (opened) open(opened);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
-  const emailFrom = (id: string) => open(id);
 
   const rows = prospects.data?.items ?? [];
   const filtered = query.trim() !== "" || status !== "OPEN" || (atOperations && mineInOps);
@@ -154,10 +164,10 @@ export function ProspectiveClientsPage() {
         lead="Potential clients with their basic details. Track follow-ups and convert them to clients."
       >
         <ListReportButton list="Prospective clients" load={async () => toCsv(
-          ["Reference", "Name", "Type", "Email", "Phone", "Source", "Assigned to", "Next follow-up", "Overdue", "Status"],
+          ["Reference", "Name", "Type", "Email", "Phone", "Assigned to", "Next follow-up", "Overdue", "Status"],
           (await everyPage(async (at) => { const one = await listProspects({ ...asked, page: at, size: 100 }); return { items: one.items, totalItems: one.total }; })).map((row) => [
-            row.reference, row.fullName, row.clientType === "ENTITY" ? "Entity" : "Individual", row.email ?? "", row.phone ?? "", row.source ? SOURCE_LABELS[row.source] : "",
-            rmsOf(row).map((one) => one.fullName).join(", "), row.nextFollowUp ? formatDate(row.nextFollowUp) : "", row.overdue ? "Yes" : "No", STATUS_LABELS[row.status],
+            row.reference, row.fullName, row.clientType === "ENTITY" ? "Entity" : "Individual", row.email ?? "", row.phone ?? "",
+            rmsOf(row).map((one) => one.fullName).join(", "), row.nextFollowUp ? formatDate(row.nextFollowUp) : "", row.overdue ? "Yes" : "No", shownStatus(row.status, row.worldCheck).label,
           ]),
         )} filters={saidFilters({
           Status: tab === "OPEN" ? (status === "OPEN" ? "Open" : STATUS_LABELS[status]) : tab === "ALL" ? "All" : tab === "COMPLIANCE" ? "With Compliance" : STATUS_LABELS[tab],
@@ -169,7 +179,8 @@ export function ProspectiveClientsPage() {
 
       <RecordList
         caption="Prospective clients"
-        subtitle="Due soonest first"
+        // No "Due soonest first" line under the heading (12 Dec 2026, the user: "remove this line").
+        subtitle=""
         search={
           <label className="w-full max-w-md">
             <span className="sr-only">Search prospects</span>
@@ -188,15 +199,17 @@ export function ProspectiveClientsPage() {
         action={mayCreate ? <Button onClick={() => setForm({ editing: null })}>Add Prospective Client</Button> : undefined}
         filters={
           <>
-            <div role="tablist" aria-label="Which prospects" className="flex rounded-lg border border-line p-0.5 text-sm font-semibold">
-              {([["OPEN", "Open"], ["COMPLIANCE", "With Compliance"], ["DRAFT", "Drafts"], ["CONVERTED", "Converted"], ["LOST", "Inactive"], ["ALL", "All"]] as const).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id}
-                  onClick={() => { setTab(id); setPage(0); }}
-                  className={cn("rounded-md px-3 py-1", tab === id ? "bg-primary-50 text-primary-700" : "text-ink-muted hover:text-ink")}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            {/* A dropdown, not a row of buttons (12 Dec 2026, the user: "instead of this give dropdown filter"), a little
+                long ("make it little lengthy"). */}
+            <label>
+              <span className="sr-only">Which prospects</span>
+              <SelectInput id="prospect-which" value={tab} className="w-auto min-w-44"
+                onChange={(event) => { setTab(event.target.value as Tab); setPage(0); }}>
+                {([["OPEN", "Open"], ["COMPLIANCE", "With Compliance"], ["DRAFT", "Drafts"], ["CONVERTED", "Converted"], ["LOST", "Inactive"], ["ALL", "All"]] as const).map(([id, label]) => (
+                  <option key={id} value={id}>{label}</option>
+                ))}
+              </SelectInput>
+            </label>
             {atOperations && (
               <label>
                 <span className="sr-only">Operations</span>
@@ -236,7 +249,8 @@ export function ProspectiveClientsPage() {
                 Clear selection
               </Button>
               <Button size="sm" onClick={() => setAssigningOps(rows.filter((row) => selected.has(row.id))
-                .map((row) => ({ id: row.id, fullName: row.fullName, people: operationsOn(row.id) })))}>
+                .map((row) => ({ id: row.id, fullName: row.fullName, people: operationsOn(row.id),
+                  byDefault: operations.data?.byDefault?.includes(row.id) })))}>
                 <UsersRound aria-hidden="true" />
                 Assign Ops
               </Button>
@@ -260,7 +274,6 @@ export function ProspectiveClientsPage() {
             <th scope="col" className="px-5 py-3 text-left font-semibold">P-Number</th>
             <th scope="col" className="px-4 py-3 text-left font-semibold">Client name</th>
             {show("type") && <th scope="col" className="px-4 py-3 text-left font-semibold">Client type</th>}
-            {show("source") && <th scope="col" className="px-4 py-3 text-left font-semibold">Source</th>}
             {show("assigned") && <th scope="col" className="px-4 py-3 text-left font-semibold">Assigned to</th>}
             {show("operations") && <th scope="col" className="px-4 py-3 text-left font-semibold">Operations</th>}
             {show("next") && <th scope="col" className="px-4 py-3 text-left font-semibold">Next follow up</th>}
@@ -269,7 +282,6 @@ export function ProspectiveClientsPage() {
             {(show("compliance") || tab === "COMPLIANCE") && <th scope="col" className="px-4 py-3 text-left font-semibold">Compliance</th>}
             {show("createdBy") && <th scope="col" className="px-4 py-3 text-left font-semibold">Created by</th>}
             {show("updated") && <th scope="col" className="px-4 py-3 text-left font-semibold">Last updated</th>}
-            {show("email") && <th scope="col" className="px-4 py-3 text-right font-semibold">Email</th>}
           </>
         }
         columns={2 + view.shown.length + (tab === "COMPLIANCE" && !show("compliance") ? 1 : 0) + (canAssignOps ? 1 : 0)}
@@ -288,8 +300,9 @@ export function ProspectiveClientsPage() {
         }}
       >
         {rows.map((row) => {
-          // Waiting for Compliance's World-Check, or stopped there: listed, greyed, opened by nobody (10 Dec 2026).
-          const locked = row.worldCheck === "PENDING" || row.worldCheck === "STOPPED";
+          // Waiting for Compliance's World-Check: listed, greyed, opened by nobody (10 Dec 2026). Stopped there, it opens
+          // on its World-Check tab alone (11 Dec 2026).
+          const locked = row.worldCheck === "PENDING";
           return (
           <tr
             key={row.id}
@@ -321,12 +334,13 @@ export function ProspectiveClientsPage() {
             <td className={cn("px-4 py-3 font-semibold", locked ? "text-ink-muted" : "text-ink")}>
               {locked && <Lock aria-label="Locked" className="mr-1.5 inline size-3.5 -translate-y-px" />}
               {row.fullName}
+              {/* Beside the name (14 Dec 2026, the user: "remove krdo ise bs esa kro red dot rdo client row p client name k
+                  sath", then "the row on the dot should only come any doc asked my comp", then a warning sign in place of
+                  the dot, mockup approved): Compliance are waiting on the desk for a paper, form or wealth table. */}
+              {marked.has(row.id) && <ComplianceWaitingSign items={said.get(row.id) ?? []} />}
             </td>
             {show("type") && (
               <td className="px-4 py-3">{row.clientType === "ENTITY" ? "Entity" : "Individual"}</td>
-            )}
-            {show("source") && (
-              <td className="px-4 py-3">{row.source ? SOURCE_LABELS[row.source] : <span className="text-ink-muted">—</span>}</td>
             )}
             {show("assigned") && (
               <td className="px-4 py-3"><RmCell people={rmsOf(row)} /></td>
@@ -334,6 +348,7 @@ export function ProspectiveClientsPage() {
             {show("operations") && (
               <td className="px-4 py-3">
                 <StaffWithName people={operationsOn(row.id)} desk="Operations people"
+                  byDefault={operations.data?.byDefault?.includes(row.id)}
                   empty={{ label: "Not assigned", title: "No Operations person yet" }} />
               </td>
             )}
@@ -344,17 +359,16 @@ export function ProspectiveClientsPage() {
             )}
             {show("status") && (
               <td className="px-4 py-3">
-                {/* One short status (23 Nov 2026): the onboarding stage's name once documents are being collected. */}
-                {locked ? (
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
-                    row.worldCheck === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800")}>
-                    {row.worldCheck === "PENDING" ? "World-Check pending" : "Stopped at World-Check"}
+                {/* One short status (23 Nov 2026): the onboarding stage's name once documents are being collected;
+                    before that the World-Check result (11 Dec 2026). */}
+                {!locked && row.onboardingStage && row.onboardingStage !== "ONBOARDED" ? (
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", ONBOARDING_STAGE_PILLS[row.onboardingStage])}>
+                    {ONBOARDING_STAGE_LABELS[row.onboardingStage]}
                   </span>
                 ) : (
-                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
-                  row.onboardingStage && row.onboardingStage !== "ONBOARDED" ? ONBOARDING_STAGE_PILLS[row.onboardingStage] : STATUS_PILLS[row.status])}>
-                  {row.onboardingStage && row.onboardingStage !== "ONBOARDED" ? ONBOARDING_STAGE_LABELS[row.onboardingStage] : STATUS_LABELS[row.status]}
-                </span>
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", shownStatus(row.status, row.worldCheck).pill)}>
+                    {shownStatus(row.status, row.worldCheck).label}
+                  </span>
                 )}
               </td>
             )}
@@ -378,15 +392,6 @@ export function ProspectiveClientsPage() {
             )}
             {show("updated") && (
               <td className="px-4 py-3 whitespace-nowrap">{row.updatedAt ? formatDate(row.updatedAt) : <span className="text-ink-muted">—</span>}</td>
-            )}
-            {show("email") && (
-              <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-                {mayAdd && !locked && row.email && !row.doNotEmail && row.status !== "CONVERTED" && row.status !== "LOST" && (
-                  <IconButton label={`Email ${row.fullName}`} onClick={() => emailFrom(row.id)}>
-                    <Mail aria-hidden="true" />
-                  </IconButton>
-                )}
-              </td>
             )}
           </tr>
           );

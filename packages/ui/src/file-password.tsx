@@ -46,8 +46,10 @@ function picking(lock: DownloadLock): Picked {
 /**
  * Every report downloaded from the back office opens only with a password (3 Dec 2026), which nobody types (4 Dec
  * 2026). A download of one client's file first opens a box with the password to pick, on the client's saved choice
- * (4 Dec 2026); a firm-wide file goes straight to the firm password. One place for the whole app: it makes the file,
- * says so while it does, and says why when the server refuses it.
+ * (4 Dec 2026); a firm-wide file goes straight to the firm password. A prospect's file has no box (12 Dec 2026, the
+ * user: "it should download directly with DOB if DOB not there then a random password"): it is locked with their date
+ * of birth, or else with a random password made for it, shown once with Copy. One place for the whole app: it makes
+ * the file, says so while it does, and says why when the server refuses it.
  *
  * @param choices reads what the box offers for whose file it is
  * @param withPassword runs a download with the picked password sent along
@@ -61,12 +63,19 @@ export function FilePasswordProvider({ children, choices, withPassword }: {
   const [refused, setRefused] = useState<{ name: string; why: string } | null>(null);
   const [asking, setAsking] = useState<({ file: ProtectedFile; offered: DownloadChoices } & Picked) | null>(null);
   const [copied, setCopied] = useState(false);
+  // The random password a prospect's file was just locked with, shown once.
+  const [shown, setShown] = useState<{ name: string; password: string } | null>(null);
 
-  const run = useCallback((file: ProtectedFile, picked?: DownloadLock, random?: string) => {
+  /** Makes and saves the file; whether it was saved. */
+  const run = useCallback((file: ProtectedFile, picked?: DownloadLock, random?: string): Promise<boolean> => {
     setMaking((names) => [...names, file.name]);
     const saving = picked && withPassword ? withPassword(picked, file.save, random) : file.save();
-    saving
-      .catch((caught: unknown) => setRefused({ name: file.name, why: reason(caught) }))
+    return saving
+      .then(() => true)
+      .catch((caught: unknown) => {
+        setRefused({ name: file.name, why: reason(caught) });
+        return false;
+      })
       .finally(() => setMaking((names) => {
         const at = names.indexOf(file.name);
         return at === -1 ? names : [...names.slice(0, at), ...names.slice(at + 1)];
@@ -75,11 +84,25 @@ export function FilePasswordProvider({ children, choices, withPassword }: {
 
   const protect = useCallback((file: ProtectedFile) => {
     if (!file.of || !choices) {
-      run(file);
+      void run(file);
       return;
     }
     choices(file.of)
       .then((offered) => {
+        // A prospect's file: their date of birth, else a random password, with no box (12 Dec 2026).
+        if (offered.randomAllowed) {
+          if (offered.dateOfBirthOnFile) {
+            void run(file, "DATE_OF_BIRTH");
+            return;
+          }
+          const random = randomPassword();
+          void run(file, "RANDOM", random).then((saved) => {
+            if (!saved) return;
+            setCopied(false);
+            setShown({ name: file.name, password: random });
+          });
+          return;
+        }
         setCopied(false);
         setAsking({ file, offered, ...picking(usable(offered, offered.preselected) ? offered.preselected : firstUsable(offered)) });
       })
@@ -101,7 +124,7 @@ export function FilePasswordProvider({ children, choices, withPassword }: {
               event.preventDefault();
               const { file, picked, random } = asking;
               setAsking(null);
-              run(file, picked, random ?? undefined);
+              void run(file, picked, random ?? undefined);
             }}
           >
             <Field id="download-password-pick" label="Password">
@@ -133,6 +156,26 @@ export function FilePasswordProvider({ children, choices, withPassword }: {
               <Button type="submit" disabled={!usable(asking.offered, asking.picked)}>Download</Button>
             </div>
           </form>
+        )}
+      </Dialog>
+      <Dialog open={shown !== null} title="Download" description={shown?.name} onClose={() => setShown(null)}>
+        {shown && (
+          <div>
+            <Field id="download-random-password" label="Password">
+              <div className="flex gap-2">
+                <TextInput id="download-random-password" readOnly value={shown.password} className="font-mono tracking-wide"
+                  onFocus={(event) => event.currentTarget.select()} />
+                <Button type="button" variant="secondary"
+                  onClick={() => void navigator.clipboard?.writeText(shown.password).then(() => setCopied(true))}>
+                  {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </div>
+            </Field>
+            <div className="mt-5 flex justify-end">
+              <Button onClick={() => setShown(null)}>OK</Button>
+            </div>
+          </div>
         )}
       </Dialog>
       <Dialog open={refused !== null} title="The file can't be downloaded yet" description={refused?.name} onClose={() => setRefused(null)}>

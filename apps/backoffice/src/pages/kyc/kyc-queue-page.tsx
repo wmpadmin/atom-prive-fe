@@ -1,22 +1,18 @@
 import { ApiError } from "@atomprive/api-client";
 import {
-  getListExpiredClientsQueryKey,
-  useListClientsForReview,
   useListExpiredClients,
   useListOnboardingCases,
   useListProspectsForReview,
   type CasePage,
   type ProspectQueue,
   type ExpiredClient,
-  type ReviewQueue,
   type ReviewRow,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { ChevronRight, Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
@@ -34,11 +30,12 @@ import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { ProspectsReviewTab } from "./prospects-review-tab";
 import { DueAgainTab } from "./due-again-tab";
 import { useDueAgain } from "./fresh-copies";
-import { remindedWhen, SendKycReminder } from "./send-kyc-reminder";
 import { useKycNews } from "./kyc-news";
-import { NewOnTab, NewTag } from "./kyc-news-marks";
-import { useWorldCheckWaiting } from "./world-check";
+import { DecisionsPending, NewOnTab, NewTag } from "./kyc-news-marks";
+import { useWorldCheckDecided, useWorldCheckWaiting } from "./world-check";
 import { WorldCheckTab } from "./world-check-tab";
+import { prospectWaits, useClientsWaiting, useDecisionsPending } from "./compliance-waiting";
+import { spreadOver } from "./column-spread";
 
 /**
  * The queue Compliance work through: the clients whose KYC is pending.
@@ -171,9 +168,10 @@ export function KycReviewQueuePage() {
   // table that said nothing about having an end. The reader's own page is asked for instead.
   const [page, setPage] = useState(0);
   const [size, setSize] = useState<number>(defaultPageSize);
-  const queue = useListClientsForReview<ReviewQueue, ApiError>(
+  // Only the clients waiting on Compliance's decision (12 Dec 2026): what was decided is on KYC document review.
+  const queue = useClientsWaiting(
     { query: query || undefined, standing: (standing || undefined) as never, page, size },
-    { query: { placeholderData: keepPreviousData } },
+    { placeholderData: keepPreviousData },
   );
   // The cases whose papers are all in and which are waiting on the signature that activates the client.
   // A different question from the queue above, and a different table: that one is papers being reviewed,
@@ -187,16 +185,32 @@ export function KycReviewQueuePage() {
   // Prospective clients whose documents or wealth table were sent to Compliance and wait on a decision
   // (24 Nov 2026). They are decided on the prospect's own Documents tab; this is the door to it.
   const prospects = useListProspectsForReview<ProspectQueue, ApiError>();
-  const waitingProspects = prospects.data?.waiting ?? 0;
+  const waitingProspects = (prospects.data?.items ?? []).filter(prospectWaits).length;
   // World-Check first (10 Dec 2026): a prospect just added waits for Compliance before anyone opens it. Compliance's
-  // own tab, first and open by default while anything waits.
+  // own tab, first, and the one the queue opens on for Compliance even when nothing waits (12 Dec 2026, the user:
+  // "here by default world check tab should open").
   const atCompliance = useStaffUser().activeRole === "COMPLIANCE";
   const worldCheck = useWorldCheckWaiting(atCompliance);
-  const [asked, setTab] = useState<"WC" | "PC" | "CLIENTS" | "DUE" | null>(() => {
-    const said = new URLSearchParams(window.location.search).get("tab");
-    return said === "clients" ? "CLIENTS" : said === "due" ? "DUE" : said === "pc" ? "PC" : said === "world-check" ? "WC" : null;
-  });
-  const tab = asked ?? (atCompliance && (worldCheck.data?.length ?? 0) > 0 ? "WC" : "PC");
+  // Counted on the tab with the prospects cleared whose files from the desk wait for an answer (11 Dec 2026).
+  const worldCheckDecided = useWorldCheckDecided(atCompliance);
+  const worldCheckToDo = (worldCheck.data?.length ?? 0) + (worldCheckDecided.data?.filter((one) => one.filesWaiting > 0).length ?? 0);
+  const location = useLocation();
+  const tabIn = (search: string) => {
+    const said = new URLSearchParams(search).get("tab");
+    return said === "clients" ? "CLIENTS" as const : said === "due" ? "DUE" as const : said === "pc" ? "PC" as const
+      : said === "world-check" ? "WC" as const : null;
+  };
+  const [asked, setTab] = useState<"WC" | "PC" | "CLIENTS" | "DUE" | null>(() => tabIn(location.search));
+  // A bell link naming a tab (?tab=world-check) moves to it when the queue is already open (10 Dec 2026).
+  const [searchSeen, setSearchSeen] = useState(location.search);
+  if (location.search !== searchSeen) {
+    setSearchSeen(location.search);
+    const said = tabIn(location.search);
+    if (said) setTab(said);
+  }
+  const tab = asked ?? (atCompliance ? "WC" : "PC");
+  // Whose final decision waits on Compliance, for the warning sign at the top right (14 Dec 2026).
+  const deciding = useDecisionsPending(true);
   // Papers due again within 30 days or overdue (26 Nov 2026), counted on the tab.
   const dueAgain = useDueAgain();
   // Clients who were approved and whose paper has since run out. Not pending, so not in the queue below, and
@@ -213,25 +227,24 @@ export function KycReviewQueuePage() {
   const drag = useColumnDrag(view);
   const byId = new Map(MOVABLE.map((one) => [one.id, one]));
   const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
+  // The first column, the ones chosen, and Open at the end (12 Dec 2026).
+  const spread = spreadOver(shownColumns.length + 2);
 
   return (
     <div className="space-y-6">
-      <header>
+      {/* Only what waits on Compliance's decision (12 Dec 2026); what was decided is on KYC document review. */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[1.625rem] font-bold">KYC review queue</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {decides
-            ? "The clients whose KYC is pending. Open one to read what they sent, then approve it or reject it with a reason."
-            : "The clients whose KYC is pending. Open one to see where it has got to; the decision is Compliance's."}
-        </p>
+        <DecisionsPending names={deciding} onOpen={() => setTab("PC")} />
       </header>
 
       {/* Two queues (24 Nov 2026): prospective clients, whose papers are decided before they become clients, and
           the clients themselves, whose papers are kept current afterwards; and since 26 Nov 2026 what is due again. */}
       <div role="tablist" aria-label="Whose KYC" className="flex w-fit rounded-lg border border-line bg-white p-0.5 text-sm font-semibold">
         {([
-          ...(atCompliance ? [["WC", `World-Check${worldCheck.data?.length ? ` (${worldCheck.data.length})` : ""}`, news.data?.worldCheck?.length ?? 0] as const] : []),
+          ...(atCompliance ? [["WC", `World-Check${worldCheckToDo ? ` (${worldCheckToDo})` : ""}`, news.data?.worldCheck?.length ?? 0] as const] : []),
           ["PC", `Prospective clients${waitingProspects ? ` (${waitingProspects})` : ""}`, news.data?.prospects.length ?? 0],
-          ["CLIENTS", "All clients", freshClients.size],
+          ["CLIENTS", `All clients${queue.data?.waiting ? ` (${queue.data.waiting})` : ""}`, freshClients.size],
           ["DUE", `Due again${dueAgain.data?.length ? ` (${dueAgain.data.length})` : ""}`, 0],
         ] as const).map(([id, label, fresh]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -244,8 +257,7 @@ export function KycReviewQueuePage() {
       </div>
 
       {tab === "WC" ? (
-        <WorldCheckTab rows={worldCheck.data} failed={worldCheck.isError ? worldCheck.error.message : undefined}
-          onUsed={() => setTab("WC")} />
+        <WorldCheckTab rows={worldCheck.data} failed={worldCheck.isError ? worldCheck.error.message : undefined} />
       ) : tab === "DUE" ? (
         <DueAgainTab lines={dueAgain.data} failed={dueAgain.isError ? dueAgain.error.message : undefined} />
       ) : tab === "PC" ? (
@@ -254,15 +266,11 @@ export function KycReviewQueuePage() {
       <>
       {queue.isError && <Alert tone="danger">{queue.error.message}</Alert>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile
-          label="Pending review"
-          count={queue.data?.pendingReview}
-          hint={queue.data ? `${queue.data.readyForDecision} ready for the decision` : ""}
-        />
+      {/* Only what waits on the decision (12 Dec 2026): Rejected and Re-upload are on KYC document review. */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Tile label="Waiting" count={queue.data?.waiting} hint="A paper in review, or ready to decide" />
+        <Tile label="Ready" count={queue.data?.readyForDecision} hint="Every paper in and approved" />
         <Tile label="Expiring" count={queue.data?.expiring} hint="A paper lapses within 30 days" />
-        <Tile label="Rejected" count={queue.data?.rejected} hint="Refused, with a reason on file" />
-        <Tile label="Re-upload" count={queue.data?.reUpload} hint="Waiting on the client" />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -292,8 +300,8 @@ export function KycReviewQueuePage() {
           aria-label="Filter by where the client stands"
           className="w-56"
         >
-          <option value="">Every client</option>
-          {standings.map((one) => (
+          <option value="">Every client waiting</option>
+          {standings.filter((one) => one === "READY" || one === "IN_REVIEW").map((one) => (
             <option key={one} value={one}>
               {standingLabels[one]}
             </option>
@@ -309,7 +317,7 @@ export function KycReviewQueuePage() {
       {decides && awaiting.length > 0 && (
         <section className="rounded-2xl border border-amber-300 bg-amber-50/60">
           <div className="px-5 pt-5">
-            <h2 className="text-base font-bold">Awaiting your sign-off</h2>
+            <h2 className="text-sm font-bold">Awaiting your sign-off</h2>
             <p className="mt-0.5 text-xs text-ink-soft">
               {awaiting.length === 1
                 ? "One client has every paper in and approved, and is waiting on the signature that activates them."
@@ -346,7 +354,7 @@ export function KycReviewQueuePage() {
       {lapsed.length > 0 && (
         <section className="rounded-2xl border border-red-200 bg-red-50/60">
           <div className="px-5 pt-5">
-            <h2 className="text-base font-bold">KYC expired</h2>
+            <h2 className="text-sm font-bold">KYC expired</h2>
             <p className="mt-0.5 text-xs text-ink-soft">
               {lapsed.length === 1
                 ? "One client was fully approved, but a paper has since passed its expiry date. They need a current copy before their KYC is valid again."
@@ -364,7 +372,7 @@ export function KycReviewQueuePage() {
             describes and beside the name of it. */}
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
           <div>
-            <h2 className="text-base font-bold">Clients in review</h2>
+            <h2 className="text-sm font-bold">Clients in review</h2>
             <p className="mt-0.5 text-xs text-ink-muted">
               {queue.data
                 ? `${queue.data.totalItems} client${queue.data.totalItems === 1 ? "" : "s"} pending. A client is ready to decide on once every paper on their checklist is in and approved.`
@@ -396,16 +404,17 @@ export function KycReviewQueuePage() {
             />
           </div>
         </div>
-        <div className="mt-4 overflow-x-auto">
+        <div className="@container mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-                <th scope="col" className="py-3 pr-4 pl-5">Client</th>
+              <tr className="border-b border-line text-left text-xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className="py-3 pr-4 pl-5" style={spread}>Client</th>
                 {shownColumns.map((column, at) => (
                   <th
                     key={column.id}
                     scope="col"
                     {...drag.headingProps(column.id)}
+                    style={spread}
                     className={cn(
                       "cursor-grab touch-none px-4 py-3 select-none",
                       column.nowrap && "whitespace-nowrap",
@@ -420,7 +429,8 @@ export function KycReviewQueuePage() {
                     </span>
                   </th>
                 ))}
-                <th scope="col" className="py-3 pr-5 pl-4">
+                {/* The spare width goes to this last column, so the others keep their own width instead of spreading out (12 Dec 2026, the user: "why is it too wide?" → "Columns too spread out"); each column about 14rem wide (less when they would not fit), so the headings read as columns, not run together (same day: "yeh sab ek sath kyu hai yeh col hai" → "Wider gaps, from the left"). */}
+                <th scope="col" className="w-full py-3 pr-5 pl-4">
                   <span className="sr-only">Open</span>
                 </th>
               </tr>
@@ -436,7 +446,7 @@ export function KycReviewQueuePage() {
                   <td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">
                     {query || standing
                       ? "No client matches that."
-                      : "No client's KYC is pending. They arrive here once something has been sent in for the firm to decide on."}
+                      : "No client is waiting on a decision."}
                   </td>
                 </tr>
               )}
@@ -487,9 +497,8 @@ function formatDay(day: string) {
   return new Date(year, month - 1, date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** One lapsed client: who, what ran out and when, whether they have been chased, and the chase itself. */
+/** One lapsed client: who, and what ran out and when (no KYC reminder here since 12 Dec 2026, at the user's word). */
 function Lapsed({ client }: { client: ExpiredClient }) {
-  const queryClient = useQueryClient();
   const first = client.lapsed[0];
   return (
     <li className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-3">
@@ -524,18 +533,6 @@ function Lapsed({ client }: { client: ExpiredClient }) {
           </>
         )}
       </div>
-      <p className="text-xs text-ink-muted sm:w-52">
-        {client.lastReminder
-          ? `Reminded ${remindedWhen(client.lastReminder.sentAt)} by ${client.lastReminder.sentByName}`
-          : "Not reminded yet"}
-      </p>
-      <SendKycReminder
-        compact
-        customerId={client.customerId}
-        clientName={client.clientName}
-        last={client.lastReminder ?? null}
-        onSent={() => void queryClient.invalidateQueries({ queryKey: getListExpiredClientsQueryKey() })}
-      />
       <Link
         to={`/kyc/${client.customerId}?from=queue`}
         className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline"

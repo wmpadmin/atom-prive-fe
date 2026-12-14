@@ -1,21 +1,23 @@
 import { ApiError, http } from "@atomprive/api-client";
 import {
+  getGetProspectDocumentsQueryKey,
   getGetProspectWealthQueryKey,
   getReadKycDocumentUrl,
   useBackToTheList,
   useExceptOneClient,
   useGetClientKycFile,
+  useGetProspectDocuments,
   useGetProspectWealth,
   type ClientKycFile,
   type ClientPaperRow,
+  type DocumentsView,
   type KycDocumentRow,
-  type KycReminder,
   type KycRequirement,
   type WealthView,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, Button, Dialog, Field, TextArea, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ExternalLink } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ExternalLink } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
@@ -31,13 +33,19 @@ import { paperLabels, paperWaitsOn } from "./kyc-labels-review";
 import { DecidedBy, PutOnFileBy } from "./kyc-who";
 import { UploadKycDialog } from "./upload-kyc-dialog";
 import { HOW_OFTEN, useClientFreshCopies, type FreshCopy } from "./fresh-copies";
-import { ReminderSent, SendKycReminder } from "./send-kyc-reminder";
 import { hasAnyAuthority, hasAuthority, UPLOADS_CLIENT_DOCUMENTS } from "../../lib/permissions";
 import { shortTitle } from "../../lib/short-title";
 import { WealthTables, type WealthDecision } from "../prospects/prospect-wealth";
+import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, type OnboardingStage } from "../prospects/prospect-labels";
 import { toFormErrors } from "../../lib/api-errors";
 import { DecideSeveral, TickBox } from "./decide-several";
-import { useMarkKycOpened } from "./kyc-news";
+import { useKycNews, useMarkKycOpened } from "./kyc-news";
+import { NewTag } from "./kyc-news-marks";
+import { HolderFormsCard } from "./holder-forms-card";
+import { ReadyForDecision } from "./ready-for-decision";
+import { useProspectForms } from "../prospects/prospect-forms-api";
+import { formsStanding, papersStanding, placesOf, wealthStanding } from "./section-order";
+import { AskPaperDialog, ProspectAskedLines } from "../prospects/paper-asks";
 
 /** One holder of a shared account, with how their papers stand (8 Dec 2026). Read by shape until the API client is next generated. */
 type KycHolder = { customerId: string; name: string; primary: boolean; approved: number; awaiting: number };
@@ -95,14 +103,18 @@ const MOVABLE: Column[] = [
   {
     id: "uploaded",
     label: "Uploaded",
+    // "25 min ago" and "by WMP Admin" each on one line (10 Dec 2026): squeezed, they broke over three.
+    nowrap: true,
     tone: "text-ink-soft",
     cell: (row) => <PutOnFileBy at={row.uploadedAt} by={row.uploadedByName} />,
   },
   {
     id: "status",
     label: "Status",
+    // Wide enough for "WMP Admin · 10 Dec 2026, 19:35" on one line (10 Dec 2026): at 89 px it broke over five, the
+    // remark under it.
     cell: (row) => (
-      <>
+      <div className="min-w-44">
         <Badge tone={reviewStateTones[row.reviewState]}>{reviewStateLabels[row.reviewState]}</Badge>
         <p className="mt-1 max-w-sm text-2xs leading-relaxed text-ink-muted">
           <DecidedBy
@@ -113,7 +125,7 @@ const MOVABLE: Column[] = [
             Nobody has decided on it yet
           </DecidedBy>
         </p>
-      </>
+      </div>
     ),
   },
   {
@@ -143,27 +155,46 @@ const MOVABLE: Column[] = [
   },
 ];
 
+/** When a paper last moved: its decision, or its upload while nobody has decided on it (13 Dec 2026). */
+function lastMoved(row: KycDocumentRow): number {
+  return Math.max(Date.parse(row.uploadedAt), row.decidedAt ? Date.parse(row.decidedAt) : 0);
+}
+
 export function ClientKycPage() {
   const { customerId = "" } = useParams();
   const file = useGetClientKycFile<ClientKycFile, ApiError>(customerId, {
     query: { enabled: Boolean(customerId) },
   });
+  // Still a prospect (10 Dec 2026): the header gives where the onboarding stands, not the KYC read off the papers, which
+  // says Approved once every paper is, before Compliance's final decision and the Admin's sign-off (the user's choice).
+  const prospectId = file.data?.prospectId ?? "";
+  const onboarding = useGetProspectDocuments<DocumentsView, ApiError>(prospectId, { query: { enabled: Boolean(prospectId) } });
+  const stage = prospectId ? (onboarding.data?.stage as OnboardingStage | undefined) : undefined;
   // Opened: nothing here is new to this Compliance reader any more (9 Dec 2026).
   useMarkKycOpened(customerId);
+  // The other holders' tabs say when something came in for them since this reader last opened them (13 Dec 2026, the
+  // user: "if there are more than 1 ah toh jiske doc aye yaha indcator aye").
+  const newHolders = new Set(useKycNews().data?.holders ?? []);
   // Set when a decision was just recorded on a document's own screen and this page was returned to.
   const decided = (useLocation().state as { decided?: boolean } | null)?.decided === true;
   const [search] = useSearchParams();
   const from = search.get("from");
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
-  const [reminded, setReminded] = useState<KycReminder>();
   // Putting a paper on file is Compliance's for any client and a relationship manager's for their own.
   const mayAdd = hasAnyAuthority(useStaffUser(), ...UPLOADS_CLIENT_DOCUMENTS);
   // Departing from the firm's own checklist for one client is Compliance's, like signing the KYC off: the
   // relationship manager who puts the papers on file does not decide which of them are owed.
   const keepsTheChecklist = hasAuthority(useStaffUser(), "APPROVE_ONBOARDING:CHANGE");
+  // Asking for a paper by a date (13 Dec 2026, mockup approved) is Compliance's, on their own desk, while the prospect is
+  // still being onboarded: it holds nothing up, so any stage before they are a client or rejected.
+  const onComplianceDesk = useStaffUser().activeRole === "COMPLIANCE";
+  const [asking, setAsking] = useState(false);
+  const queryClient = useQueryClient();
 
-  const documents = file.data?.documents ?? [];
+  // Last decided first (13 Dec 2026, the user: "yaha bhi last in first out lga do, time based", then "By last
+  // decision"); a paper nobody has decided on yet goes by when it was uploaded, so a new one is on top too.
+  const documents = [...(file.data?.documents ?? [])].sort((one, other) => lastMoved(other) - lastMoved(one));
   const waiting = documents.filter(withCompliance);
   // Papers ticked to decide together (9 Dec 2026), this holder's only: another holder's tab starts with none.
   const [ticked, setTicked] = useState<{ holder: string; ids: string[] }>({ holder: "", ids: [] });
@@ -178,6 +209,9 @@ export function ClientKycPage() {
   const drag = useColumnDrag(view);
   const byId = new Map(MOVABLE.map((one) => [one.id, one]));
   const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
+  // Read here too, for where the papers, wealth table and forms stand (13 Dec 2026); the same reads as their cards make.
+  const wealthView = useGetProspectWealth<WealthView, ApiError>(prospectId, { query: { enabled: Boolean(prospectId) } });
+  const formsView = useProspectForms(prospectId, Boolean(prospectId));
 
   if (!file.data) {
     return (
@@ -193,69 +227,97 @@ export function ClientKycPage() {
   const holders = (file.data as WithHolders).holders ?? [];
   const shown = holders.find((one) => one.customerId === file.data.customerId);
   const accountName = holders.find((one) => one.primary)?.name ?? file.data.clientName;
+  // What waits on Compliance first, the one sent last on top; the decided below, the latest decision first; what was
+  // never sent last (13 Dec 2026, the user: "agar maine doc approve krdiye to doc niche chale jaye and wealth upar aye").
+  // This holder's table and forms picked as their cards pick them.
+  const wealthTable = holders.length > 1
+    ? wealthView.data?.holders.find((one) => (one as { customerId?: string | null }).customerId === customerId)
+    : wealthView.data?.holders[0];
+  const formsHolder = formsView.data?.holders.find((one) => one.customerId === customerId)
+    ?? (formsView.data?.entity || formsView.data?.holders.length === 1 ? formsView.data.holders[0] : undefined);
+  const place = placesOf({
+    papers: papersStanding(documents, waiting),
+    wealth: wealthStanding(wealthTable),
+    forms: formsStanding((formsHolder?.forms ?? []).filter((one) => one.asked)),
+  });
 
   return (
     <div className="space-y-6">
-      <BackLink />
+      {/* The back link stays with the heading while the page scrolls (13 Dec 2026, the user: "kyc review queue ya back
+          wale button scroll nhi hone chahiye"): both sit in the one sticky header. */}
+      <header className="space-y-6">
+        <BackLink />
 
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white px-6 py-5">
-        <div className="flex items-center gap-3">
-          <Avatar name={accountName} photo={shown?.primary === false ? undefined : file.data.clientPhoto} />
-          <div>
-            <h1 className="text-[1.625rem] font-bold">{accountName}</h1>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              {shown && !shown.primary ? `${shown.name} · joint holder · ` : ""}
-              {clientLine(file.data.clientType, file.data.clientCode)}
-              {file.data.advisorName ? ` · relationship manager ${file.data.advisorName}` : ""}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white px-6 py-5">
+          <div className="flex items-center gap-3">
+            <Avatar name={accountName} photo={shown?.primary === false ? undefined : file.data.clientPhoto} />
+            <div>
+              <h1 className="text-[1.625rem] font-bold">{accountName}</h1>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {shown && !shown.primary ? `${shown.name} · joint holder · ` : ""}
+                {clientLine(file.data.clientType, file.data.clientCode)}
+                {file.data.advisorName ? ` · relationship manager ${file.data.advisorName}` : ""}
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">KYC</p>
-            <Badge tone={kycStatusTones[file.data.kycStatus]}>{kycStatusLabels[file.data.kycStatus]}</Badge>
+          <div className="flex items-center gap-4">
+            {file.data.prospectId ? (
+              <div className="text-right">
+                <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Onboarding</p>
+                {stage && (
+                  <span className={cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", ONBOARDING_STAGE_PILLS[stage])}>
+                    {ONBOARDING_STAGE_LABELS[stage]}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="text-right">
+                <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">KYC</p>
+                <Badge tone={kycStatusTones[file.data.kycStatus]}>{kycStatusLabels[file.data.kycStatus]}</Badge>
+              </div>
+            )}
+            {keepsTheChecklist && onComplianceDesk && stage && stage !== "ONBOARDED" && stage !== "REJECTED" && (
+              <Button variant="secondary" onClick={() => setAsking(true)}>
+                <CalendarClock aria-hidden="true" />Ask for a paper by a date
+              </Button>
+            )}
+            {/* Reading a client's papers and adding to them are different permissions: Operations read
+                every client's to service them and add to none. A button that only ever came back refused
+                is worse than no button. */}
+            {mayAdd && (
+              // No plus before the word. "Add" already says what the button does, and the glyph beside it
+              // says it a second time.
+              <Button onClick={() => setAdding(true)}>Add a document</Button>
+            )}
           </div>
-          {/* Reading a client's papers and adding to them are different permissions: Operations read
-              every client's to service them and add to none. A button that only ever came back refused
-              is worse than no button. */}
-          {/* Anybody who may open this file may remind the client of what it still lacks. */}
-          <SendKycReminder
-            customerId={file.data.customerId}
-            clientName={file.data.clientName}
-            last={file.data.lastReminder}
-            onSent={setReminded}
-          />
-          {mayAdd && (
-            // No plus before the word. "Add" already says what the button does, and the glyph beside it
-            // says it a second time.
-            <Button onClick={() => setAdding(true)}>Add a document</Button>
+          {/* One tab per holder of a shared account (8 Dec 2026), as on the prospect's Documents tab: each joint holder's
+              KYC file is their own, opened here under the account. */}
+          {holders.length > 1 && (
+            <nav role="tablist" aria-label="Whose KYC" className="-mx-6 -mb-5 flex basis-full flex-wrap border-t border-line px-6">
+              {holders.map((one) => {
+                const on = one.customerId === file.data.customerId;
+                // No "N approved" count (13 Dec 2026, the user: "23 approved wala text hta do"); waiting and nothing sent stay.
+                const badge = one.awaiting > 0 ? <Badge tone="info">{one.awaiting} awaiting review</Badge>
+                  : one.approved > 0 ? null : <Badge tone="warning">nothing sent</Badge>;
+                return (
+                  <Link key={one.customerId} role="tab" aria-selected={on} replace
+                    to={{ pathname: `/kyc/${one.customerId}`, search: search.toString() ? `?${search.toString()}` : "" }}
+                    className={cn("-mb-px border-b-[3px] px-4 pt-3 pb-2.5", on ? "border-primary-600" : "border-transparent hover:border-line")}>
+                    <span className={cn("flex items-center gap-2 text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>
+                      {one.name}
+                      {!on && newHolders.has(one.customerId) && <NewTag />}
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                      <span>{one.primary ? "main holder" : "joint holder"}{badge && " ·"}</span>
+                      {badge}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
           )}
         </div>
-        {/* One tab per holder of a shared account (8 Dec 2026), as on the prospect's Documents tab: each joint holder's
-            KYC file is their own, opened here under the account. */}
-        {holders.length > 1 && (
-          <nav role="tablist" aria-label="Whose KYC" className="-mx-6 -mb-5 flex basis-full flex-wrap border-t border-line px-6">
-            {holders.map((one) => {
-              const on = one.customerId === file.data.customerId;
-              return (
-                <Link key={one.customerId} role="tab" aria-selected={on} replace
-                  to={{ pathname: `/kyc/${one.customerId}`, search: search.toString() ? `?${search.toString()}` : "" }}
-                  className={cn("-mb-px border-b-[3px] px-4 pt-3 pb-2.5", on ? "border-primary-600" : "border-transparent hover:border-line")}>
-                  <span className={cn("block text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>{one.name}</span>
-                  <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
-                    <span>{one.primary ? "main holder" : "joint holder"} ·</span>
-                    {one.awaiting > 0 ? <Badge tone="info">{one.awaiting} awaiting review</Badge>
-                      : one.approved > 0 ? <Badge tone="success">{one.approved} approved</Badge>
-                      : <Badge tone="warning">nothing sent</Badge>}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-        )}
       </header>
-
-      {reminded && <ReminderSent clientName={file.data.clientName} reminder={reminded} />}
 
       <UploadKycDialog
         customerId={customerId}
@@ -264,12 +326,25 @@ export function ClientKycPage() {
         onClose={() => setAdding(false)}
       />
 
+      {asking && onboarding.data && (
+        <AskPaperDialog holders={onboarding.data.holders}
+          chosen={onboarding.data.holders.find((one) => one.customerId === customerId) ?? onboarding.data.holders[0]}
+          onClose={() => setAsking(false)}
+          onDone={() => {
+            setAsking(false);
+            void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
+          }} />
+      )}
+
+      {/* What Compliance asked for by a date with no file yet, every holder's, as on the prospect's page (13 Dec 2026). */}
+      {prospectId && stage !== "ONBOARDED" && <ProspectAskedLines prospectId={prospectId} enabled mayUpload={false} />}
+
       {/* Returned to from a document's own screen, where the decision was recorded. What it was is on the
           document's own row below, and where the client now stands is in the badge above. */}
       {decided && (
         <Alert tone="success">
-          Recorded. {file.data.clientName}'s KYC now stands at{" "}
-          {kycStatusLabels[file.data.kycStatus].toLowerCase()}.
+          {file.data.prospectId ? "Recorded." : <>Recorded. {file.data.clientName}'s KYC now stands at{" "}
+            {kycStatusLabels[file.data.kycStatus].toLowerCase()}.</>}
         </Alert>
       )}
 
@@ -297,7 +372,8 @@ export function ClientKycPage() {
         />
       )}
 
-      <section className="rounded-2xl border border-line bg-white">
+      <div className="flex flex-col gap-6">
+      <section className="rounded-2xl border border-line bg-white" style={{ order: place.papers }}>
         <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-5">
           <div>
             <h2 className="text-base font-bold">Documents on file</h2>
@@ -420,8 +496,10 @@ export function ClientKycPage() {
                       <span className="grid h-8 w-10 shrink-0 place-items-center rounded-md border border-line bg-slate-50 text-2xs font-bold text-ink-soft">
                         {fileMark(row.contentType)}
                       </span>
-                      <div className="min-w-0">
-                        <span className="block truncate font-semibold">{row.fileName}</span>
+                      {/* Capped (10 Dec 2026): a long file name ("Check if the prospect is already a subscriber….pdf") held
+                          the column at 665 px and squeezed Uploaded and Status; cut with the full name on hover. */}
+                      <div className="min-w-0 max-w-64">
+                        <span className="block truncate font-semibold" title={row.fileName}>{row.fileName}</span>
                         <span className="block truncate text-xs text-ink-muted">
                           {row.reference ? `${row.reference} · ` : ""}{pageCount(row.pages)}
                         </span>
@@ -450,11 +528,22 @@ export function ClientKycPage() {
         </div>
       </section>
 
-      {/* This holder's own wealth table under their papers (8 Dec 2026), while they are onboarding. */}
-      {(file.data as WithHolders).prospectId && (
-        <HolderWealth prospectId={(file.data as WithHolders).prospectId as string} customerId={file.data.customerId}
-          several={holders.length > 1} accountName={accountName} />
-      )}
+      {/* This holder's own wealth table (8 Dec 2026), while they are onboarding. */}
+      <div className="space-y-6 empty:hidden" style={{ order: place.wealth }}>
+        {(file.data as WithHolders).prospectId && (
+          <HolderWealth prospectId={(file.data as WithHolders).prospectId as string} customerId={file.data.customerId}
+            several={holders.length > 1} accountName={accountName} />
+        )}
+      </div>
+      {/* This holder's risk questionnaire and self-certification (11 Dec 2026), each decided on its own. */}
+      <div className="space-y-6 empty:hidden" style={{ order: place.forms }}>
+        {(file.data as WithHolders).prospectId && (
+          <HolderFormsCard prospectId={(file.data as WithHolders).prospectId as string} customerId={file.data.customerId} />
+        )}
+      </div>
+      </div>
+      {/* Right after the last approval, the pop-up that takes Compliance to their final decision (13 Dec 2026). */}
+      {prospectId && <ReadyForDecision prospectId={prospectId} cameBack={decided} />}
     </div>
   );
 }
@@ -507,11 +596,35 @@ function HolderWealth({ prospectId, customerId, several, accountName }: {
     : view.holders;
   const table = theirs[0];
   if (!table) return null;
+  // Not sent yet: the heading over its own table box, as the Forms card (12 Dec 2026, mockup approved: "Yes, build it").
   if (!(table as { sentAt?: string | null }).sentAt) {
     return (
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-6 py-4">
-        <h2 className="text-base font-bold">Source of income and wealth accumulation · {table.name}</h2>
-        <Badge tone="warning">{table.periods.length > 0 ? "Not sent yet" : "Not filled"}</Badge>
+      <section aria-labelledby={`wealth-${table.holderId}`} className="rounded-2xl border border-line bg-white px-6 py-5">
+        <h2 id={`wealth-${table.holderId}`} className="text-base font-bold">
+          Source of income and wealth accumulation · {table.name}
+        </h2>
+        <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+          <table className="w-full text-sm">
+            <thead className="bg-canvas text-left text-xs tracking-wide text-ink-muted uppercase">
+              <tr>
+                <th className="px-4 py-2 font-semibold">Wealth table</th>
+                <th className="px-4 py-2 font-semibold">Sent</th>
+                <th className="px-4 py-2 font-semibold">Remark</th>
+                <th className="px-4 py-2 text-right font-semibold">Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-line align-top">
+                <td className="px-4 py-3 font-semibold">{table.name}&rsquo;s wealth table</td>
+                <td className="px-4 py-3 text-ink-muted">Not sent</td>
+                <td className="px-4 py-3 text-ink-muted">—</td>
+                <td className="px-4 py-3 text-right">
+                  <Badge tone="warning">{table.periods.length > 0 ? "Not sent yet" : "Not filled"}</Badge>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     );
   }
@@ -538,7 +651,7 @@ function HolderWealth({ prospectId, customerId, several, accountName }: {
     <>
       {problem && !deciding && <Alert tone="danger">{problem}</Alert>}
       <WealthTables prospectId={prospectId} prospectName={accountName} view={{ ...view, holders: [table] }} editable={false}
-        aside={aside} />
+        aside={aside} reviewing />
       <Dialog open={Boolean(deciding)} title={`${approving ? "Approve" : "Reject"} ${table.name}'s wealth table`}
         onClose={close}>
         <div className="space-y-3">

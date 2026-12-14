@@ -15,6 +15,11 @@ export interface ToAssignOps {
   id: string;
   fullName: string;
   people: StaffMember[];
+  /**
+   * Its people are the Heads of Operations by default (11 Dec 2026): whoever is chosen takes their place, a Head among
+   * them too, so none of them counts as already on it.
+   */
+  byDefault?: boolean;
 }
 
 interface AssignOperationsDialogProps {
@@ -70,7 +75,7 @@ function AssignOperationsForm({ records, kind, onCancel, onAssigned }: {
     },
   });
   // Somebody on every one of them already has nothing to add; said rather than sent.
-  const onEvery = (staffId: string) => records.every((record) => record.people.some((person) => person.id === staffId));
+  const onEvery = (staffId: string) => records.every((record) => !record.byDefault && record.people.some((person) => person.id === staffId));
 
   function toggle(staffId: string, wanted: boolean) {
     setChosen((current) => {
@@ -104,7 +109,8 @@ function AssignOperationsForm({ records, kind, onCancel, onAssigned }: {
             <li key={record.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
               <span className="truncate font-medium">{record.fullName}</span>
               <span className="shrink-0 text-xs text-ink-muted">
-                {record.people.length > 0 ? record.people.map((person) => person.fullName).join(", ") : "Not assigned"}
+                {record.byDefault && record.people.length > 0 ? "Head of Ops · default"
+                  : record.people.length > 0 ? record.people.map((person) => person.fullName).join(", ") : "Not assigned"}
               </span>
             </li>
           ))}

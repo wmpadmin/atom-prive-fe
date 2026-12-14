@@ -21,10 +21,9 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
+import { ClientAskedLines } from "../prospects/paper-asks";
 import { hasAnyAuthority, hasAuthority, ONBOARDS_CLIENTS_CHANGE, OPENS_CLIENT_DOCUMENTS, READS_PROPOSALS, type Authority } from "../../lib/permissions";
 import { ConfirmDialog } from "../config/confirm-dialog";
-import { toForm } from "../onboarding/application";
-import { ApplicationSummary } from "../onboarding/application-summary";
 import { BankAccountsPanel } from "./bank-accounts-panel";
 import { AssignAdvisorDialog } from "./assign-advisor-dialog";
 import { AssignPortfolioManagerDialog } from "./assign-portfolio-manager-dialog";
@@ -66,10 +65,9 @@ const TABS: { id: Tab; label: string; needs?: Authority[] }[] = [
   { id: "transactions", label: "Transactions" },
   // The client's KYC papers (24 Nov 2026): an expired one re-uploaded by the RM or Operations, then on to Compliance.
   { id: "kyc", label: "Documents", needs: [...OPENS_CLIENT_DOCUMENTS] },
-  // Named for what is on it: the client's form pack. "Documents" was the word for the KYC papers as
-  // well — the passport and the proof of address, which are read on the client's KYC screens — so one
-  // word pointed at two different piles.
-  { id: "documents", label: "Forms" },
+  // The Forms tab (the client's form pack) is hidden at the user's word (11 Dec 2026, "hide forms here"); its panel
+  // stays below, so putting back { id: "documents", label: "Forms" } here shows it again. Links back from a form that
+  // ask for it open the Overview meanwhile.
   // Each contact the RM has with the client, vetted by Operations and signed by the RM (22 Nov 2026): the desks
   // that follow prospects follow the clients they become.
   { id: "callNotes", label: "Call notes", needs: ["PROSPECTIVE_CLIENTS:VIEW", "PROSPECTIVE_CLIENTS:OWN_CLIENTS"] },
@@ -181,7 +179,7 @@ export function ClientPage() {
     );
   }
 
-  const { client, advisors, portfolioManagers, family, familyInvitations, familyGroup, activity, application } = detail.data;
+  const { client, advisors, portfolioManagers, family, familyInvitations, familyGroup, activity } = detail.data;
   return (
     <div className="space-y-6">
       <header className="space-y-3">
@@ -241,6 +239,10 @@ export function ClientPage() {
             }}
           />
         )}
+        {/* A paper Compliance asked for by a date while they were a prospect, still with no file (13 Dec 2026, mockup
+            approved): red once the date is here. */}
+        <ClientAskedLines clientId={client.id} mayUpload={!archived && hasAnyAuthority(user,
+          "UPLOAD_CLIENT_DOCUMENTS:CHANGE", "UPLOAD_CLIENT_DOCUMENTS:OWN_CLIENTS", "UPLOAD_CLIENT_DOCUMENTS:ASSIGNED")} />
         {/* Scrolls rather than wraps: a second row would break the line the tabs sit on. */}
         <div role="tablist" aria-label="Client file" className="flex gap-1 overflow-x-auto border-b border-line">
           {tabs.map((option) => (
@@ -289,20 +291,7 @@ export function ClientPage() {
           extra={[
             ...(readsKycPapers ? [{ id: "kyc-papers", node: <Boxed><KycPapersPanel clientId={client.id} /></Boxed> }] : []),
             ...(readsProposals ? [{ id: "proposals", node: <Boxed><ProposalsPanel clientId={client.id} arrangeable={false} /></Boxed> }] : []),
-            ...(application ? [{
-              id: "application",
-              node: (
-                <Boxed>
-                  <section aria-labelledby="application-title" className="min-w-0 space-y-4 rounded-2xl border border-line bg-white px-5 py-5">
-                    <div>
-                      <h2 id="application-title" className="panel-grip text-base font-bold">Application</h2>
-                      <p className="mt-0.5 text-xs text-ink-muted">The details this client was onboarded with.</p>
-                    </div>
-                    <ApplicationSummary application={toForm(application)} managers={advisors.map(({ advisor }) => advisor)} />
-                  </section>
-                </Boxed>
-              ),
-            }] : []),
+            // The Application card is gone (12 Dec 2026): what it held is in the Client profile now.
           ]}
         />
       )}

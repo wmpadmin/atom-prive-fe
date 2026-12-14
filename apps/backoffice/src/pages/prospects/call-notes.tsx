@@ -56,9 +56,13 @@ type Subject = { prospectId: string; customerId?: undefined } | { customerId: st
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export function CallNotes(props: Subject & { mayWrite: boolean }) {
+export function CallNotes(props: Subject & {
+  mayWrite: boolean;
+  /** No Edit, sign or review on any note (14 Dec 2026, the Compliance desk reads a prospect's tabs read only). */
+  readOnly?: boolean;
+}) {
   const user = useStaffUser();
-  const { prospectId, customerId, mayWrite } = props;
+  const { prospectId, customerId, mayWrite, readOnly = false } = props;
   const onProspect = useListProspectCallNotes<CallNoteRow[], ApiError>(prospectId ?? "", { query: { enabled: Boolean(prospectId) } });
   const onClient = useListClientCallNotes<CallNoteRow[], ApiError>(customerId ?? "", { query: { enabled: Boolean(customerId) } });
   const notes = prospectId ? onProspect : onClient;
@@ -134,7 +138,7 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
                       <EditedLine one={one} />
                     </div>
                   ) : <SignOffTrail one={one} />}
-                  {(one.mayEdit || one.mayVet || one.maySign) && (
+                  {!readOnly && (one.mayEdit || one.mayVet || one.maySign) && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {one.mayEdit && <Button size="sm" variant="secondary" onClick={() => setWriting(one)}>Edit</Button>}
                       {one.mayEdit && (one.status === "DRAFT" || one.status === "RETURNED") && one.writtenById === user.id && (

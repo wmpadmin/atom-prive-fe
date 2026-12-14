@@ -363,6 +363,7 @@ export function RiskResultStep({ index, profile, onChange, field, withDeclaratio
 /** VI. (an entity's v.) The declaration's question, and the preferred profile after a No. */
 function Declaration({ index, profile, onChange, field, heading, entity }: RiskStepProps & { heading: string; entity?: boolean }) {
   const at = `riskProfiles[${index}].`;
+  const worked = riskScores(profile).profile;
   const agrees = profile.agrees === null ? null : profile.agrees ? "yes" : "no";
   return (
     <>
@@ -372,8 +373,15 @@ function Declaration({ index, profile, onChange, field, heading, entity }: RiskS
       <RadioPills name={`${at}agrees`} legend={agreeQuestion} required columns="grid-cols-2" className="sm:col-span-2"
         value={agrees} onChange={(answer) => onChange({ agrees: answer === "yes" })} error={field(`${at}agrees`).error}
         choices={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
-      <TextField id={`${at}preferredProfile`} label={preferredQuestion} value={profile.agrees === false ? profile.preferredProfile : null}
-        onChange={(preferredProfile) => onChange({ preferredProfile })} field={field} disabled={profile.agrees !== false} className="sm:col-start-2" />
+      {/* The profile the client prefers, one of the three and no riskier than the matrix gives (11 Dec 2026, the Forms
+          tab's approved mockup), so the model can be picked from it. */}
+      {profile.agrees === false && (
+        <RadioPills name={`${at}preferredProfile`} legend={preferredQuestion} required columns="grid-cols-3" className="sm:col-span-2"
+          value={profile.preferredProfile} onChange={(preferredProfile) => onChange({ preferredProfile })}
+          error={field(`${at}preferredProfile`).error}
+          choices={PROFILE_ORDER.slice(0, worked ? PROFILE_ORDER.indexOf(worked) + 1 : PROFILE_ORDER.length)
+            .map((one) => ({ value: profileNames[one], label: profileNames[one] }))} />
+      )}
       <p className="rounded-xl border border-dashed border-line px-4 py-2.5 text-xs text-ink-muted sm:col-span-2">
         {entity
           ? "The declaration (\"I/We, hereby confirm, that the information furnished in the above questionnaire is materially correct and is a true reflection of the risk attitude of the legal entity that I/we represent…\") and the two signatures are on the printed form; nothing to fill in here."

@@ -1,157 +1,224 @@
-import { ApiError } from "@atomprive/api-client";
-import {
-  getReadKycDocumentUrl,
-  listKycDocuments,
-  useListKycDocuments,
-  type KycDocumentRow,
-  type KycDocumentRowReviewState,
-  type KycQueue,
-} from "@atomprive/api-client/backoffice";
-import { Alert, Avatar, Badge, Button, Pagination, cn } from "@atomprive/ui";
-import { keepPreviousData } from "@tanstack/react-query";
+import { getReadKycDocumentUrl } from "@atomprive/api-client/backoffice";
+import { Alert, Avatar, Badge, Button, Pagination, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { ChevronRight, Search } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { SelectInput, TextInput } from "@atomprive/ui";
-import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { useStaffUser } from "../../auth/session";
+import { ColumnEdge } from "../../components/column-edge";
+import { useColumnWidth } from "../../lib/column-width";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
-import { useTableView } from "../../lib/table-view";
 import { openApiFile } from "../../lib/download";
-import { ListReportButton, saidFilters } from "../layout/list-report";
-import { formatRelative } from "../../lib/labels";
+import { formatDateTime } from "../../lib/labels";
 import { PAGE_SIZES } from "../../lib/page-sizes";
-import { clientLine, fileMark, pageCount, reviewStateLabels, reviewStateTones } from "./kyc-labels";
-import { PutOnFileBy } from "./kyc-who";
-import { PickClientDialog } from "./pick-client-dialog";
-import { ArchivedMark, archivedRow } from "../../components/archived-client";
-import { useStaffUser } from "../../auth/session";
 import { hasAnyAuthority, UPLOADS_CLIENT_DOCUMENTS } from "../../lib/permissions";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { useTableView } from "../../lib/table-view";
+import { ListReportButton, saidFilters } from "../layout/list-report";
+import {
+  decisionLabels,
+  decisionTones,
+  everyDecision,
+  subjectLabels,
+  useKycDecisions,
+  type DecisionTab,
+  type DecisionTaken,
+  type KycDecisionRow,
+} from "./kyc-decisions";
+import { PickClientDialog } from "./pick-client-dialog";
 
-/**
- * Every KYC document waiting on Compliance, with the client it belongs to. Opening one goes to that client's
- * whole pack, since a paper is judged against the rest of what they have handed over, not on its own (#83).
- */
-/** One column of the queue a reader may move: its heading, and what it draws on a row. */
+/** The KYC review queue's four tabs, in its order. */
+const TABS: { id: DecisionTab; label: string; param: string }[] = [
+  { id: "WORLD_CHECK", label: "World-Check", param: "world-check" },
+  { id: "PROSPECTS", label: "Prospective clients", param: "pc" },
+  { id: "CLIENTS", label: "All clients", param: "clients" },
+  { id: "DUE_AGAIN", label: "Due again", param: "due" },
+];
+
+/** One column a reader may move and take off. */
 type Column = {
   id: string;
   label: string;
   nowrap?: boolean;
   tone?: string;
-  cell: (row: KycDocumentRow) => ReactNode;
+  /** Only on these tabs; every tab when not given. */
+  tabs?: DecisionTab[];
+  /** The width the reader dragged the column to, where it may be dragged. */
+  cell: (row: KycDecisionRow, width?: number) => ReactNode;
 };
 
-/**
- * The columns a reader may move and take off, in the order the firm wrote them.
- *
- * <p>The client stays where it is and so does the way through to their pack: a paper with no client beside
- * it is a file name nobody can act on, and the button at the end has no heading to drag or to list.
- */
+/** The Paper column's narrowest and widest, in pixels, and the room its cell's padding takes. */
+const PAPER_NARROWEST = 128;
+const PAPER_WIDEST = 768;
+const CELL_PADDING = 32;
+
+/** A heading held in view while the rows scroll, its line under it drawn with it. */
+const STUCK = "sticky z-10 shadow-[inset_0_-1px_0_var(--color-line)]";
+
 const MOVABLE: Column[] = [
   {
-    id: "document",
-    label: "Document",
-    cell: (row) => (
-      <div className="flex items-center gap-3">
-        <span className="grid h-8 w-10 shrink-0 place-items-center rounded-md border border-line bg-slate-50 text-2xs font-bold text-ink-soft">
-          {fileMark(row.contentType)}
-        </span>
-        <div className="min-w-0">
+    id: "what",
+    // "Paper" (13 Dec 2026, the user: "what was decides ko renmae krk paper kro"); the reader may drag it wider.
+    label: "Paper",
+    cell: (row, width) => (
+      <div className="min-w-0" style={width ? { maxWidth: width - CELL_PADDING } : undefined}>
+        {row.documentId ? (
           <button
             type="button"
             onClick={(event) => {
               event.stopPropagation();
-              void openApiFile(fileHref(row.id), row.fileName);
+              void openApiFile(fileHref(row.documentId ?? ""), row.fileName ?? row.what);
             }}
-            className="block max-w-full truncate text-left font-semibold hover:text-primary-600"
+            title={row.fileName ?? undefined}
+            // A button is only as wide as its text, not its cell: held to the cell, a long name is cut short instead of
+            // running over Holder and Decision once the column is narrower than it (14 Dec 2026).
+            className={cn("block max-w-full truncate text-left font-semibold text-ink hover:text-primary-600", !width && "max-w-72")}
           >
-            {row.fileName}
+            {row.what}
           </button>
-          <span className="block truncate text-xs text-ink-muted">{row.kindTitle}</span>
-        </div>
+        ) : (
+          <span className={cn("block truncate font-semibold text-ink", !width && "max-w-72")} title={row.what}>{row.what}</span>
+        )}
+        <span className="block truncate text-xs text-ink-muted">{subjectLabels[row.subject]}</span>
       </div>
     ),
   },
   {
-    id: "uploaded",
-    label: "Uploaded",
-    tone: "text-ink-soft",
-    cell: (row) => <PutOnFileBy at={row.uploadedAt} by={row.uploadedByName} />,
+    id: "holder",
+    label: "Holder",
+    tabs: ["PROSPECTS"],
+    cell: (row) => row.holder ?? <span className="text-ink-muted">—</span>,
   },
   {
-    id: "pages",
-    label: "Pages",
+    id: "decision",
+    label: "Decision",
+    nowrap: true,
+    cell: (row) => <Badge tone={decisionTones[row.decision]}>{decisionLabels[row.decision]}</Badge>,
+  },
+  {
+    id: "remark",
+    label: "Remark",
+    tone: "text-ink-soft",
+    cell: (row) => row.remark
+      ? <span className="block max-w-80 truncate" title={row.remark}>{row.remark}</span>
+      : <span className="text-ink-muted">—</span>,
+  },
+  {
+    id: "decidedBy",
+    label: "Decided by",
+    nowrap: true,
+    tone: "text-ink-soft",
+    cell: (row) => row.decidedBy ?? <span className="text-ink-muted">—</span>,
+  },
+  {
+    id: "decidedOn",
+    label: "Decided on",
     nowrap: true,
     tone: "text-ink-soft tabular-nums",
-    cell: (row) => pageCount(row.pages),
-  },
-  {
-    id: "status",
-    label: "Status",
-    cell: (row) => <Badge tone={reviewStateTones[row.reviewState]}>{reviewStateLabels[row.reviewState]}</Badge>,
+    cell: (row) => formatDateTime(row.decidedAt),
   },
 ];
 
+/**
+ * KYC document review (12 Dec 2026, the user: "kyc doc review me sari history honge jispe decision liye gye hai sare
+ * tabs k related", mockup approved): every decision Compliance has taken, by the KYC review queue's four tabs, one row a
+ * decision, the latest first. What still waits is the queue's. The counts across the top choose what the table shows.
+ * The paper's name opens the file; View opens the decision where it was taken.
+ */
 export function KycDocumentReviewPage() {
   const navigate = useNavigate();
-  // The Prospective clients tab is the history of what Compliance decided on prospects' papers (24 Nov 2026): it opens on
-  // the approved ones, and what still waits is worked from the KYC review queue.
-  const [state, setState] = useState<KycDocumentRowReviewState>(() =>
-    new URLSearchParams(window.location.search).get("whose") === "pc" ? "APPROVED" : "AWAITING_REVIEW");
+  const [tab, setTab] = useState<DecisionTab>(() => {
+    const said = new URLSearchParams(window.location.search);
+    const asked = said.get("tab") ?? (said.get("whose") === "pc" ? "pc" : null);
+    return TABS.find((one) => one.param === asked)?.id ?? "PROSPECTS";
+  });
+  const [decision, setDecision] = useState<DecisionTaken | undefined>(() => {
+    const asked = new URLSearchParams(window.location.search).get("decision");
+    return asked === "APPROVED" || asked === "REJECTED" || asked === "RE_UPLOAD" ? asked : undefined;
+  });
   const [search, setSearch] = useState("");
-  // Oldest first is how Compliance work; newest first is for finding what has just come in.
-  const [newestFirst, setNewestFirst] = useState(false);
-  // Two piles, each with its own history (24 Nov 2026): the clients' papers, and those prospective clients sent in.
-  const [whose, setWhose] = useState<"CLIENTS" | "PC">(() =>
-    new URLSearchParams(window.location.search).get("whose") === "pc" ? "PC" : "CLIENTS");
+  const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
   const [picking, setPicking] = useState(false);
-  // Offered to whoever may actually put a paper on file. It was offered to everybody who could open
-  // this screen, which after V201 means Compliance — and their journey ended on a client's pack with
-  // no Upload on it, because deciding on papers and collecting them are now different desks.
+  // Offered to whoever may put a paper on file, as before (Compliance decide, they don't collect).
   const mayAdd = hasAnyAuthority(useStaffUser(), ...UPLOADS_CLIENT_DOCUMENTS);
-  // Searched by the server across the whole queue, not only the page on screen: a paper that came in a moment
-  // ago sits at the end of a long queue, where filtering page one never found it.
   const words = useDebouncedValue(search.trim(), 300);
-  const queue = useListKycDocuments<KycQueue, ApiError>(
-    { state, query: words || undefined, newestFirst, page, size, prospects: whose === "PC" },
-    { query: { placeholderData: keepPreviousData } },
-  );
-  const shown = queue.data?.items ?? [];
+  const history = useKycDecisions({ tab, decision, query: words || undefined, newestFirst, page, size });
+  const shown = history.data?.items ?? [];
+  const view = useTableView("kyc-decisions", MOVABLE.map((one) => one.id));
+  const drag = useColumnDrag(view);
+  const byId = new Map(MOVABLE.map((one) => [one.id, one]));
+  const shownColumns = view.shown.map((id) => byId.get(id))
+    .filter((one): one is Column => one !== undefined && (!one.tabs || one.tabs.includes(tab)));
+  const tabLabel = TABS.find((one) => one.id === tab)?.label ?? "";
+  const heading = decision ? decisionLabels[decision] : "Every decision";
+  const whose = tab === "WORLD_CHECK" || tab === "PROSPECTS" ? "Prospect" : "Client";
+  // The Paper column as wide as the reader dragged it (13 Dec 2026, the user: "us col extendable kr sku").
+  const paper = useColumnWidth("kyc-decisions", "what");
+  // The column headings stay put while the rows scroll, just under the screen's own heading (13 Dec 2026, the user:
+  // "table col na scroll ho", then "Yes, fixed headings"). The heading is pinned 5.75rem from the top and its
+  // background reaches 0.75rem below it.
+  const screenHeading = useRef<HTMLElement>(null);
+  const [headingHeight, setHeadingHeight] = useState(0);
+  useEffect(() => {
+    const at = screenHeading.current;
+    if (!at) return;
+    const watch = new ResizeObserver(() => setHeadingHeight(at.offsetHeight));
+    watch.observe(at);
+    return () => watch.disconnect();
+  }, []);
+  const stuckAt = `calc(5.75rem + ${headingHeight}px + 0.75rem)`;
+  // A table scrolling sideways can't keep its headings in view, so it fits the page: the Paper column is never dragged
+  // wider than the room left. Only a window too narrow for the table at all scrolls it sideways.
+  const box = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const [sideways, setSideways] = useState(false);
+  const { width: paperWidth, drag: dragPaper } = paper;
+  useLayoutEffect(() => {
+    const room = box.current;
+    const laid = table.current;
+    if (!room || !laid) return;
+    // Read when either is first laid out and whenever either changes size: the window, or the column dragged.
+    const watch = new ResizeObserver(() => {
+      const over = laid.offsetWidth - room.clientWidth;
+      if (over > 1 && paperWidth && paperWidth > PAPER_NARROWEST) {
+        dragPaper(Math.max(PAPER_NARROWEST, paperWidth - over));
+        return;
+      }
+      setSideways(over > 1);
+    });
+    watch.observe(room);
+    watch.observe(laid);
+    return () => watch.disconnect();
+  }, [paperWidth, dragPaper]);
 
-  function show(next: KycDocumentRowReviewState) {
-    setState(next);
+  function choose(next: DecisionTaken | undefined) {
+    setDecision(next);
     setPage(0);
   }
 
-  /** The one that has waited longest, which is where Compliance should start — known only in the working order. */
-  const oldest = newestFirst || words ? undefined : (queue.data?.items ?? [])[0];
-  const view = useTableView("kyc-documents", MOVABLE.map((one) => one.id));
-  const drag = useColumnDrag(view);
-  const byId = new Map(MOVABLE.map((one) => [one.id, one]));
-  const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
-
-  /** The queue as filtered, every page of it, as CSV — the list report's rows. */
-  async function wholeQueue() {
-    const rows: KycDocumentRow[] = [];
-    for (let at = 0; ; at++) {
-      const one = await listKycDocuments({ state, query: words || undefined, newestFirst, page: at, size: 100,
-        prospects: whose === "PC" });
-      rows.push(...one.items);
-      if (one.items.length === 0 || rows.length >= one.totalItems) break;
+  /** Where a decision is read again: the paper with its decision, the holder's KYC page, or the World-Check page. */
+  function open(row: KycDecisionRow) {
+    if (row.subject === "WORLD_CHECK" || row.subject === "WORLD_CHECK_FILE") {
+      if (row.prospectId) void navigate(`/kyc/world-check/${row.prospectId}`);
     }
-    const header = ["Document", "Type", "Client", "Client code", "Pages", "Uploaded", "Status"];
-    const lines = rows.map((row) => [
-      row.fileName,
-      row.kindTitle,
-      row.clientName,
-      row.clientCode,
-      row.pages ?? "",
-      row.uploadedAt,
-      reviewStateLabels[row.reviewState],
-    ]);
+    else if (row.subject === "PAPER" && row.documentId && row.customerId) {
+      void navigate(`/kyc/${row.customerId}/documents/${row.documentId}?from=review`);
+    }
+    else if (row.customerId) {
+      void navigate(`/kyc/${row.customerId}?from=review`);
+    }
+  }
+
+  /** The tab as filtered, every page of it, as CSV: the list report's rows. */
+  async function wholeTab() {
+    const rows = await everyDecision({ tab, decision, query: words || undefined, newestFirst });
+    const header = [whose, "Reference", "Paper", "Kind", "Holder", "Decision", "Remark", "Decided by",
+      "Decided on"];
+    const lines = rows.map((row) => [row.name, row.reference ?? "", row.what, subjectLabels[row.subject], row.holder ?? "",
+      decisionLabels[row.decision], row.remark ?? "", row.decidedBy ?? "", row.decidedAt]);
     return [header, ...lines]
       .map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
       .join("\r\n");
@@ -159,48 +226,25 @@ export function KycDocumentReviewPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[1.625rem] font-bold">KYC document review</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Every document waiting on Compliance, with its client. Open one to review the client's pack and record
-            the decision.
-          </p>
-        </div>
+      <header ref={screenHeading} className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-[1.625rem] font-bold">KYC document review</h1>
         <div className="flex flex-wrap items-center gap-3">
-          <ListReportButton list="KYC document review" load={wholeQueue}
-            filters={saidFilters({ Status: reviewStateLabels[state], Search: words })} />
-          {whose === "CLIENTS" && (
-          <Button
-            variant="secondary"
-            disabled={oldest === undefined}
-            title={oldest !== undefined ? undefined
-              : newestFirst || words ? "Clear the search and sort oldest first to start from the oldest" : "Nothing is waiting"}
-            onClick={() => oldest && void navigate(`/kyc/${oldest.customerId}?from=review`)}
-          >
-            Review oldest
-          </Button>
-          )}
-          {mayAdd && whose === "CLIENTS" && (
-            <Button onClick={() => setPicking(true)}>
-              Add a document
-            </Button>
-          )}
+          <ListReportButton list={`KYC document review · ${tabLabel}`} load={wholeTab}
+            filters={saidFilters({ Decision: decision ? decisionLabels[decision] : "", Search: words })} />
+          {mayAdd && tab === "CLIENTS" && <Button onClick={() => setPicking(true)}>Add a document</Button>}
         </div>
       </header>
 
-      <div role="tablist" aria-label="Whose papers" className="flex w-fit rounded-lg border border-line bg-white p-0.5 text-sm font-semibold">
-        {([["CLIENTS", "All clients"], ["PC", "Prospective clients"]] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={whose === id}
+      <div role="tablist" aria-label="Whose decisions" className="flex w-fit rounded-lg border border-line bg-white p-0.5 text-sm font-semibold">
+        {TABS.map((one) => (
+          <button key={one.id} type="button" role="tab" aria-selected={tab === one.id}
             onClick={() => {
-              setWhose(id);
+              setTab(one.id);
               setPage(0);
-              // Prospects' papers are a history of decisions; clients' open on what waits (24 Nov 2026).
-              if (id === "PC" && state === "AWAITING_REVIEW") setState("APPROVED");
-              if (id === "CLIENTS" && whose === "PC") setState("AWAITING_REVIEW");
+              if (one.id === "WORLD_CHECK" && decision === "RE_UPLOAD") setDecision(undefined);
             }}
-            className={cn("rounded-md px-4 py-1.5", whose === id ? "bg-primary-600 text-white" : "text-ink-soft hover:bg-canvas")}>
-            {label}
+            className={cn("rounded-md px-4 py-1.5", tab === one.id ? "bg-primary-600 text-white" : "text-ink-soft hover:bg-canvas")}>
+            {one.label}
           </button>
         ))}
       </div>
@@ -211,61 +255,24 @@ export function KycDocumentReviewPage() {
         onChoose={(client) => void navigate(`/kyc/${client.id}?from=review`)}
       />
 
-      {queue.isError && <Alert tone="danger">{queue.error.message}</Alert>}
+      {history.isError && <Alert tone="danger">{history.error.message}</Alert>}
 
-      <div className={cn("grid gap-4 sm:grid-cols-2", whose === "PC" ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
-        {whose === "CLIENTS" && (
-        <Tile
-          label="Awaiting review"
-          count={queue.data?.awaitingReview}
-          note={
-            queue.data?.oldestWaitingSince
-              ? `Oldest waiting ${formatRelative(queue.data.oldestWaitingSince)}`
-              : "Nothing waiting"
-          }
-          dot="bg-primary-600"
-          chosen={state === "AWAITING_REVIEW"}
-          onChoose={() => show("AWAITING_REVIEW")}
-        />
+      <div className={cn("grid gap-4 sm:grid-cols-2", tab === "WORLD_CHECK" ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
+        <Tile label="Every decision" count={history.data?.every} note={newestFirst ? "Latest first" : "Oldest first"}
+          dot="bg-primary-600" chosen={decision === undefined} onChoose={() => choose(undefined)} />
+        <Tile label="Approved" count={history.data?.approved} note="Signed off by Compliance" dot="bg-emerald-500"
+          chosen={decision === "APPROVED"} onChoose={() => choose("APPROVED")} />
+        <Tile label="Rejected" count={history.data?.rejected} note="Returned with a reason" dot="bg-red-500"
+          chosen={decision === "REJECTED"} onChoose={() => choose("REJECTED")} />
+        {tab !== "WORLD_CHECK" && (
+          <Tile label="Re-upload" count={history.data?.reUpload} note="A better copy asked for" dot="bg-amber-500"
+            chosen={decision === "RE_UPLOAD"} onChoose={() => choose("RE_UPLOAD")} />
         )}
-        <Tile
-          label="Re-upload"
-          count={queue.data?.reUploadRequested}
-          note="Waiting on the client"
-          dot="bg-amber-500"
-          chosen={state === "RE_UPLOAD_REQUESTED"}
-          onChoose={() => show("RE_UPLOAD_REQUESTED")}
-        />
-        <Tile
-          label="Approved"
-          count={queue.data?.approved}
-          note="Signed off by Compliance"
-          dot="bg-emerald-500"
-          chosen={state === "APPROVED"}
-          onChoose={() => show("APPROVED")}
-        />
-        <Tile
-          label="Rejected"
-          count={queue.data?.rejected}
-          note="Returned with a reason"
-          dot="bg-red-500"
-          chosen={state === "REJECTED"}
-          onChoose={() => show("REJECTED")}
-        />
       </div>
 
       <section className="rounded-2xl border border-line bg-white">
-        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
-          <div>
-            <h2 className="text-base font-bold">{reviewStateLabels[state]}</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              {whose === "PC"
-                ? "What Compliance decided on prospects' papers. Click a document to read it; Review opens the document with its decision."
-                : "Click a document to read it. Review opens the client's pack, where the decision is recorded."}
-            </p>
-          </div>
-          {/* The arrangements beside the search rather than above the card: both are ways of reading this
-              one table, and a reader looking for either looks on this line. */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+          <h2 className="text-base font-bold">{heading}</h2>
           <div className="flex flex-wrap items-center gap-3">
             <ViewTabs
               views={view.views}
@@ -274,7 +281,7 @@ export function KycDocumentReviewPage() {
               onPick={(name) => (name === null ? view.reset() : view.apply(name))}
               onSave={view.saveAs}
               onDelete={view.remove}
-              firstLabel="Every document"
+              firstLabel="Every decision"
             />
             <ColumnPicker
               columns={MOVABLE.map((one) => ({ id: one.id, label: one.label }))}
@@ -290,24 +297,24 @@ export function KycDocumentReviewPage() {
               onReset={view.reset}
             />
             <div className="w-44">
-              <label htmlFor="kyc-documents-order" className="sr-only">Order</label>
+              <label htmlFor="kyc-decisions-order" className="sr-only">Order</label>
               <SelectInput
-                id="kyc-documents-order"
+                id="kyc-decisions-order"
                 value={newestFirst ? "newest" : "oldest"}
                 onChange={(event) => {
                   setNewestFirst(event.target.value === "newest");
                   setPage(0);
                 }}
               >
-                <option value="oldest">Oldest first</option>
                 <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
               </SelectInput>
             </div>
             <div className="relative w-72 max-w-full">
               <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <TextInput
-                aria-label="Search document, client or type"
-                placeholder="Search document, client or type…"
+                aria-label="Search name, paper or person"
+                placeholder="Search name, paper or person…"
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -319,21 +326,23 @@ export function KycDocumentReviewPage() {
           </div>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="min-w-full text-sm">
+        <div ref={box} className={cn("mt-4", sideways && "overflow-x-auto")}>
+          <table ref={table} className="min-w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-                <th scope="col" className="py-3 pr-4 pl-5">Client</th>
+              <tr className="text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className={cn(STUCK, "bg-white py-3 pr-4 pl-5")} style={{ top: stuckAt }}>{whose}</th>
                 {shownColumns.map((column, at) => (
                   <th
                     key={column.id}
                     scope="col"
                     {...drag.headingProps(column.id)}
+                    style={{ top: stuckAt, ...(column.id === "what" && paperWidth ? { width: paperWidth } : {}) }}
                     className={cn(
+                      STUCK,
                       "cursor-grab touch-none px-4 py-3 select-none",
                       column.nowrap && "whitespace-nowrap",
                       drag.dragging === column.id && "cursor-grabbing opacity-40",
-                      drag.over === column.id && "bg-primary-50",
+                      drag.over === column.id ? "bg-primary-50" : "bg-white",
                     )}
                     title={`Drag to move ${column.label}`}
                   >
@@ -341,73 +350,58 @@ export function KycDocumentReviewPage() {
                     <span className="sr-only">
                       , column {at + 1} of {shownColumns.length}. Use the Columns button to move or hide it.
                     </span>
+                    {column.id === "what" && (
+                      <ColumnEdge label="How wide the Paper column is" width={paperWidth} narrowest={PAPER_NARROWEST}
+                        widest={PAPER_WIDEST} onDrag={dragPaper} onSettled={paper.settle} />
+                    )}
                   </th>
                 ))}
-                <th scope="col" className="py-3 pr-5 pl-4">
-                  <span className="sr-only">Review</span>
+                <th scope="col" className={cn(STUCK, "bg-white py-3 pr-5 pl-4")} style={{ top: stuckAt }}>
+                  <span className="sr-only">View</span>
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {queue.isPending && (
+              {history.isPending && (
                 <tr>
-                  <td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">Loading the queue…</td>
+                  <td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">Loading the decisions…</td>
                 </tr>
               )}
-              {queue.data && shown.length === 0 && (
+              {history.data && shown.length === 0 && (
                 <tr>
                   <td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">
-                    {words ? "No document matches that." : `Nothing ${reviewStateLabels[state].toLowerCase()}.`}
+                    {words ? "No decision matches that." : "No decision here yet."}
                   </td>
                 </tr>
               )}
               {shown.map((row) => (
-                <tr
-                  key={row.id}
-                  // A deactivated client's paper stays on the queue and stops opening. The row is the
-                  // record that it was here; the document behind it is the Admin's now.
-                  onClick={
-                    row.clientArchived ? undefined : () => void openApiFile(fileHref(row.id), row.fileName)
-                  }
-                  className={cn(
-                    row.clientArchived ? archivedRow : "cursor-pointer hover:bg-slate-50/60",
-                  )}
-                >
+                <tr key={row.id} onClick={() => open(row)} className="cursor-pointer align-middle hover:bg-slate-50/60">
                   <td className="py-3 pr-4 pl-5">
                     <div className="flex items-center gap-3">
-                      <Avatar name={row.clientName} photo={row.clientPhoto} />
+                      <Avatar name={row.name} />
                       <div className="min-w-0">
-                        <span className="block truncate font-semibold">{row.clientName}</span>
-                        <span className="block truncate text-xs text-ink-muted">
-                          {clientLine(row.clientType, row.clientCode)}
-                        </span>
-                        {row.clientArchived && <ArchivedMark />}
+                        <span className="block truncate font-semibold">{row.name}</span>
+                        {row.reference && <span className="block truncate text-xs text-ink-muted">{row.reference}</span>}
                       </div>
                     </div>
                   </td>
-                  {/* The cells in the order the headings are in, out of the one list that holds both. */}
                   {shownColumns.map((column) => (
-                    <td
-                      key={column.id}
-                      className={cn("px-4 py-3", column.nowrap && "whitespace-nowrap", column.tone)}
-                    >
-                      {column.cell(row)}
+                    <td key={column.id} className={cn("px-4 py-3", column.nowrap && "whitespace-nowrap", column.tone)}>
+                      {column.cell(row, column.id === "what" ? paperWidth : undefined)}
                     </td>
                   ))}
                   <td className="py-3 pr-5 pl-4 text-right">
                     <button
                       type="button"
                       onClick={(event) => {
-                        // The row opens the paper; this opens the client's pack, where it is decided on. A prospect's
-                        // opens the document itself with its decision (24 Nov 2026), the history it is part of.
                         event.stopPropagation();
-                        void navigate(whose === "PC" ? `/kyc/${row.customerId}/documents/${row.id}?from=review`
-                          : `/kyc/${row.customerId}?from=review`);
+                        open(row);
                       }}
                       className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50"
                     >
-                      Review
+                      View
                       <ChevronRight aria-hidden="true" className="size-3.5" />
+                      <span className="sr-only"> {row.what} for {row.name}</span>
                     </button>
                   </td>
                 </tr>
@@ -416,19 +410,19 @@ export function KycDocumentReviewPage() {
           </table>
         </div>
 
-        {(queue.data?.totalItems ?? 0) > 0 && (
+        {(history.data?.totalItems ?? 0) > 0 && (
           <div className="border-t border-line px-5 py-3">
             <Pagination
               page={page}
               pageSize={size}
-              totalItems={queue.data?.totalItems ?? 0}
+              totalItems={history.data?.totalItems ?? 0}
               onPageChange={setPage}
               pageSizes={PAGE_SIZES}
               onPageSizeChange={(next) => {
                 setSize(next);
                 setPage(0);
               }}
-              noun={["document", "documents"]}
+              noun={["decision", "decisions"]}
             />
           </div>
         )}
@@ -437,8 +431,7 @@ export function KycDocumentReviewPage() {
   );
 }
 
-
-/** Where a document is read. It is served through the API, so every look is recorded against the client. */
+/** Where a paper is read. It is served through the API, so every look is recorded against the client. */
 function fileHref(documentId: string) {
   return `/api${getReadKycDocumentUrl(documentId).replace("/api", "")}`;
 }

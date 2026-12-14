@@ -1,38 +1,47 @@
 import { ApiError } from "@atomprive/api-client";
-import { useGetProspect, type ProspectDetail } from "@atomprive/api-client/backoffice";
-import { cn } from "@atomprive/ui";
+import { useGetProspect, useGetProspectAgreement, type ProspectDetail } from "@atomprive/api-client/backoffice";
+import { Button, cn } from "@atomprive/ui";
 import {
-  ArrowLeft, Bookmark, CalendarDays, ChartNoAxesColumn, FileText, Info, Mail, NotebookPen, Pencil,
-  FolderOpen, Landmark, Signature, Tag, Users, type LucideIcon,
+  ArrowLeft, ArrowRight, Bookmark, CalendarDays, ClipboardList, FileCheck, FileText, Info, NotebookPen, Pencil,
+  FolderOpen, Landmark, ShieldCheck, Signature, Tag, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
+import { hasAuthority } from "../../lib/permissions";
+import type { LeaveAsk } from "../../components/save-or-discard";
 import { mayOpenScreen } from "../../lib/screen-access";
 import { PRICING, WEALTH_SHEET } from "./wealth-and-agreement";
 import { countryName } from "../../lib/countries";
-import { formatDateTime } from "../../lib/labels";
+import { formatDate, formatDateTime } from "../../lib/labels";
 import { ProspectPipeline } from "./next-step";
+import { AskPaperButton, ProspectAskedLines } from "./paper-asks";
 import { JustSavedDialog, OpenStepDialog, type JustSaved } from "./next-step-popup";
 import { openStepFor } from "./next-step-for";
+import { popUpAt, stepsBarAt, useDeskWork } from "./prospect-progress";
 import { AssignOperationsDialog } from "../clients/assign-operations-dialog";
 import { OPERATIONS_KEY, useOperationsAssigned } from "../clients/operations-assignments";
+import { ByDefaultTag } from "../clients/staff-stack";
 import { useQueryClient } from "@tanstack/react-query";
 import { CallNotes } from "./call-notes";
 import { EntityParties } from "./entity-parties";
 import { ProspectAgreement } from "./prospect-agreement";
+import { ProspectFormsTab } from "./prospect-forms-tab";
+import { signingOf, type AgreementState } from "./agreement-holders";
 import { ProspectDocumentsTab } from "./prospect-documents-tab";
 import { ProspectHolders } from "./prospect-holders";
 import { ProspectWealth } from "./prospect-wealth";
 import { ProspectPricing } from "./prospect-pricing";
+import { ProspectOnboardDetails } from "./prospect-onboard-details";
+import { nextStepTab, previousStepTab } from "./next-tab";
 import { ProspectForm } from "./prospect-form";
 import { withCompliance } from "./prospect-labels";
-import { WorldCheckLine } from "./world-check-line";
-import { LOST_REASONS, OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, STATUS_PILLS } from "./prospect-labels";
-import { EmailBox, LogFollowUp, LostDialog, Muted, Reopen } from "./prospect-panel";
+import { ProspectWorldCheck } from "./prospect-world-check";
+import { LOST_REASONS, OPEN_STATUSES, shownStatus } from "./prospect-labels";
+import { LostDialog, Muted, Reopen } from "./prospect-panel";
 import { rmNames, rmsOf } from "./relationship-managers";
 
-type Tab = "details" | "holders" | "people" | "documents" | "wealth" | "pricing" | "agreement" | "call-notes" | "email";
+type Tab = "details" | "world-check" | "holders" | "people" | "documents" | "wealth" | "pricing" | "onboard-details" | "agreement" | "forms" | "call-notes";
 
 /**
  * One prospect on a page of its own (22 Nov 2026): the firm found the side panel too tight, the ownership graph above
@@ -46,17 +55,21 @@ export function ProspectPage() {
   const prospect = useGetProspect<ProspectDetail, ApiError>(id);
   // A link from the bell names the tab to open on (?tab=call-notes).
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get("tab") as Tab | null) ?? "details");
+  // The open tab's Save or discard question (13 Dec 2026, Onboard details and Wealth): every move to another tab asks it
+  // first when something there isn't saved.
+  const leaveAsk = useRef<((go: () => void) => void) | null>(null);
+  const setLeaveAsk = useCallback<LeaveAsk>((ask) => {
+    leaveAsk.current = ask;
+  }, []);
+  const leaveThen = (go: () => void) => (leaveAsk.current ? leaveAsk.current(go) : go());
+  const moveTo = (to: Tab) => leaveThen(() => setTab(to));
   // A link may name the tab (?tab=call-notes); follow the address when it changes, not only on the first visit.
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get("tab") as Tab | null;
-    if (asked) setTab(asked);
+    if (!asked) return;
+    if (leaveAsk.current) leaveAsk.current(() => setTab(asked));
+    else setTab(asked);
   }, [location.search]);
-  const [logging, setLogging] = useState(false);
-  const followUpBox = useRef<HTMLDivElement>(null);
-  // Opened from lower down too (the side card), so it is brought into view once, when it opens.
-  useEffect(() => {
-    if (logging) followUpBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [logging]);
   const [losing, setLosing] = useState(false);
   const [editing, setEditing] = useState(false);
   // The list's own address, search and tab, carried here so Back puts the reader where they were.
@@ -68,7 +81,34 @@ export function ProspectPage() {
   // The opener's own next step, each time the prospect is opened (4 Dec 2026), unless it was just added.
   const opsOn = useOperationsAssigned({ prospectIds: [id] }, Boolean(id));
   const [stepClosed, setStepClosed] = useState(false);
+  // Where the agreement stands, read while it is being filled, sent and signed (11 Dec 2026): what RM/Operations send,
+  // and what the Admin still has to sign once it is sent.
+  const signingNow = ["ADMIN", "ADVISOR", "OPERATIONS"].includes(user.activeRole ?? "")
+    && prospect.data?.prospect.complianceStatus === "APPROVED" && prospect.data.prospect.status !== "CONVERTED";
+  const agreementNow = useGetProspectAgreement<AgreementState, ApiError>(id, { query: { enabled: signingNow } });
+  // Every holder's agreement together (14 Dec 2026, one each): what is left to send, and to sign.
+  const signing = agreementNow.data ? signingOf(agreementNow.data) : null;
+  // A bell notice names the holder whose agreement was sent (?tab=agreement&holder=…).
+  const holderAsked = new URLSearchParams(location.search).get("holder");
+  // Where RM/Operations' four tabs stand (12 Dec 2026, the user: "change the next steps also accordingly"): the next-step
+  // pop-up and the steps bar follow the tab order. Not read on a draft, a client, or before or after a World-Check stop.
+  const shown = prospect.data?.prospect;
+  const work = useDeskWork(id, prospect.data?.onboardingCaseId ?? null,
+    Boolean(shown) && !["DRAFT", "CONVERTED"].includes(shown?.status ?? "") && !["PENDING", "STOPPED"].includes(shown?.worldCheck ?? ""),
+    mayOpenScreen(user, WEALTH_SHEET));
   const [assigningOps, setAssigningOps] = useState(false);
+  // The tab the Head of Operations' Next on Details goes to once somebody is assigned (11 Dec 2026).
+  const [thenTab, setThenTab] = useState<Tab | null>(null);
+  // A joint holder added on Account holders, by name, till Next opens their onboarding details (13 Dec 2026, the user:
+  // "agar maine new ah dala toh aga mai next cliekc kru toh vo auto mujhe us ah ki onboarding details fill krne ko kahe").
+  const [addedHolder, setAddedHolder] = useState<string | null>(null);
+  const [onboardOn, setOnboardOn] = useState<string | null>(null);
+  const tabBar = useRef<HTMLDivElement>(null);
+  // Onboard details' Next waits for every step to be filled (12 Dec 2026, the user: "validation lgao yr").
+  const onboardGate = useRef<(() => boolean) | null>(null);
+  const setOnboardGate = useCallback((check: (() => boolean) | null) => {
+    onboardGate.current = check;
+  }, []);
   const queryClient = useQueryClient();
   useEffect(() => {
     const state = location.state as { list?: string; added?: JustSaved } | null;
@@ -92,59 +132,112 @@ export function ProspectPage() {
   const open = OPEN_STATUSES.includes(row.status);
   const draft = row.status === "DRAFT";
   const entity = row.clientType === "ENTITY";
-  // Documents, Wealth and Agreement are never shown on the Compliance desk (24 Nov 2026).
+  // Every tab on the Compliance desk, read only (14 Dec 2026, the user: "make all the tabs visible to comp but read only"),
+  // in place of 24 Nov 2026's Documents, Wealth and Agreement kept off it. They decide in the KYC review queue; nothing
+  // here saves, sends, uploads or decides for them (the screen is View only for them on the server too).
   const compliance = user.activeRole === "COMPLIANCE";
-  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
+  // Stopped at World-Check, the prospect opens on its World-Check tab alone (11 Dec 2026, the user: "only one tab will
+  // be there where they can see the decision and attached doc").
+  const stopped = row.worldCheck === "STOPPED";
+  // Where the prospect stands, on the steps bar and in the next-step pop-up alike (12 Dec 2026).
+  const bar = stepsBarAt(row, work, Boolean(signing?.sent));
+  const worldCheckTab = { id: "world-check" as const, label: "World-Check", icon: ShieldCheck };
+  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = stopped ? [worldCheckTab] : [
     { id: "details", label: "Details", icon: FileText },
+    // Compliance's World-Check decisions and what the desk sent them, after Details (11 Dec 2026, the user: "world check
+    // tab should be before to account holder"). Prospects from before World-Check have none.
+    ...(row.worldCheck === "CLEARED" ? [worldCheckTab] : []),
+    // The onboarding details but the risk questionnaire and the self-certification, filled in here by RM/Operations
+    // (11 Dec 2026, the user: "everything should be asked inside pc new tab called onboard details"); right after
+    // Details and World-Check since the Next button came (11 Dec 2026, "Details first" chosen from the mockup).
+    ...(!draft ? [{ id: "onboard-details" as const, label: "Onboard details", icon: ClipboardList }] : []),
     ...(entity ? [{ id: "people" as const, label: "Stakeholders", icon: Users }] : []),
     // A joint account's other holders (23 Nov 2026), named before converting so each hands in their documents.
     ...(!entity ? [{ id: "holders" as const, label: "Account holders", icon: Users }] : []),
     // Filled in bit by bit from the day they are added (23 Nov 2026), on screen or from the Excel template.
     // Uploaded and sent to Compliance from the day they are added (23 Nov 2026).
     // The Wealth tab follows the permission matrix's Wealth accumulation sheet line (8 Dec 2026): hidden at No access.
-    ...(!compliance ? [
-      { id: "documents" as const, label: "Documents", icon: FolderOpen },
-      ...(mayOpenScreen(user, WEALTH_SHEET) ? [{ id: "wealth" as const, label: "Wealth", icon: Landmark }] : []),
-    ] : []),
+    { id: "documents" as const, label: "Documents", icon: FolderOpen },
+    ...(mayOpenScreen(user, WEALTH_SHEET) ? [{ id: "wealth" as const, label: "Wealth", icon: Landmark }] : []),
     // Pricing, after Wealth (9 Dec 2026): the permission matrix's Pricing line alone decides who sees it, on every desk.
     ...(mayOpenScreen(user, PRICING) ? [{ id: "pricing" as const, label: "Pricing", icon: Tag }] : []),
     // Meetings and Activity log were taken off (25 Nov 2026): each contact is on Call notes.
     { id: "call-notes", label: "Call notes", icon: NotebookPen },
-    ...(detail.mayChange && open && row.email && !row.doNotEmail ? [{ id: "email" as const, label: "Send email", icon: Mail }] : []),
+    // No Send email tab (12 Dec 2026, the user: "remove email also ... everything").
     // Signed by the Admin here once Compliance and the Admin's sign-off approve everything (only the Admin for now, 8 Dec 2026).
-    // The last tab since 26 Nov 2026, as it is the last step.
-    ...(!compliance ? [{ id: "agreement" as const, label: "Agreement", icon: Signature }] : []),
+    // The last tab since 26 Nov 2026, as it is the last step. Two tabs since 10 Dec 2026, one for each of the two forms
+    // (the user: "2 form hai aggrement k"), each signed by the Admin on its own.
+    // Forms (11 Dec 2026, the user: "make a tab called forms"): each holder's risk questionnaire and self-certification,
+    // sent to Compliance; just before the agreement, and the Self-Certification Form tab that ended the row is gone, as it
+    // was the same form ("self form jo end tab hai voh hta do"): the Admin signs each holder's in Forms.
+    ...(!draft ? [{ id: "forms" as const, label: "Forms", icon: FileCheck }] : []),
+    // Named Agreement alone on the tab (12 Dec 2026, the user: "rename keep agrremetnname only").
+    { id: "agreement" as const, label: "Agreement", icon: Signature },
   ];
-  const current = tabs.some((one) => one.id === tab) ? tab : "details";
+  const current = tabs.some((one) => one.id === tab) ? tab : tabs[0].id;
+  // The Head of Operations' own desk (11 Dec 2026, the user: "this button should only be visible to head of op"): Assign
+  // Ops on the Client details card, and their Next on Details asks for an Operations person first while only the Heads
+  // by default look after the prospect ("as a op it should ask me to first assign the op person first").
+  const headOfOps = user.activeRole === "OPERATIONS" && Boolean(user.headOfOperations) && Boolean(opsOn.data?.mayAssign) && open;
+  const nobodyChosen = Boolean(opsOn.data)
+    && (Boolean(opsOn.data?.byDefault?.includes(id)) || (opsOn.data?.prospects[id] ?? []).length === 0);
+  const nextTab = stopped ? undefined : nextStepTab(tabs, current);
+  const backTab = stopped ? undefined : previousStepTab(tabs, current);
+  const openTab = (to: Tab) => leaveThen(() => {
+    setOnboardOn(null);
+    setTab(to);
+    tabBar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  const goNext = (to: Tab) => {
+    if (current === "details" && headOfOps && nobodyChosen) {
+      setThenTab(to);
+      setAssigningOps(true);
+      return;
+    }
+    // Saved or put back first, then the Next check reads what is kept.
+    leaveThen(() => {
+      if (current === "onboard-details" && onboardGate.current && !onboardGate.current()) return;
+      setOnboardOn(null);
+      setTab(to);
+      tabBar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
+  // The top kept compact (12 Dec 2026, the user: "upar ki thori space hta do thora compact krdo"): a smaller header,
+  // steps bar and tabs, closer together, so the tab's own content starts higher.
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <BackLink to={back} />
 
-      <header className="space-y-4 rounded-2xl border border-line bg-white px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-5">
-            <span aria-hidden="true" className="grid size-20 shrink-0 place-items-center rounded-full bg-primary-100 text-2xl font-bold text-primary-700">
+      <header className="space-y-3 rounded-2xl border border-line bg-white px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-100 text-base font-bold text-primary-700">
               {initials(row.fullName)}
             </span>
             <div className="min-w-0">
-              <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold">
+              <h1 className="flex flex-wrap items-center gap-2.5 text-2xl font-bold">
                 {row.fullName}
-                <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", STATUS_PILLS[row.status])}>{STATUS_LABELS[row.status]}</span>
+                <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", shownStatus(row.status, row.worldCheck).pill)}>{shownStatus(row.status, row.worldCheck).label}</span>
               </h1>
-              <p className="mt-1.5 text-ink-soft">
-                {[entity ? "Entity" : "Individual", row.source ? SOURCE_LABELS[row.source] : null, rmNames(row) || "No RM yet"]
+              <p className="mt-0.5 text-sm text-ink-soft">
+                {[entity ? "Entity" : "Individual", rmNames(row) || "No RM yet"]
                   .filter(Boolean).join(" • ")}
               </p>
             </div>
           </div>
-          {/* All alike: none of them is the obvious next step for every prospect. The one that is open is marked. */}
+          {/* All alike: none of them is the obvious next step for every prospect. The one that is open is marked. No Log
+              follow-up (12 Dec 2026, the user: "log follow up hta do"); the next follow-up date is set in Edit. */}
           <div className="flex flex-wrap gap-2">
             {draft && detail.mayChange && <Action onClick={() => setEditing(true)} active={editing}>Complete details</Action>}
-            {detail.mayChange && open && <Action icon={ChartNoAxesColumn} onClick={() => setLogging((was) => !was)} active={logging}>Log follow-up</Action>}
-            {detail.mayChange && !draft && row.status !== "CONVERTED" && <Action icon={Pencil} onClick={() => setEditing(true)} active={editing}>Edit</Action>}
+            {detail.mayChange && !draft && !stopped && row.status !== "CONVERTED" && <Action icon={Pencil} onClick={() => setEditing(true)} active={editing}>Edit</Action>}
             {detail.mayChange && open && <Action icon={Bookmark} onClick={() => setLosing(true)} active={losing}>Mark as inactive</Action>}
-            {detail.mayChange && row.status === "LOST" && <Reopen id={row.id} />}
+            {detail.mayChange && row.status === "LOST" && !stopped && <Reopen id={row.id} />}
+            {/* Compliance ask a paper by a date from here too (14 Dec 2026, the user: "comp k pc wale tab p button dedo";
+                mockup approved), while the prospect is still being onboarded. */}
+            {compliance && open && !stopped && detail.onboardingCaseId && hasAuthority(user, "APPROVE_ONBOARDING:CHANGE") && (
+              <AskPaperButton prospectId={row.id} />
+            )}
             {row.status === "CONVERTED" && detail.onboardingCaseId && !row.onboardingStage && (
               <Link to={`/onboarding/${detail.onboardingCaseId}`}
                 className="inline-flex h-9 items-center rounded-lg border border-line px-3.5 text-sm font-semibold text-ink hover:bg-canvas">
@@ -158,19 +251,20 @@ export function ProspectPage() {
             A draft: nobody is following it up yet. Add an email or phone to start.
           </p>
         )}
-        {logging && (
-          <div ref={followUpBox}>
-            <LogFollowUp detail={detail} onDone={() => setLogging(false)} />
-          </div>
-        )}
       </header>
 
-      <ProspectPipeline detail={detail} />
+      {!stopped && <ProspectPipeline at={bar} />}
 
-      <div role="tablist" aria-label="About this prospect" className="flex gap-2 overflow-x-auto pb-1">
+      {/* What Compliance asked for by a date with no file yet (13 Dec 2026, mockup approved), on every tab. */}
+      {!stopped && row.status !== "CONVERTED" && (
+        <ProspectAskedLines prospectId={row.id} enabled={Boolean(detail.onboardingCaseId)}
+          mayUpload={detail.mayChange && user.activeRole !== "ADMIN"} />
+      )}
+
+      <div ref={tabBar} role="tablist" aria-label="About this prospect" className="flex scroll-mt-28 gap-1.5 overflow-x-auto pb-1">
         {tabs.map((one) => (
-          <button key={one.id} type="button" role="tab" aria-selected={current === one.id} onClick={() => setTab(one.id)}
-            className={cn("inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-semibold whitespace-nowrap",
+          <button key={one.id} type="button" role="tab" aria-selected={current === one.id} onClick={() => moveTo(one.id)}
+            className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap",
               current === one.id ? "border-primary-600 bg-primary-600 text-white" : "border-line bg-white text-ink hover:bg-canvas")}>
             <one.icon aria-hidden="true" className="size-4" />
             {one.label}
@@ -182,21 +276,33 @@ export function ProspectPage() {
         <div className="grid items-start gap-5">
           <div className="space-y-4">
             <section aria-labelledby="client-details" className="rounded-2xl border border-line bg-white px-6 py-5">
-              <h2 id="client-details" className="flex items-center gap-2.5 text-lg font-bold">
-                <Info aria-hidden="true" className="size-6 rounded-full bg-primary-600 p-1 text-white" />
-                Client details
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="client-details" className="flex items-center gap-2.5 text-lg font-bold">
+                  <Info aria-hidden="true" className="size-6 rounded-full bg-primary-600 p-1 text-white" />
+                  Client details
+                </h2>
+                {headOfOps && (
+                  // The usual button size (12 Dec 2026, the user: "yeh button bda kro").
+                  <Button variant="secondary" onClick={() => { setThenTab(null); setAssigningOps(true); }}>
+                    <UsersRound aria-hidden="true" />
+                    Assign Ops
+                  </Button>
+                )}
+              </div>
               <dl className="mt-3 text-sm">
                 <Row label="Reference">{row.reference}</Row>
                 <Row label="Client type">{entity ? "Entity" : "Individual"}</Row>
-                {row.source && <Row label="Source">{SOURCE_LABELS[row.source]}</Row>}
-                {detail.referredBy && <Row label="Referred by">{detail.referredBy}</Row>}
                 <Row label={rmsOf(row).length > 1 ? "Relationship managers" : "Relationship manager"}>{rmNames(row) || <Muted>Nobody yet</Muted>}</Row>
-                <Row label="Email">{row.email ?? <Muted>None given</Muted>}{row.doNotEmail && <span className="ml-2 text-xs text-ink-muted">· asked not to be emailed</span>}</Row>
-                <Row label="Phone">{row.phone ?? <Muted>None given</Muted>}</Row>
+                <Row label="Operations">
+                  {opsOn.data?.byDefault?.includes(id) ? <ByDefaultTag />
+                    : (opsOn.data?.prospects[id] ?? []).map((one) => one.fullName).join(", ") || <Muted>{opsOn.isPending ? "…" : "Nobody yet"}</Muted>}
+                </Row>
+                <Row label="Email">{row.email ?? <Muted>None given</Muted>}</Row>
+                {!entity && <Row label="Date of birth">{detail.dateOfBirth ? formatDate(detail.dateOfBirth) : <Muted>None given</Muted>}</Row>}
+                {!entity && <Row label="Passport number">{detail.passportNumber ?? <Muted>None given</Muted>}</Row>}
                 <Row label="Country">{row.country ? countryName(row.country) : <Muted>Not said</Muted>}</Row>
+                <Row label="Phone number">{row.phone ?? <Muted>None given</Muted>}</Row>
                 {detail.lostReason && <Row label="Inactive because">{LOST_REASONS[detail.lostReason]}</Row>}
-                <WorldCheckLine prospectId={row.id} row={(label, value) => <Row label={label}>{value}</Row>} />
               </dl>
             </section>
             <p className="flex items-center gap-2.5 rounded-xl border border-line bg-slate-50 px-5 py-3 text-sm text-ink-soft">
@@ -210,19 +316,69 @@ export function ProspectPage() {
       {/* Its own cards on the page, as a client's Family group tab is laid out (24 Nov 2026). */}
       {current === "holders" && (
         <ProspectHolders prospectId={row.id} mainName={row.fullName} mainEmail={row.email ?? null} mainPhone={row.phone ?? null}
-          mayChange={detail.mayChange && (open || draft)} />
+          mainDateOfBirth={detail.dateOfBirth ?? null} mainPassport={detail.passportNumber ?? null}
+          mayChange={detail.mayChange && (open || draft)}
+          mayMakeMain={user.activeRole === "OPERATIONS" && detail.mayChange && (open || draft) && !signing?.anySent}
+          onAdded={setAddedHolder} />
       )}
 
-      {current !== "details" && current !== "holders" && (
+      {current === "world-check" && (
+        <ProspectWorldCheck prospectId={row.id} mayChange={detail.mayChange}
+          onSentAgain={() => void navigate(back, { state: { notice: withCompliance(row.fullName) } })} />
+      )}
+
+      {current !== "details" && current !== "holders" && current !== "world-check" && (
       <section className="rounded-2xl border border-line bg-white px-6 py-5">
         {current === "people" && <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />}
-        {current === "documents" && <ProspectDocumentsTab detail={detail} />}
-        {current === "agreement" && <ProspectAgreement prospectId={row.id} entity={entity} />}
-        {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} />}
+        {current === "documents" && <ProspectDocumentsTab detail={detail} readOnly={compliance} />}
+        {current === "agreement" && (
+          <ProspectAgreement key={holderAsked ?? "main"} prospectId={row.id} entity={entity} holder={holderAsked} onLeave={setLeaveAsk} />
+        )}
+        {current === "forms" && <ProspectFormsTab prospectId={row.id} entity={entity} onLeave={setLeaveAsk} />}
+        {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} onLeave={setLeaveAsk} />}
         {current === "pricing" && <ProspectPricing prospectName={row.fullName} />}
-        {current === "call-notes" && <CallNotes prospectId={row.id} mayWrite={detail.mayChange && !draft} />}
-        {current === "email" && <EmailBox detail={detail} />}
+        {current === "onboard-details" && <ProspectOnboardDetails detail={detail} onGate={setOnboardGate} onLeave={setLeaveAsk} startOnHolder={onboardOn} />}
+        {current === "call-notes" && <CallNotes prospectId={row.id} mayWrite={detail.mayChange && !draft && !compliance} readOnly={compliance} />}
       </section>
+      )}
+
+      {/* Next at the bottom of every tab, on every desk, naming where it goes (11 Dec 2026, the user: "every desk so they
+          know what is the action on them"). Compliance's own action is in the KYC review queue, after their last tab.
+          At the end of the page, right after the tab, in the shape of every other button (12 Dec 2026, the user: "button
+          ko last p rkho yr and rectangle shape me", chose "At the end of the page" over the fixed bar tried that day).
+          Back to the step before at the left, Next at the right (12 Dec 2026, the user: "add back button also"). */}
+      {!stopped && (backTab || nextTab || compliance) && (
+        <div className="flex items-center justify-between gap-3">
+          {backTab ? (
+            <Button variant="secondary" onClick={() => openTab(backTab.id)}>
+              <ArrowLeft aria-hidden="true" />
+              Back: {backTab.label}
+            </Button>
+          ) : <span />}
+          {current === "holders" && addedHolder && tabs.some((one) => one.id === "onboard-details") ? (
+            <Button onClick={() => leaveThen(() => {
+              setOnboardOn(addedHolder);
+              setAddedHolder(null);
+              setTab("onboard-details");
+              tabBar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            })}>
+              Next: {addedHolder}'s onboard details
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          ) : !nextTab && !compliance ? null : nextTab ? (
+            <Button onClick={() => goNext(nextTab.id)}>
+              {/* The Head of Ops' Next names what it opens first (12 Dec 2026, the user: "assign op likha ho for HO"):
+                  Assign Ops, while nobody but the Heads by default looks after the prospect; then the tab. */}
+              Next: {current === "details" && headOfOps && nobodyChosen ? "Assign Ops" : nextTab.label}
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button onClick={() => void navigate("/kyc")}>
+              Next: KYC review queue
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       )}
 
       <LostDialog open={losing} detail={detail} onClose={() => setLosing(false)} />
@@ -243,30 +399,44 @@ export function ProspectPage() {
             setJustSaved(null);
             setStepClosed(true);
             if (justSaved === "DRAFT") setEditing(true);
-            else setTab("documents");
+            else moveTo("onboard-details");
           }} />
       )}
       {(() => {
-        const step = justSaved || stepClosed ? null : openStepFor({
+        const found = justSaved || stepClosed || stopped ? null : openStepFor({
           prospect: row, mayChange: detail.mayChange, me: user.id, role: user.activeRole,
           headOfOperations: Boolean(user.headOfOperations),
-          operations: opsOn.data ? (opsOn.data.prospects[id] ?? []) : null,
+          // The Heads there by default (11 Dec 2026) are still asked to assign somebody.
+          operations: opsOn.data ? (opsOn.data.byDefault?.includes(id) ? [] : (opsOn.data.prospects[id] ?? [])) : null,
+          signing,
+          work,
         });
+        // Its dot is the steps bar's (12 Dec 2026, the user: "Make them match").
+        const at = found && popUpAt(found.at, bar);
+        const step = found && at !== null ? { ...found, at } : null;
         return step && (
           <OpenStepDialog name={row.fullName} step={step} onClose={() => setStepClosed(true)}
             onRun={(run) => {
               setStepClosed(true);
               if (run === "ASSIGN_OPS") setAssigningOps(true);
-              else if (run === "DOCUMENTS") setTab("documents");
-              else if (run === "AGREEMENT") setTab("agreement");
-              else void navigate("/kyc");
+              else if (run === "ONBOARD") moveTo("onboard-details");
+              else if (run === "DOCUMENTS") moveTo("documents");
+              else if (run === "WEALTH") moveTo("wealth");
+              else if (run === "FORMS") moveTo("forms");
+              else if (run === "AGREEMENT") moveTo("agreement");
             }} />
         );
       })()}
       <AssignOperationsDialog open={assigningOps} kind="prospect"
-        records={[{ id, fullName: row.fullName, people: opsOn.data?.prospects[id] ?? [] }]}
-        onClose={() => setAssigningOps(false)}
-        onAssigned={() => { setAssigningOps(false); void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }); }} />
+        records={[{ id, fullName: row.fullName, people: opsOn.data?.prospects[id] ?? [], byDefault: opsOn.data?.byDefault?.includes(id) }]}
+        onClose={() => { setAssigningOps(false); setThenTab(null); }}
+        onAssigned={() => {
+          setAssigningOps(false);
+          void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+          // Assigned from Next on Details: on to the tab Next named.
+          if (thenTab) openTab(thenTab);
+          setThenTab(null);
+        }} />
     </div>
   );
 }
@@ -283,7 +453,7 @@ function BackLink({ to }: { to: string }) {
 function Action({ onClick, active, icon: Icon, children }: { onClick: () => void; active: boolean; icon?: LucideIcon; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cn("inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold",
+      className={cn("inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold",
         active ? "border-primary-600 bg-primary-50 text-primary-700" : "border-line bg-white text-ink hover:bg-canvas")}>
       {Icon && <Icon aria-hidden="true" className="size-4" />}
       {children}

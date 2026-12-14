@@ -110,11 +110,13 @@ type Column = {
  * them — a row in a list has room for the button but not for what the button is about, and two buttons on
  * every row of ten made the widest column on the screen the one nobody reads down.
  */
-function movableFor({ mine, newestProposal, operationsOn }: {
+function movableFor({ mine, newestProposal, operationsOn, opsByDefault }: {
   mine: boolean;
   newestProposal: Map<string, ProposalRow>;
   /** The Operations people on a client (26 Nov 2026); the firm-wide list only. */
   operationsOn: (customerId: string) => StaffMember[];
+  /** Whether a client's Operations people are the Heads of Operations by default (11 Dec 2026). */
+  opsByDefault: (customerId: string) => boolean;
 }): Column[] {
   return [
     {
@@ -146,17 +148,15 @@ function movableFor({ mine, newestProposal, operationsOn }: {
       // A client whose onboarding details are not submitted yet reads "Ready to onboard", as a link that looks
       // like one (24 Nov 2026): they reach All clients from Prospective Clients with only the basics, and the
       // RM fills the rest from here. The first step's name in plain ink was not found by anybody looking for it.
+      // Since 12 Dec 2026 it opens the client's file like the rest of the row, not the onboarding details pop-up
+      // (the user: "when i click on this direct client view should come, no question to asked"): the prospect's
+      // Onboard details, Forms and the signed agreement already hold those answers.
       cell: (customer) =>
         customer.onboarding && !customer.onboarding.submitted ? (
-          <Link
-            to={`/onboarding/${customer.onboarding.caseId}`}
-            // The row opens the client's file; without this the row's click won and the link never opened.
-            onClick={(event) => event.stopPropagation()}
-            className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline"
-          >
+          <span className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline">
             Ready to onboard
             <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          </span>
         ) : customer.onboarding ? (
           <Link
             to={`/onboarding/${customer.onboarding.caseId}`}
@@ -206,7 +206,7 @@ function movableFor({ mine, newestProposal, operationsOn }: {
           id: "operations",
           label: "Operations",
           cell: (customer: CustomerRow) => (
-            <StaffWithName people={operationsOn(customer.id)} desk="Operations people"
+            <StaffWithName people={operationsOn(customer.id)} desk="Operations people" byDefault={opsByDefault(customer.id)}
               empty={{ label: "Not assigned", title: "No Operations person yet" }} />
           ),
         }]),
@@ -359,7 +359,8 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
   const canExport = hasAuthority(user, "EXPORT_CUSTOMER_DATA:CHANGE");
 
   const today = new Date();
-  const movable = movableFor({ mine, newestProposal, operationsOn });
+  const opsByDefault = (customerId: string) => Boolean(operations.data?.byDefault?.includes(customerId));
+  const movable = movableFor({ mine, newestProposal, operationsOn, opsByDefault });
   // Cases still being entered. The server decides whether to send any — first page, nothing filtered —
   // so the screen only has to draw what it is given.
   // Read before the page can send itself anywhere else: how this reader has arranged the table is a thing
@@ -526,7 +527,7 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
                 )}
                 {canAssignOps && (
                   <Button size="sm" onClick={() => setAssigningOps(rows.filter((row) => selected.has(row.id))
-                    .map((row) => ({ id: row.id, fullName: row.fullName, people: operationsOn(row.id) })))}>
+                    .map((row) => ({ id: row.id, fullName: row.fullName, people: operationsOn(row.id), byDefault: opsByDefault(row.id) })))}>
                     <UsersRound aria-hidden="true" />
                     Assign Ops
                   </Button>

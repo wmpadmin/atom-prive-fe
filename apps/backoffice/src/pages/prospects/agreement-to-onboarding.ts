@@ -42,7 +42,7 @@ function newItem(list: string): unknown {
 }
 
 /** Sets the value at a path, growing a list of people or questionnaires to reach it. Says whether it could. */
-function setAt(root: object, path: string, value: unknown): boolean {
+export function setAt(root: object, path: string, value: unknown): boolean {
   const way = steps(path);
   let at: Record<string | number, unknown> = root as Record<string, unknown>;
   for (let n = 0; n < way.length - 1; n += 1) {
@@ -69,7 +69,7 @@ function setAt(root: object, path: string, value: unknown): boolean {
   return true;
 }
 
-function getAt(root: object, path: string): unknown {
+export function getAt(root: object, path: string): unknown {
   return steps(path).reduce<unknown>((at, step) => (at && typeof at === "object" ? (at as Record<Step, unknown>)[step] : undefined), root);
 }
 
@@ -143,6 +143,8 @@ export function copyIntoOnboarding(application: FormApplication, values: Agreeme
   const draft = structuredClone(application);
   let copied = 0;
   const unread: string[] = [];
+  // Each field the agreement holds a value for (11 Dec 2026): the Self-Certification Form shows these as the agreement's.
+  const written = new Set<string>();
   // A field made of several lines takes the agreement's first line in place of what it held, and the rest after it.
   const begun = new Set<string>();
   for (const copy of copies) {
@@ -165,6 +167,7 @@ export function copyIntoOnboarding(application: FormApplication, values: Agreeme
       const held = getAt(draft, copy.to);
       const joined = begun.has(copy.to) && typeof held === "string" && held !== "" ? `${held}\n${value.trim()}` : value.trim();
       begun.add(copy.to);
+      written.add(copy.to);
       if (setAt(draft, copy.to, joined)) copied += 1;
       continue;
     }
@@ -180,6 +183,7 @@ export function copyIntoOnboarding(application: FormApplication, values: Agreeme
       unread.push(copy.word);
       continue;
     }
+    written.add(copy.to);
     if (setAt(draft, copy.to, read)) copied += 1;
   }
   // A list filled line by line (nationalities, countries of wealth) keeps no gap for a blank line, and no country twice.
@@ -195,7 +199,7 @@ export function copyIntoOnboarding(application: FormApplication, values: Agreeme
       if (!one.owner) one.owner = draft.beneficialOwners[at]?.fullName ?? null;
     });
   }
-  return { application: draft, copied, unread };
+  return { application: draft, copied, unread, written };
 }
 
 /** Every field of each agreement that fills an onboarding field, filled in from agreement-copies.ts. */

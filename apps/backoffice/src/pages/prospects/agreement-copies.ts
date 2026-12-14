@@ -44,3 +44,16 @@ export const AGREEMENT_COPIES: Copies = {
   INDIVIDUAL: [...INDIVIDUAL_COVER, ...INDIVIDUAL_2B, ...SCHEDULE_6].map(emirates).map(forIndividual)
     .filter((copy): copy is Copy => copy !== null),
 };
+
+/**
+ * One holder's copies (14 Dec 2026, each account holder their own agreement, filled from their own onboarding details):
+ * the main holder's agreement fills holders[0] and riskProfiles[0], a joint holder's their own place. An entity has one.
+ */
+export function copiesFor(entity: boolean, holder = 0): Copy[] {
+  if (entity) return AGREEMENT_COPIES.ENTITY;
+  if (holder <= 0) return AGREEMENT_COPIES.INDIVIDUAL;
+  return AGREEMENT_COPIES.INDIVIDUAL.map((copy) => ({
+    ...copy,
+    to: copy.to.replace(/^holders\[0\]/, `holders[${holder}]`).replace(/^riskProfiles\[0\]/, `riskProfiles[${holder}]`),
+  }));
+}

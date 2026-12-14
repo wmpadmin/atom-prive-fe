@@ -123,6 +123,8 @@ export function composeMobileNumber(country: CountryCode, typed: string) {
 
 /** For a number saved with its country code: nothing when it's a valid mobile number, otherwise the message to show. */
 export function mobileNumberMessage(saved: string) {
+  // India takes any ten digits, whatever they start with, as the server does (21 Nov 2026).
+  if (/^\+91\d{10}$/.test(saved.replace(/[\s()-]/g, ""))) return undefined;
   const parsed = parse(saved);
   if (parsed?.isValid()) return undefined;
   return parsed?.country ? invalidMobileMessage(parsed.country) : "Enter a valid mobile number for the country you chose.";

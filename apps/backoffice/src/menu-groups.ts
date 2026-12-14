@@ -30,8 +30,6 @@ const HEADINGS: Partial<Record<StaffRole, { key: string; routes: string[] }[]>> 
     // review queue itself is in the desk's top block (TOP_FOR).
     { key: "kyc",
       routes: ["/client-management", "/prospective-clients", "/clients", "/kyc-documents", "/kyc-checklist"] },
-    // Risk straight after the KYC work it follows from, before the trails and the audit (26 Nov 2026).
-    { key: "risk", routes: ["/aml-risk", "/aml-risk/matrix"] },
     { key: "oversight", routes: ["/trails", "/family-access-trail", "/audit-log"] },
   ],
   OPERATIONS: [
