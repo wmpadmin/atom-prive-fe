@@ -38,7 +38,7 @@ export function AuthenticatorCode({
         setError("Couldn't reach the server. Check your connection and try again.");
       } else if (caught.status === 423) {
         onLocked(lockedMessage(caught.problem.lockedUntil));
-      } else if (caught.status === 409) {
+      } else if (caught.status === 409 && caught.problem.setUpRequired === true) {
         onSetUpNeeded();
       } else if (caught.status === 401 && caught.problem.attemptsLeft === undefined) {
         onExpired(caught.message);
