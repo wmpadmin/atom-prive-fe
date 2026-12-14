@@ -52,6 +52,7 @@ import { OnboardDetailsSheet } from "./onboard-details-sheet";
 import { useOverrideAsk } from "../../components/override-ask";
 import { useSaveOrDiscard, type LeaveAsk } from "../../components/save-or-discard";
 import { fillSpouses } from "./spouse-fill";
+import { fillProspectCountry } from "./country-fill";
 
 /** A holder's or beneficial owner's step components, by the last part of the step's id, as the onboarding pop-up has them. */
 const holderSteps = {
@@ -132,7 +133,8 @@ export function ProspectOnboardDetails({ detail, onGate, onLeave, startOnHolder 
 
   if (!shown || typeof shown !== "object" || !("saved" in shown)) return shown;
   // One form throughout: the first save starts their onboarding details, and the form carries on in them as it was.
-  return <OnboardDetailsForm prospectId={row.id} caseId={caseId} onGate={onGate} onLeave={onLeave} startOnHolder={startOnHolder} {...shown} />;
+  return <OnboardDetailsForm prospectId={row.id} prospectCountry={row.country ?? null} caseId={caseId} onGate={onGate} onLeave={onLeave}
+    startOnHolder={startOnHolder} {...shown} />;
 }
 
 /**
@@ -157,8 +159,10 @@ function startingApplication(detail: ProspectDetail, joint: HolderRow[]): Onboar
   } as OnboardingApplication;
 }
 
-function OnboardDetailsForm({ prospectId, caseId, saved, mayEdit, withTheAdmin, onGate, onLeave, startOnHolder }: {
+function OnboardDetailsForm({ prospectId, prospectCountry, caseId, saved, mayEdit, withTheAdmin, onGate, onLeave, startOnHolder }: {
   prospectId: string;
+  /** The prospect's Country, for the boxes still empty (14 Dec 2026). */
+  prospectCountry: string | null;
   /** Opens for writing on this holder's first step (13 Dec 2026). */
   startOnHolder: string | null;
   /** Null until the first save starts their onboarding details. */
@@ -175,7 +179,10 @@ function OnboardDetailsForm({ prospectId, caseId, saved, mayEdit, withTheAdmin, 
   // yet, on opening it for a holder just added, on opening the steps and with every change. Filled into saved details, it is a change
   // to save.
   const asSaved = useMemo(() => toForm(saved), [saved]);
-  const [application, setApplication] = useState<FormApplication>(() => (!caseId || (startOnHolder && mayEdit) ? fillSpouses(asSaved) : asSaved));
+  // A form not saved yet starts with the prospect's Country where the server fills saved ones (14 Dec 2026).
+  const [application, setApplication] = useState<FormApplication>(() => (!caseId
+    ? fillSpouses(fillProspectCountry(asSaved, prospectCountry))
+    : startOnHolder && mayEdit ? fillSpouses(asSaved) : asSaved));
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(caseId ? asSaved : application));
   const dirty = JSON.stringify(application) !== savedJson;
   const [saving, setSaving] = useState(false);
@@ -188,6 +195,16 @@ function OnboardDetailsForm({ prospectId, caseId, saved, mayEdit, withTheAdmin, 
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const entity = application.clientType === "ENTITY";
+  // The prospect's Country changed on Edit while the form is open (14 Dec 2026): it goes into the boxes still empty, as
+  // the server would fill them on the next opening, so it is not a change to save.
+  const [countryWas, setCountryWas] = useState(prospectCountry);
+  if (countryWas !== prospectCountry) {
+    setCountryWas(prospectCountry);
+    if (mayEdit) {
+      setApplication(fillProspectCountry(application, prospectCountry));
+      setSavedJson(JSON.stringify(fillProspectCountry(JSON.parse(savedJson) as FormApplication, prospectCountry)));
+    }
+  }
 
   // Every holder and beneficial owner on the account, as the prospect names them.
   const everyone = (count: number) => new Set(Array.from({ length: count }, (_, index) => index));
