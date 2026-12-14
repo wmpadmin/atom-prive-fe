@@ -36,6 +36,7 @@ import {
   type NoTinReason,
 } from "./fatca-crs-individual";
 import { useFirmName } from "./firm-name";
+import { TownChain } from "./fatca-town-chain";
 
 /** The form rules four rows in Table A and says to use a separate sheet beyond three countries. */
 const MAX_ROWS = 4;
@@ -86,10 +87,15 @@ function AddressLines({
         optional={optional}
         className="sm:col-span-2"
       />
-      <TextField id={`${at}.town`} label="Town/City" value={value.town} onChange={(town) => set({ town })} field={field} optional={optional} />
-      <CountryField id={`${at}.country`} label="Country" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
-      {/* The paper rules the line; not every jurisdiction issues something to write on it. */}
-      <TextField id={`${at}.postalCode`} label="Postal/ Zip Code" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional />
+      {/* On screen the country comes first and the state narrows the towns; the printed form keeps the paper's lines. */}
+      <TownChain
+        ids={{ country: `${at}.country`, state: `${at}.state`, town: `${at}.town`, postalCode: `${at}.postalCode` }}
+        labels={{ town: "Town/City", postalCode: "Postal/ Zip Code" }}
+        value={{ ...value, state: value.state ?? "" }}
+        onChange={set}
+        field={field}
+        optional={optional}
+      />
     </>
   );
 }
