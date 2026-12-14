@@ -355,19 +355,43 @@ export function closedOn(items: FormItem[], values: AgreementValues, opened: Ope
  * and each question marked * with nothing ticked, once.
  */
 export function mustBlank(items: FormItem[], values: AgreementValues, must: ReadonlySet<string>): number {
+  return mustBlankKeys(items, values, must).length;
+}
+
+/**
+ * The boxes `mustBlank` counts, in the page's order (14 Dec 2026, "Go to first blank"): each empty box marked *, and for
+ * a question marked * with nothing ticked, its first box marked *.
+ */
+export function mustBlankKeys(items: FormItem[], values: AgreementValues, must: ReadonlySet<string>): string[] {
   const filled = (key: string) => {
     const held = values[key];
     return typeof held === "string" ? held.trim() !== "" : held === true;
   };
-  const empty = (keys: string[]) => keys.filter((key) => must.has(key) && !filled(key)).length;
-  return items.reduce((sum, item) => {
-    if (item.kind === "text") return sum + empty([item.key]);
-    if (item.kind === "sentence") return sum + empty(item.keys);
-    if (item.kind === "grid") return sum + empty(item.rows.flatMap((row) => row.cells.flatMap((cell) => ("key" in cell ? [cell.key] : []))));
+  const empty = (keys: string[]) => keys.filter((key) => must.has(key) && !filled(key));
+  return items.flatMap((item) => {
+    if (item.kind === "text") return empty([item.key]);
+    if (item.kind === "sentence") return empty(item.keys);
+    if (item.kind === "grid") return empty(gridKeys(item));
     if (item.kind === "ticks") {
       const keys = item.boxes.map((box) => box.key);
-      return sum + (keys.some((key) => must.has(key)) && !keys.some(filled) ? 1 : 0);
+      const first = keys.find((key) => must.has(key));
+      return first !== undefined && !keys.some(filled) ? [first] : [];
     }
-    return sum;
-  }, 0);
+    return [];
+  });
+}
+
+/** Every empty box on a page, a list's closed rows left out: the blanks while the must-fill boxes are not known. */
+export function emptyKeys(items: FormItem[], values: AgreementValues, closed: readonly string[]): string[] {
+  const empty = (key: string) => String(values[key] ?? "").trim() === "" && !closed.includes(key);
+  return items.flatMap((item) => {
+    if (item.kind === "text") return [item.key].filter(empty);
+    if (item.kind === "sentence") return item.keys.filter(empty);
+    if (item.kind === "grid") return gridKeys(item).filter(empty);
+    return [];
+  });
+}
+
+function gridKeys(item: Extract<FormItem, { kind: "grid" }>): string[] {
+  return item.rows.flatMap((row) => row.cells.flatMap((cell) => ("key" in cell ? [cell.key] : [])));
 }
