@@ -1,7 +1,7 @@
 import type { Address, StaffMember } from "@atomprive/api-client/backoffice";
-import { Button, cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
+import { cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
 import { StaffPicker } from "../clients/staff-picker";
-import { Building2, Check, Copy, User } from "lucide-react";
+import { Building2, Check, User } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { ChoiceCards } from "../../components/choice-cards";
 import { choicesOf, pillClasses } from "./choices";
@@ -256,9 +256,13 @@ export function BirthStep({ index, list = "holders", holder, onChange, field }: 
   const setDetails = changeDetails(holder, onChange);
   return (
     <Fields>
-      <RadioPills<Gender> name={`${at}details.gender`} legend="Gender" required columns="grid-cols-2" value={details.gender}
+      <RadioPills<Gender> name={`${at}details.gender`} legend="Gender" required columns="grid-cols-3" value={details.gender}
         onChange={(gender) => setDetails({ gender })} error={field(`${at}details.gender`).error} choices={choicesOf(genderLabels)} />
       <DateField id={`${at}dateOfBirth`} label="Date of Birth" value={holder.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} field={field} min={new Date(1900, 0, 1)} max={daysFromToday(-1)} />
+      {/* Beside it, as the prospect gave it (11 Dec 2026): the two together are one person, and nobody else's. */}
+      {list === "holders" && (
+        <TextField id={`${at}idNumber`} label="NRIC or passport number" value={holder.idNumber} onChange={(idNumber) => onChange({ idNumber })} field={field} optional />
+      )}
       {/* "Place of Birth" and its "Country:", side by side as the paper's one line. */}
       <TextField id={`${at}details.placeOfBirth`} label="Place of Birth" value={details.placeOfBirth} onChange={(placeOfBirth) => setDetails({ placeOfBirth })} field={field} />
       <CountryField id={`${at}countryOfBirth`} label="Country" value={holder.countryOfBirth} onChange={(countryOfBirth) => onChange({ countryOfBirth })} field={field} />
@@ -344,35 +348,50 @@ function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirat
   );
 }
 
+/**
+ * Same address as another holder (8 Dec 2026): copied once, the permanent and mailing address with their emirates;
+ * each holder's is changed on its own afterwards. The prospect's Onboard details tab draws it at the right of the
+ * Address heading, above the card; picking a holder copies at once, with no Copy button (user, 13 Dec 2026: "copy ka
+ * button hta do mai jo select kru uska copy ho jaye"), the box a little longer ("thoda lenghy rkho").
+ */
+export function SameAddressAs({ id, holder, others, onChange, className }: {
+  id: string;
+  holder: FormHolder;
+  others: { name: string; holder: FormHolder }[];
+  onChange: (patch: Partial<FormHolder>) => void;
+  className?: string;
+}) {
+  const [from, setFrom] = useState("");
+  const copyFrom = (picked: string) => {
+    setFrom(picked);
+    const source = picked === "" ? undefined : others[Number(picked)]?.holder;
+    if (!source) return;
+    onChange({
+      residentialAddress: structuredClone(source.residentialAddress),
+      mailingAddress: structuredClone(source.mailingAddress),
+      details: { ...holder.details, emirate: source.details.emirate, mailingEmirate: source.details.mailingEmirate },
+    });
+  };
+  return (
+    <div className={className}>
+      <Field id={id} label="Same address as">
+        <SelectInput id={id} value={from} onChange={(event) => copyFrom(event.target.value)} className="w-72 max-w-full">
+          <option value="">Choose a holder</option>
+          {others.map((one, i) => <option key={one.name} value={String(i)}>{one.name}</option>)}
+        </SelectInput>
+      </Field>
+    </div>
+  );
+}
+
 /** Schedule 2's permanent address, and the mailing address if it is different (24 Nov 2026). */
 export function AddressStep({ index, list = "holders", holder, onChange, field, others = [] }: HolderStepProps) {
   const at = `${list}[${index}].`;
   const details = holder.details;
   const setDetails = changeDetails(holder, onChange);
-  // Same address as another holder (8 Dec 2026): copied once, the permanent and mailing address with their emirates;
-  // each holder's is changed on its own afterwards.
-  const [from, setFrom] = useState(0);
-  const copyFrom = () => {
-    const source = others[from]?.holder;
-    if (!source) return;
-    onChange({
-      residentialAddress: structuredClone(source.residentialAddress),
-      mailingAddress: structuredClone(source.mailingAddress),
-      details: { ...details, emirate: source.details.emirate, mailingEmirate: source.details.mailingEmirate },
-    });
-  };
   return (
     <Fields>
-      {others.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
-          <Field id={`${at}sameAddressAs`} label="Same address as">
-            <SelectInput id={`${at}sameAddressAs`} value={String(from)} onChange={(event) => setFrom(Number(event.target.value))}>
-              {others.map((one, i) => <option key={one.name} value={i}>{one.name}</option>)}
-            </SelectInput>
-          </Field>
-          <Button type="button" variant="secondary" onClick={copyFrom}><Copy aria-hidden="true" />Copy</Button>
-        </div>
-      )}
+      {others.length > 0 && <SameAddressAs id={`${at}sameAddressAs`} holder={holder} others={others} onChange={onChange} className="sm:col-span-2" />}
       <PaperAddress at={`${at}residentialAddress.`} label="Permanent address" value={holder.residentialAddress} emirateId={`${at}details.emirate`}
         onChange={(residentialAddress) => onChange({ residentialAddress })} emirate={details.emirate} onEmirate={(emirate) => setDetails({ emirate })} field={field} />
       <PaperAddress at={`${at}mailingAddress.`} label="Mailing address (if different to the address stated above)" value={holder.mailingAddress} emirateId={`${at}details.mailingEmirate`}

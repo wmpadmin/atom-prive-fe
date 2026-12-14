@@ -10,9 +10,11 @@ import "./agreement-word.css";
  * The agreement opened from Documents (8 Dec 2026): the firm's Word file drawn read-only with what was kept in its
  * fields, as on the Agreement tab, in a box over the page with its download.
  */
-export function AgreementViewer({ prospectId, entity, fileName, onDownload, onClose }: {
+export function AgreementViewer({ prospectId, entity, holderId = null, fileName, onDownload, onClose }: {
   prospectId: string;
   entity: boolean;
+  /** Whose agreement (14 Dec 2026, one per holder); the main holder's when none. */
+  holderId?: string | null;
   fileName: string;
   onDownload: () => void;
   onClose: () => void;
@@ -25,7 +27,7 @@ export function AgreementViewer({ prospectId, entity, fileName, onDownload, onCl
     let gone = false;
     void (async () => {
       try {
-        const { values } = await agreementFields(prospectId, entity);
+        const { values } = await agreementFields(prospectId, entity, holderId);
         if (gone) return;
         const drawn = await drawAgreement(root, entity, values, false, () => {}, () => gone);
         if (drawn) setDrawing("ready");
@@ -36,7 +38,7 @@ export function AgreementViewer({ prospectId, entity, fileName, onDownload, onCl
     return () => {
       gone = true;
     };
-  }, [prospectId, entity]);
+  }, [prospectId, entity, holderId]);
   return (
     <Dialog open size="2xl" tall title={fileName} onClose={onClose}>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -92,7 +94,7 @@ export function SelfCertificationViewer({ application, name, fileName, busy, onD
           </div>
         )}
         <div ref={pages} className="agreement-cert min-h-0 flex-1">
-          <div className="op-doc"><SelfCertificationPages application={application} /></div>
+          <div className="op-doc op-brand"><SelfCertificationPages application={application} /></div>
         </div>
         <div className="flex justify-end">
           <Button variant="secondary" disabled={busy} onClick={onDownload}>

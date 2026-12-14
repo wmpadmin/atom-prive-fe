@@ -259,7 +259,6 @@ export function PortfolioManagerDashboard() {
                 more: <DriftClients linkFor={panelLink} />,
               } }) : undefined },
               { label: "Off plan", value: data.health.offPlan, danger: data.health.offPlan > 0, to: goTo("/drift") },
-              { label: "Model switches", value: data.health.switchesWaiting, to: goTo("/approvals?queue=model-changes") },
             ]} />
           </div>
         ) : <Loading />}

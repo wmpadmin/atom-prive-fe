@@ -75,11 +75,17 @@ export async function http<T>(url: string, options: RequestInit = {}): Promise<T
 /**
  * The screen a page belongs to, as the permission matrix's Screens tab names it: its own address, except where one
  * page is opened from more than one screen. A client's KYC file opened from Client documents is that screen's work,
- * so it is held to Client documents' level, not the KYC review queue's, which Operations cannot open.
+ * so it is held to Client documents' level, not the KYC review queue's, which Operations cannot open. One paper of
+ * theirs opened from the client's own file (All clients or Assigned customers) is that file's, so whoever may open
+ * the file may read its papers (13 Dec 2026) — only the paper, never the whole pack, where the decisions are.
  */
 export function screenAddress(pathname: string, search: string): string {
-  if (/^\/kyc\/[^/]+(\/documents\/[^/]+)?$/.test(pathname) && new URLSearchParams(search).get("from") === "documents") {
+  const from = new URLSearchParams(search).get("from");
+  if (/^\/kyc\/[^/]+(\/documents\/[^/]+)?$/.test(pathname) && from === "documents") {
     return "/client-documents";
+  }
+  if (/^\/kyc\/[^/]+\/documents\/[^/]+$/.test(pathname) && (from === "clients" || from === "my-clients")) {
+    return `/${from}`;
   }
   return pathname;
 }
@@ -119,13 +125,18 @@ export function onPriceSourceChange(listener: () => void) {
  */
 let downloadPassword: string | null = null;
 
+/** The random password made in the download box for a prospect's file (10 Dec 2026), sent along with RANDOM. */
+let downloadRandomPassword: string | null = null;
+
 /** Runs a download with the password picked in the download box; nothing else is sent with it afterwards. */
-export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>): Promise<T> {
+export async function withDownloadPassword<T>(picked: string | null, run: () => Promise<T>, random?: string): Promise<T> {
   downloadPassword = picked;
+  downloadRandomPassword = picked === "RANDOM" ? (random ?? null) : null;
   try {
     return await run();
   } finally {
     downloadPassword = null;
+    downloadRandomPassword = null;
   }
 }
 
@@ -138,6 +149,9 @@ function send(url: string, options: RequestInit) {
   }
   if (downloadPassword) {
     headers.set("X-Download-Password", downloadPassword);
+  }
+  if (downloadRandomPassword) {
+    headers.set("X-Download-Random-Password", downloadRandomPassword);
   }
   const token = auth.getAccessToken();
   if (token && !isPublicAuthEndpoint(url)) {

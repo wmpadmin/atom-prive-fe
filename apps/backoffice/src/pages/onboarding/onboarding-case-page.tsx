@@ -45,7 +45,8 @@ export function OnboardingCasePage() {
   const saved = useGetOnboardingCase<CaseDetail, ApiError>(caseId, { query: { enabled: !isNew } });
   const detail = isNew ? undefined : saved.data;
   const mine = mayWorkOnAnyCase || isNew || detail?.summary.relationshipManager?.id === user.id;
-  const editing = canOnboard && mine && (isNew || detail?.summary.submitted === false);
+  // A prospect's form waits while their agreement is with the Admin (11 Dec 2026): it is read here, not edited.
+  const editing = canOnboard && mine && (isNew || (detail?.summary.submitted === false && !detail.withTheAdmin));
   const managers = useListRelationshipManagers<StaffMember[], ApiError>({ query: { enabled: editing } });
   // A relationship manager onboards their own clients, so the only one they may name is themselves —
   // the API refuses anyone else. Offering the whole list let them choose a colleague and be turned back at
@@ -235,7 +236,10 @@ function CaseOverview({
           {canOnboard && <PortalAccessOffer caseId={summary.id} />}
         </>
       )}
-      {!summary.submitted && (
+      {!summary.submitted && detail.withTheAdmin && (
+        <Alert tone="warning">The agreement is with the Admin, so this form can't be changed until the Admin signs it or sends it back.</Alert>
+      )}
+      {!summary.submitted && !detail.withTheAdmin && (
         <Alert tone="info">
           {canOnboard
             ? "This application is still a draft."

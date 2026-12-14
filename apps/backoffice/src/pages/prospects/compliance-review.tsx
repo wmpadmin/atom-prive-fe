@@ -38,7 +38,8 @@ export const REJECTION_REASONS: Record<ApprovalDecisionRequestReason & string, s
 };
 
 // The Admin's sign-off (4 Dec 2026) adds two kinds, read by name until the API client is regenerated.
-const EVENT: Record<ReviewEvent["kind"] | "ADMIN_APPROVED" | "ADMIN_REJECTED" | "WEALTH_APPROVED" | "WEALTH_REJECTED",
+const EVENT: Record<ReviewEvent["kind"] | "ADMIN_APPROVED" | "ADMIN_REJECTED" | "WEALTH_APPROVED" | "WEALTH_REJECTED"
+  | "FORM_APPROVED" | "FORM_REJECTED",
   { label: string; tone: string }> = {
   SENT: { label: "Sent to Compliance", tone: "bg-primary-50 text-primary-700" },
   RESENT: { label: "Sent again", tone: "bg-primary-50 text-primary-700" },
@@ -52,6 +53,9 @@ const EVENT: Record<ReviewEvent["kind"] | "ADMIN_APPROVED" | "ADMIN_REJECTED" | 
   // One holder's wealth table decided on its own (8 Dec 2026).
   WEALTH_APPROVED: { label: "Approved", tone: "bg-emerald-50 text-emerald-700" },
   WEALTH_REJECTED: { label: "Rejected", tone: "bg-red-50 text-red-700" },
+  // One holder's risk questionnaire or self-certification decided on its own (11 Dec 2026).
+  FORM_APPROVED: { label: "Approved", tone: "bg-emerald-50 text-emerald-700" },
+  FORM_REJECTED: { label: "Rejected", tone: "bg-red-50 text-red-700" },
 };
 
 /** Everything a decision changes, read again: the documents, the wealth, the prospect, its history and the list. */
@@ -60,7 +64,9 @@ export function useAfterCompliance(prospectId: string) {
   return (next?: ApprovalDetail) => {
     if (next) {
       queryClient.setQueryData(getGetProspectDocumentsQueryKey(prospectId), next.documents);
-      queryClient.setQueryData(getGetProspectWealthQueryKey(prospectId), next.wealth);
+      // The reply doesn't say whether the reader fills the wealth sheet in: kept as the page had it (12 Dec 2026).
+      const had = queryClient.getQueryData<typeof next.wealth>(getGetProspectWealthQueryKey(prospectId));
+      queryClient.setQueryData(getGetProspectWealthQueryKey(prospectId), had ? { ...next.wealth, mayFill: had.mayFill } : next.wealth);
       queryClient.setQueryData(getGetProspectReviewHistoryQueryKey(prospectId), next.history);
     } else {
       void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
@@ -141,7 +147,7 @@ type DecisionDraft = {
 const SHOWN_WAITING = 5;
 
 /**
- * Compliance's decision on the whole: approve (on to the agreement), ask for documents and send it back, or reject.
+ * Compliance's decision on the whole: approve (on to the Admin's sign-off) or reject back to RM/Ops.
  * `onDecided` lets the KYC review queue's side panel (24 Nov 2026) read its list again and shut once it is decided.
  */
 export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
@@ -260,7 +266,7 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
     }
   }
 
-  // Each button follows the decision chosen: Approve for Approve and Attach, a reason for Reject.
+  // Each button follows the decision chosen: Approve for Record decision, a reason for Reject.
   const mayReject = Boolean(reason) && !approving && Boolean(comment.trim() || finalReason.trim());
   const readyToApprove = approving && mayApprove && Boolean(finalReason.trim());
   // Save Draft only when there is something to keep and it differs from what is saved (8 Dec 2026, the user: "maine kuch
@@ -375,8 +381,10 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
           </span>
           <Button id="decision-approve" disabled={busy || !readyToApprove} aria-describedby={mayApprove ? undefined : "decision-approve-why"}
             title={!approving ? "Choose Approve as the decision first" : mayApprove && !finalReason.trim() ? "Write the final reason first" : undefined}
-            onClick={() => void decide("APPROVE")}><Check aria-hidden="true" />Approve and Attach</Button>
-          <Button variant="secondary" disabled={busy || !maySave}
+            onClick={() => void decide("APPROVE")}>
+            {/* "Record decision", not "Approve and Attach" (13 Dec 2026, the user: "button ko rename krdo record deciosn"). */}
+            <Check aria-hidden="true" />Record decision</Button>
+          <Button variant="secondary" className="max-w-full whitespace-normal" disabled={busy || !maySave}
             title={maySave ? undefined : typedSomething ? "Nothing changed since the draft was saved" : "Write or choose something first"}
             onClick={() => void saveDraft()}>Add for Documentation – Save Draft</Button>
           {/* Rejecting needs the decision and something saying why (8 Dec 2026): greyed out until both are there. */}
@@ -482,6 +490,7 @@ export function ReviewHistory({ events: every, prospectId, holder, holders = [] 
                         <span><span className="font-semibold text-ink-soft">Wealth table</span>
                           {one.note && <span className="text-ink-soft"> · "{one.note}"</span>}</span>
                       )
+                      : (one.kind as string).startsWith("FORM_") && one.note ? <FormLine note={one.note} />
                       : one.note && <span className="text-ink-soft">{one.kind === "REJECTED" ? `"${one.note}"` : one.note}</span>}
                     {more.comment && <span className="mt-0.5 block text-xs text-ink-muted">Comments: {more.comment}</span>}
                     {(more.files ?? []).length > 0 && (
@@ -554,7 +563,8 @@ export function AdminSignOff({ prospectId, events }: { prospectId: string; event
             onChange={(event) => { setNote(event.target.value); if (errors.note) setErrors({}); }} />
         </Field>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      {/* At the right corner (13 Dec 2026, the user: "move approve and reject button to right corner"). */}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button disabled={busy} onClick={() => void decide(true)}>
           <Check aria-hidden="true" />Approve
         </Button>
@@ -662,4 +672,14 @@ function onHolderTab(every: ReviewEvent[], holder: TabHolder) {
   const first = every.filter((_, i) => whose[i] === "mine").map((one) => Date.parse(one.at)).reduce((x, y) => Math.min(x, y), Infinity);
   return every.filter((one, i) => whose[i] === "mine"
     || (whose[i] === "all" && (holder.primary === true || Date.parse(one.at) >= first)));
+}
+
+/** A form decided on its own (11 Dec 2026): the form's name, then the remark or reason the server wrote after it. */
+function FormLine({ note }: { note: string }) {
+  const at = note.indexOf(": ");
+  const title = (at < 0 ? note : note.slice(0, at)).replace(/\.$/, "");
+  return (
+    <span><span className="font-semibold text-ink-soft">{title}</span>
+      {at >= 0 && <span className="text-ink-soft"> · "{note.slice(at + 2)}"</span>}</span>
+  );
 }

@@ -4,11 +4,9 @@ import {
   useGetClientWorkspaceCard,
   useGetRecentClientWorkspaces,
   useListClientRequests,
-  useListModelChanges,
   useListProposalsAwaitingMyAnswer,
   useListAllocationChanges,
   useListRestores,
-  type ModelChangePage,
   type MovePlanQueue,
   type ProposalPage,
   type AllocationChangeQueue,
@@ -73,6 +71,9 @@ import { ScreenGate } from "./components/screen-gate";
 import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
 import { fullMoney, fullNumber } from "./lib/money";
+import { useWaitingAtCompliance } from "./pages/kyc/compliance-waiting";
+import { useProspectNewsCount } from "./pages/prospects/prospect-news";
+import { WaitingInMenu } from "./pages/kyc/kyc-news-marks";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
 // A null authority is a screen everyone signed in can reach, such as their own declarations.
@@ -219,8 +220,6 @@ function useWaitingOn(to: string) {
   });
   const proposals = useListProposalsAwaitingMyAnswer<ProposalPage, ApiError>({ page: 0, size: 1 },
     { query: { enabled: answersProposals, refetchOnWindowFocus: true } });
-  const modelChanges = useListModelChanges<ModelChangePage, ApiError>({ status: "PENDING", page: 0, size: 1 },
-    { query: { enabled: queue, refetchOnWindowFocus: true } });
   if (!queue) {
     return 0;
   }
@@ -229,11 +228,27 @@ function useWaitingOn(to: string) {
   return (restores.data?.waiting ?? []).length
     + (figures.data?.waiting ?? []).length
     + (clientRequests.data?.waiting ?? []).length
-    + (proposals.data?.totalItems ?? 0)
-    // Waiting on this reader, not visible to them: a bell that counts somebody else's work sends
-    // people to a queue with nothing in it for them.
-    + (modelChanges.data?.waitingOnYou ?? 0);
+    + (proposals.data?.totalItems ?? 0);
+  // Model switches are no longer counted: that queue is gone for now (13 Dec 2026, the user: "remove the model change
+  // request and flow for now").
 }
+
+/**
+ * How many clients and prospects wait on Compliance behind a menu entry (12 Dec 2026, a red dot "While anything waits";
+ * before, from 9 Dec, a count of what was new to the reader): the KYC review queue's, on the Compliance desk. Everything
+ * else answers nought.
+ */
+function useNewOn(to: string) {
+  const waiting = useWaitingAtCompliance(to === "/kyc");
+  const prospects = useProspectNewsCount();
+  if (to === "/kyc") return waiting;
+  // The prospects Compliance are waiting on the desk for, for an RM, Operations or the Admin (14 Dec 2026): the same red
+  // dot as on their rows, gone once the paper is uploaded.
+  if (to === PROSPECTS) return prospects;
+  return 0;
+}
+
+const PROSPECTS = "/prospective-clients";
 
 /** Yours rather than a desk's: owed once by the person, so only in the workspace they call home. */
 const MY_DECLARATIONS = "/my-declarations";
@@ -594,12 +609,18 @@ function NavEntry({
   const here = !holdOpen && (isHere(item, pathname, search)
     || (closed && item.below.some((under) => isHere(under, pathname, search))));
   const waiting = useWaitingOn(item.to);
+  const fresh = useNewOn(item.to);
+  // Prospective Clients sits under Client Management: its dot is drawn on its own line, and on the heading while the
+  // section is folded, so it is not hidden with it (14 Dec 2026).
+  const prospectNews = useProspectNewsCount();
+  const freshUnder = (to: string) => (to === PROSPECTS ? prospectNews : 0);
+  const freshBelow = item.below.reduce((sum, under) => sum + freshUnder(under.to), 0);
 
   if (rail) {
     return (
       <>
         <li>
-          <RailTip label={waiting > 0 ? `${item.label} · ${waiting}` : item.label} show>
+          <RailTip label={fresh > 0 ? `${item.label} · ${fresh} waiting` : waiting > 0 ? `${item.label} · ${waiting}` : item.label} show>
             <Link
               to={item.to}
               aria-label={item.label}
@@ -608,7 +629,10 @@ function NavEntry({
                 here ? HERE_CLASS : IDLE_CLASS)}
             >
               <Icon className="size-4.5" aria-hidden="true" />
-              {waiting > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary-600" aria-hidden="true" />}
+              {(waiting > 0 || fresh > 0) && (
+                <span className={cn("absolute top-1.5 right-1.5 size-2 rounded-full", fresh > 0 ? "bg-red-600" : "bg-primary-600")}
+                  aria-hidden="true" />
+              )}
             </Link>
           </RailTip>
         </li>
@@ -622,10 +646,13 @@ function NavEntry({
                   to={under.to}
                   aria-label={under.label}
                   aria-current={onIt ? "page" : undefined}
-                  className={cn("mx-auto grid size-10 place-items-center rounded-xl transition-colors", FOCUS_CLASS,
+                  className={cn("relative mx-auto grid size-10 place-items-center rounded-xl transition-colors", FOCUS_CLASS,
                     onIt ? HERE_CLASS : IDLE_CLASS)}
                 >
                   <UnderIcon className="size-4" aria-hidden="true" />
+                  {freshUnder(under.to) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-red-600" aria-hidden="true" />
+                  )}
                 </Link>
               </RailTip>
             </li>
@@ -656,6 +683,10 @@ function NavEntry({
             is a queue people stop looking at; the number is what makes somebody open it on the day there
             is something in it, and its absence is what lets them leave it alone on the days there is not. */}
         {waiting > 0 && <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums">{waiting}</span>}
+        {/* A red dot while anything in the KYC review queue waits on Compliance (12 Dec 2026), or a prospect has
+            something new (14 Dec 2026); on a folded section's heading for what is under it. */}
+        {fresh > 0 && <WaitingInMenu count={fresh} word={item.to === PROSPECTS ? "new" : "waiting"} />}
+        {fresh === 0 && closed && freshBelow > 0 && <WaitingInMenu count={freshBelow} word="new" />}
         {/* The arrow says whether the section is open; the entry itself opens and closes it. */}
         {closes && (
           <ChevronDown
@@ -677,7 +708,8 @@ function NavEntry({
                   className={cn(ENTRY_CLASS, FOCUS_CLASS, onIt ? HERE_CLASS : IDLE_CLASS)}
                 >
                   <UnderIcon className="size-4 shrink-0" aria-hidden="true" />
-                  {under.label}
+                  <span className="min-w-0 flex-1">{under.label}</span>
+                  {freshUnder(under.to) > 0 && <WaitingInMenu count={freshUnder(under.to)} word="new" />}
                 </Link>
               </li>
             );

@@ -2,6 +2,7 @@ import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import logo from "../../assets/brand/atom-prive-logo.png";
 import { countries, countryName } from "../../lib/countries";
 import { saveLockedPaper, type PaperOf } from "../../lib/download";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
@@ -127,7 +128,7 @@ const PAGES_AT_A_TIME = Math.floor(16_384 / (PAGE_HEIGHT * SCALE));
  * declaration (VI) and the leverage notice (VII), signed. The chosen answers are ticked and written on the paper's
  * lines. Laid out off screen, cut into A4 pages where the paper would turn over, and saved as pictures of those pages.
  */
-export function OnboardingPdf({ application, fileName, of, onDone, selfCertificationOnly = false }: {
+export function OnboardingPdf({ application, fileName, of, onDone, selfCertificationOnly = false, riskProfileOnly = null }: {
   application: FormApplication; fileName: string;
   /** Whose paper it is, which says what the saved PDF opens with (4 Dec 2026): it is locked before it is saved. */
   of: PaperOf;
@@ -135,6 +136,11 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
   onDone: (problem?: unknown) => void;
   /** Only the self-certification, as the prospect's Agreement tab downloads it (25 Nov 2026, local only). */
   selfCertificationOnly?: boolean;
+  /**
+   * Only this holder's Risk Profiling Questionnaire (12 Dec 2026), as the client file's Documents list downloads it, in
+   * the same look as the self-certification alone; an entity's is its one questionnaire.
+   */
+  riskProfileOnly?: number | null;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const flow = useRef<HTMLDivElement>(null);
@@ -151,6 +157,8 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (cancelled || !frame.current || !flow.current) return;
         const pages = paginate(flow.current);
+        // The self-certification carries the firm's logo at the top of every page (9 Dec 2026), as the agreement does.
+        const mark = selfCertificationOnly || riskProfileOnly !== null ? await picture(logo) : null;
         const pdf = new jsPDF({ unit: "mm", format: "a4" });
         const sheet = document.createElement("canvas");
         sheet.width = Math.round(PAGE_WIDTH * SCALE);
@@ -183,9 +191,11 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
             pdf.setFillColor(255, 255, 255);
             pdf.rect(0, 0, 210, 297, "F");
             pdf.addImage(sheet.toDataURL("image/jpeg", 0.88), "JPEG", 14, 14, 182, 267, undefined, "FAST");
+            if (mark) pdf.addImage(mark, "PNG", 14, 4.5, 32, (32 * mark.naturalHeight) / mark.naturalWidth);
             pdf.setFontSize(8);
             pdf.setTextColor(138, 148, 166);
-            pdf.text(selfCertificationOnly ? SELF_CERT_TITLE[entity ? "entity" : "individual"]
+            pdf.text(riskProfileOnly !== null ? "Risk Profiling Questionnaire"
+              : selfCertificationOnly ? SELF_CERT_TITLE[entity ? "entity" : "individual"]
               : entity ? ENTITY_DOCUMENT_TITLE : DOCUMENT_TITLE, 14, 288);
             pdf.text(`Page ${page + 1} of ${pages}`, 196, 288, { align: "right" });
           }
@@ -207,8 +217,10 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
 
   return createPortal(
     <div ref={frame} className="op-capture" aria-hidden="true">
-      <div ref={flow} className="op-doc">
-        {selfCertificationOnly ? (
+      <div ref={flow} className={selfCertificationOnly || riskProfileOnly !== null ? "op-doc op-brand" : "op-doc"}>
+        {riskProfileOnly !== null ? (
+          <SignedAt.Provider value={signedAt}><OneQuestionnaire application={application} index={riskProfileOnly} /></SignedAt.Provider>
+        ) : selfCertificationOnly ? (
           <SignedAt.Provider value={signedAt}><SelfCertificationPages application={application} /></SignedAt.Provider>
         ) : (
           <PaperDocument application={application} signedAt={signedAt} />
@@ -217,6 +229,28 @@ export function OnboardingPdf({ application, fileName, of, onDone, selfCertifica
     </div>,
     document.body,
   );
+}
+
+/** One holder's questionnaire alone (12 Dec 2026); an entity's carries its owners' names, as in the whole paper. */
+function OneQuestionnaire({ application, index }: { application: FormApplication; index: number }) {
+  if (application.clientType === "ENTITY") {
+    const owners = application.beneficialOwners.filter((owner) => owner.fullName?.trim());
+    const profile = application.riskProfiles[0];
+    return profile ? <Questionnaire profile={{ ...profile, filledInFor: application.entity.legalName }} number={null}
+      owners={owners.map((owner) => owner.fullName?.trim() ?? "")} /> : null;
+  }
+  const profile = application.riskProfiles[index];
+  return profile ? <Questionnaire profile={profile} number={null} /> : null;
+}
+
+/** A picture loaded, to be drawn onto the PDF's pages. */
+function picture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("The logo could not be loaded. Try again."));
+    image.src = url;
+  });
 }
 
 /**
@@ -393,10 +427,48 @@ export type CertEditing = { application: FormApplication; change: (edit: (draft:
 const CertEdit = createContext<CertEditing | null>(null);
 export const CertEditProvider = CertEdit.Provider;
 
+/**
+ * The fields the Investment Advisory Agreement fills (11 Dec 2026), by where the onboarding details keep them
+ * ("holders[0].dateOfBirth"): shown, not typed into, on the Self-Certification Form, so each is typed once, on the agreement.
+ */
+const CertAgreed = createContext<ReadonlySet<string>>(new Set());
+export const CertAgreedProvider = CertAgreed.Provider;
+
+/**
+ * Which piece of a self-certification is on screen (10 Dec 2026): the prospect's Self-Certification Form tab shows its
+ * form one step at a time, as the onboarding pop-up asks, every word of it kept. Unset, every piece is drawn (the
+ * Download document, the PDF).
+ */
+const CertStep = createContext<string | null>(null);
+export const CertStepProvider = CertStep.Provider;
+
+function Piece({ id, children }: { id: string; children: ReactNode }) {
+  const on = useContext(CertStep);
+  return on === null || on === id ? <>{children}</> : null;
+}
+
+/** The firm's signature on a self-certification (10 Dec 2026), each holder's form ("h0", "h1"…) or the entity's ("entity"). */
+export type FirmSignature = { signature: string; by: string; at: string };
+const FirmSigned = createContext<Record<string, FirmSignature>>({});
+export const FirmSignedProvider = FirmSigned.Provider;
+
+/** Under the form's own declaration: the Admin's signature for the firm, once given. */
+function FirmSignatureBlock({ form }: { form: string }) {
+  const signed = useContext(FirmSigned)[form];
+  if (!signed) return null;
+  return (
+    <div className="op-sig op-keep" style={{ marginTop: 10 }}>
+      <div><span>For the firm</span><V><img src={signed.signature} alt={`Signed by ${signed.by}`} style={{ height: 38 }} /></V></div>
+      <div><span>Print Name</span><V>{signed.by}</V></div>
+      <div><span>Date</span><V>{signed.at}</V></div>
+    </div>
+  );
+}
+
 type EditKind = "text" | "date" | "country" | "long";
 
 /** A line as written, or, while the self-certification is being typed into, a box holding what is on it. */
-function EV({ shown, value, write, kind = "text", label }: {
+function EV({ shown, value, write, kind = "text", label, at }: {
   /** What the paper shows: the country's name, the date as DD-MMM-YYYY. */
   shown: string | null | undefined;
   /** What is kept: the country's code, the date as YYYY-MM-DD. */
@@ -404,8 +476,14 @@ function EV({ shown, value, write, kind = "text", label }: {
   write?: (draft: FormApplication, value: string | null) => void;
   kind?: EditKind;
   label?: string;
+  /** Where the onboarding details keep it, for a field the agreement fills. */
+  at?: string;
 }) {
   const edit = useContext(CertEdit);
+  const agreed = useContext(CertAgreed);
+  if (edit && write && at && agreed.has(at)) {
+    return <span className="op-v op-agreed">{shown || " "}<span className="op-agreed-tag">From the agreement</span></span>;
+  }
   if (!edit || !write) {
     return kind === "long"
       ? <span className="op-v" style={{ whiteSpace: "pre-line", minHeight: 30 }}>{shown || " "}</span>
@@ -504,7 +582,9 @@ function ClientDetails({ holder, index, first, owner }: { holder: FormHolder; in
           <Row label="Full name"><WithHint value={name} hint="(as on passport)" /></Row>
           <Row label="Previous name(s)"><V>{details.previousNames}</V></Row>
           <Row label="Other name(s)"><WithHint value={details.otherNames} hint="(including any alias)" /></Row>
-          <Row label="Gender"><Options labels={genderLabels} chosen={details.gender} /></Row>
+          {/* The firm's paper has only Male and Female: for Other neither is ticked (14 Dec 2026, "Both boxes empty"). */}
+          <Row label="Gender"><Options labels={{ MALE: genderLabels.MALE, FEMALE: genderLabels.FEMALE }}
+            chosen={details.gender === "OTHER" ? null : details.gender} /></Row>
           <Row label="Date of Birth"><WithHint value={paperDate(holder.dateOfBirth)} hint="(DD-MMM-YYYY)" /></Row>
           <Row label="Place of Birth"><div className="op-two"><V>{details.placeOfBirth}</V><Labelled label="Country:" value={country(holder.countryOfBirth)} /></div></Row>
           <Row label="Marital status"><Options labels={maritalStatusLabels} chosen={details.maritalStatus} /></Row>
@@ -922,19 +1002,22 @@ function EntityDetails({ application }: { application: FormApplication }) {
 }
 
 /** The self-certification's own address lines: two lines, the city, the province, the postal code, the country. */
-function CertAddressRows({ heading, value, hint, at }: {
+function CertAddressRows({ heading, value, hint, at, path }: {
   heading: string;
   value: Address | null;
   hint?: string;
   /** Where the address is kept, for typing into it. */
   at?: (draft: FormApplication) => Address;
+  /** The same, as the agreement names it ("holders[0].residentialAddress"). */
+  path?: string;
 }) {
   const edit = useEditing();
   const shown = edit && at ? at(edit.application) : value;
   const line = (key: keyof Address, label: string) => (
     <Row label={label} right>
       <EV label={`${heading}: ${label}`} shown={key === "country" ? country(shown?.country) : shown?.[key]} value={shown?.[key] ?? null}
-        kind={key === "country" ? "country" : "text"} write={at && ((draft, next) => { at(draft)[key] = next; })} />
+        kind={key === "country" ? "country" : "text"} write={at && ((draft, next) => { at(draft)[key] = next; })}
+        at={path && `${path}.${key}`} />
     </Row>
   );
   return (
@@ -1052,7 +1135,8 @@ function CertOpening({ kind }: { kind: "individual" | "entity" }) {
   );
 }
 
-const GUIDE_TINT = { navy: "#eef2f8", teal: "#e9f2f1", indigo: "#eceef8", brown: "#f6efe8" };
+// The tints are the stylesheet's, so the self-certification in the logo's colours (9 Dec 2026) can turn them grey.
+const GUIDE_TINT = { navy: "var(--op-tint-navy)", teal: "var(--op-tint-teal)", indigo: "var(--op-tint-indigo)", brown: "var(--op-tint-brown)" };
 
 /** "…at this link." as the paper prints it, the word underlined. */
 function Linked({ text }: { text: string }) {
@@ -1068,8 +1152,9 @@ function Linked({ text }: { text: string }) {
 function CertGuide({ pages, definitions }: { pages: GuidePage[]; definitions: GlossTerm[] }) {
   return (
     <>
-      {pages.map((page) => (
-        <section key={page.title} className="op-break">
+      {pages.map((page, at) => (
+        <Piece key={`${page.title}-${at}`} id={`guide-${at}`}>
+        <section className="op-break">
           <h2 className="op-guide-title">{page.title}</h2>
           {page.tables.map((table) => (
             <table key={table.part} className="op-guide">
@@ -1087,7 +1172,9 @@ function CertGuide({ pages, definitions }: { pages: GuidePage[]; definitions: Gl
             </table>
           ))}
         </section>
+        </Piece>
       ))}
+      <Piece id="definitions">
       <section className="op-break">
         <h2 className="op-guide-title">Definitions</h2>
         <p className="op-t op-hint">{DEFINITIONS_INTRODUCTION}</p>
@@ -1115,6 +1202,7 @@ function CertGuide({ pages, definitions }: { pages: GuidePage[]; definitions: Gl
           ))}
         </table>
       </section>
+      </Piece>
     </>
   );
 }
@@ -1126,7 +1214,8 @@ function HolderCertification({ holder, index }: { holder: FormHolder; index: num
   const mine = (draft: FormApplication) => draft.holders[index]!;
   return (
     <section className="op-break">
-      <CertOpening kind="individual" />
+      <Piece id={`h${index}-opening`}><CertOpening kind="individual" /></Piece>
+      <Piece id={`h${index}-part1`}>
       <h2 className="op-guide-title op-break">{SELF_CERT_HOLDER_HEADING}</h2>
       <p className="op-t op-hint">{SELF_CERT_REFER.individual}</p>
       <div className="op-sec" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
@@ -1138,19 +1227,27 @@ function HolderCertification({ holder, index }: { holder: FormHolder; index: num
           <Row label="First or Given Name" right><EV label="First or Given Name" shown={holder.forenames} write={(draft, next) => { mine(draft).forenames = next; }} /></Row>
           <Row label="Middle Name(s)" right><EV label="Middle Name(s)" shown={details.middleNames} write={(draft, next) => { mine(draft).details.middleNames = next; }} /></Row>
           <Row label={<b>B) Date of Birth</b>}>
-            <div className="op-fl"><EV label="Date of Birth" kind="date" shown={paperDate(holder.dateOfBirth)} value={holder.dateOfBirth}
+            <div className="op-fl"><EV label="Date of Birth" kind="date" shown={paperDate(holder.dateOfBirth)} value={holder.dateOfBirth} at={`holders[${index}].dateOfBirth`}
               write={(draft, next) => { mine(draft).dateOfBirth = next; }} /><span className="op-hint">(DD-MMM-YYYY)</span></div>
           </Row>
           <Row label={<b>C) Place of Birth</b>}> </Row>
-          <Row label="Town or City of Birth" right><EV label="Town or City of Birth" shown={details.placeOfBirth} write={(draft, next) => { mine(draft).details.placeOfBirth = next; }} /></Row>
+          <Row label="Town or City of Birth" right><EV label="Town or City of Birth" shown={details.placeOfBirth} at={`holders[${index}].details.placeOfBirth`} write={(draft, next) => { mine(draft).details.placeOfBirth = next; }} /></Row>
           <Row label="Country/Jurisdiction of Birth" right><EV label="Country/Jurisdiction of Birth" kind="country" shown={country(holder.countryOfBirth)} value={holder.countryOfBirth}
-            write={(draft, next) => { mine(draft).countryOfBirth = next; }} /></Row>
-          <CertAddressRows heading="D) Current Residence Address" value={holder.residentialAddress} at={(draft) => mine(draft).residentialAddress} />
-          <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)" at={(draft) => mine(draft).mailingAddress} />
+            at={`holders[${index}].countryOfBirth`} write={(draft, next) => { mine(draft).countryOfBirth = next; }} /></Row>
+          <CertAddressRows heading="D) Current Residence Address" value={holder.residentialAddress} at={(draft) => mine(draft).residentialAddress}
+            path={`holders[${index}].residentialAddress`} />
+          <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)" at={(draft) => mine(draft).mailingAddress}
+            path={`holders[${index}].mailingAddress`} />
         </tbody>
       </table>
-      <CertTax who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} at={(draft) => mine(draft).details} />
-      <CertDeclaration part="Part 3  Declaration and Signature" kind="individual" name={holder.fullName?.trim() ?? ""} />
+      </Piece>
+      <Piece id={`h${index}-part2`}>
+        <CertTax who="Account Holder" rows={details.taxResidences} explanation={details.noTinExplanation} at={(draft) => mine(draft).details} />
+      </Piece>
+      <Piece id={`h${index}-part3`}>
+        <CertDeclaration part="Part 3  Declaration and Signature" kind="individual" name={holder.fullName?.trim() ?? ""} />
+        <FirmSignatureBlock form={`h${index}`} />
+      </Piece>
     </section>
   );
 }
@@ -1188,45 +1285,49 @@ function EntityCertification({ application }: { application: FormApplication }) 
   return (
     <>
       <section className="op-break">
-        <CertOpening kind="entity" />
+        <Piece id="e-opening"><CertOpening kind="entity" /></Piece>
+        <Piece id="e-part1">
         <h2 className="op-guide-title op-break">{SELF_CERT_HOLDER_HEADING}</h2>
         <p className="op-t op-hint">{SELF_CERT_REFER.entity}</p>
         <div className="op-sec" style={{ background: "var(--op-navy)" }}>Part 1 &nbsp;Identification of Account Holder</div>
         <table className="op-form">
           <tbody>
             <Row label={<b>A) Name of the Company/Legal Entity/Corporate Structure</b>}> </Row>
-            <Row label="Registered Name" right><EV label="Registered Name" shown={entity.legalName} write={(draft, next) => { draft.entity.legalName = next; }} /></Row>
+            <Row label="Registered Name" right><EV label="Registered Name" shown={entity.legalName} at="entity.legalName" write={(draft, next) => { draft.entity.legalName = next; }} /></Row>
             <Row label="Legal Form (Corporate-Private/Corporate-Listed/Trust)" right>
-              <EV label="Legal Form" shown={company.form} write={(draft, next) => { draft.entity.company.form = next; }} />
+              <EV label="Legal Form" shown={company.form} at="entity.company.form" write={(draft, next) => { draft.entity.company.form = next; }} />
             </Row>
-            <Row label="Other Trading Name(s)" right><EV label="Other Trading Name(s)" shown={company.tradingNames} write={(draft, next) => { draft.entity.company.tradingNames = next; }} /></Row>
+            <Row label="Other Trading Name(s)" right><EV label="Other Trading Name(s)" shown={company.tradingNames} at="entity.company.tradingNames" write={(draft, next) => { draft.entity.company.tradingNames = next; }} /></Row>
             <Row label={<b>B) Date of Incorporation</b>}>
-              <div className="op-fl"><EV label="Date of Incorporation" kind="date" shown={paperDate(entity.dateOfIncorporation)} value={entity.dateOfIncorporation}
+              <div className="op-fl"><EV label="Date of Incorporation" kind="date" shown={paperDate(entity.dateOfIncorporation)} value={entity.dateOfIncorporation} at="entity.dateOfIncorporation"
                 write={(draft, next) => { draft.entity.dateOfIncorporation = next; }} /><span className="op-hint">(DD-MMM-YYYY)</span></div>
             </Row>
             <Row label={<b>C) Place of Incorporation</b>}>
               <div className="op-fl"><span className="op-hint">Country/Jurisdiction:</span><EV label="Place of Incorporation" kind="country"
-                shown={country(entity.countryOfIncorporation)} value={entity.countryOfIncorporation}
+                shown={country(entity.countryOfIncorporation)} value={entity.countryOfIncorporation} at="entity.countryOfIncorporation"
                 write={(draft, next) => { draft.entity.countryOfIncorporation = next; }} /></div>
             </Row>
-            <CertAddressRows heading="D) Registered Address" value={entity.registeredAddress} at={(draft) => draft.entity.registeredAddress} />
+            <CertAddressRows heading="D) Registered Address" value={entity.registeredAddress} at={(draft) => draft.entity.registeredAddress}
+              path="entity.registeredAddress" />
             <CertAddressRows heading="E) Mailing Address" value={mailing} hint="(complete only if different from Section D)"
-              at={(draft) => draft.entity.company.mailingAddress} />
+              at={(draft) => draft.entity.company.mailingAddress} path="entity.company.mailingAddress" />
             <Row label={<b>F) Contact Details</b>}> </Row>
-            <Row label="Telephone" right><EV label="Telephone" shown={company.phone} write={(draft, next) => { draft.entity.company.phone = next; }} /></Row>
-            <Row label="Fax" right><EV label="Fax" shown={company.fax} write={(draft, next) => { draft.entity.company.fax = next; }} /></Row>
-            <Row label="Email" right><EV label="Email" shown={company.email} write={(draft, next) => { draft.entity.company.email = next; }} /></Row>
-            <Row label="Website" right><EV label="Website" shown={company.website} write={(draft, next) => { draft.entity.company.website = next; }} /></Row>
+            <Row label="Telephone" right><EV label="Telephone" shown={company.phone} at="entity.company.phone" write={(draft, next) => { draft.entity.company.phone = next; }} /></Row>
+            <Row label="Fax" right><EV label="Fax" shown={company.fax} at="entity.company.fax" write={(draft, next) => { draft.entity.company.fax = next; }} /></Row>
+            <Row label="Email" right><EV label="Email" shown={company.email} at="entity.company.email" write={(draft, next) => { draft.entity.company.email = next; }} /></Row>
+            <Row label="Website" right><EV label="Website" shown={company.website} at="entity.company.website" write={(draft, next) => { draft.entity.company.website = next; }} /></Row>
             <Row label={<b>G) Place of Operations</b>}>
               <div className="op-fl"><span className="op-hint">Country/Jurisdiction:</span><EV label="Place of Operations" kind="country"
                 shown={country(form.placeOfOperations)} value={form.placeOfOperations}
                 write={(draft, next) => { cert(draft).placeOfOperations = next; }} /></div>
             </Row>
-            <Row label={<b>H) Company Registration Number</b>}><EV label="Company Registration Number" shown={entity.registrationNumber}
+            <Row label={<b>H) Company Registration Number</b>}><EV label="Company Registration Number" shown={entity.registrationNumber} at="entity.registrationNumber"
               write={(draft, next) => { draft.entity.registrationNumber = next; }} /></Row>
           </tbody>
         </table>
-        <CertTax who="Account Holder" rows={form.taxResidences} explanation={form.noTinExplanation} at={cert} />
+        </Piece>
+        <Piece id="e-part2"><CertTax who="Account Holder" rows={form.taxResidences} explanation={form.noTinExplanation} at={cert} /></Piece>
+        <Piece id="e-part3">
         <div className="op-sec op-break" style={{ background: "var(--op-indigo)" }}>Part 3 &nbsp;Entity Classification</div>
         <p className="op-t">Please tick the appropriate box to declare the Company/Legal Entity/Corporate Structure's CRS Classification. Please refer to the Definitions section for more details.</p>
         <h3 className="op-stmt">Financial Institution (FI)</h3>
@@ -1264,7 +1365,11 @@ function EntityCertification({ application }: { application: FormApplication }) 
             );
           })}
         </div>
-        <CertDeclaration part="Part 4  Declaration and Signature" kind="entity" name="" />
+        </Piece>
+        <Piece id="e-part4">
+          <CertDeclaration part="Part 4  Declaration and Signature" kind="entity" name="" />
+          <FirmSignatureBlock form="entity" />
+        </Piece>
       </section>
       {named.map((place, at) => {
         const person = form.controllingPersons[place]!;
@@ -1281,6 +1386,7 @@ function EntityCertification({ application }: { application: FormApplication }) 
         );
         return (
           <section key={place} className="op-break">
+            <Piece id={`c${place}-part1`}>
             {/* The person's name is on the Print Name line under Part 4, where the paper has it. */}
             <div className="op-hero">
               <div className="op-kicker">ANNEX {at + 1} OF {named.length}</div>
@@ -1311,7 +1417,11 @@ function EntityCertification({ application }: { application: FormApplication }) 
                   hint="(complete only if different from Section D)" at={(draft) => theirs(draft).mailingAddress} />
               </tbody>
             </table>
-            <CertTax who="Controlling Person" rows={person.taxResidences} explanation={person.noTinExplanation} at={theirs} />
+            </Piece>
+            <Piece id={`c${place}-part2`}>
+              <CertTax who="Controlling Person" rows={person.taxResidences} explanation={person.noTinExplanation} at={theirs} />
+            </Piece>
+            <Piece id={`c${place}-part3`}>
             <div className="op-sec op-break" style={{ background: "var(--op-indigo)" }}>Part 3 &nbsp;Type of Controlling Person</div>
             <p className="op-t">{CONTROLLER_TYPE_ASK}</p>
             {controllerTypeGroups.map((group) => {
@@ -1330,7 +1440,10 @@ function EntityCertification({ application }: { application: FormApplication }) 
                 </div>
               );
             })}
-            <CertDeclaration part="Part 4  Declaration and Signature of Controlling Person" kind="controller" name={person.fullName?.trim() ?? ""} />
+            </Piece>
+            <Piece id={`c${place}-part4`}>
+              <CertDeclaration part="Part 4  Declaration and Signature of Controlling Person" kind="controller" name={person.fullName?.trim() ?? ""} />
+            </Piece>
           </section>
         );
       })}

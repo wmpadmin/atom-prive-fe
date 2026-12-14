@@ -1,14 +1,18 @@
 import { uploadKycDocument, type HolderPapers, type PaperLine, type UploadKycDocumentKind } from "@atomprive/api-client/backoffice";
-import { Alert, Button, Dialog, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { Alert, Button, Dialog, RequiredMark, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { FolderUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { matchFolder, shortRow } from "./folder-match";
 
-/** Whether a row still takes a file: one that takes several always does; one that takes one, until a copy counts. */
+/**
+ * Whether a row still takes a file: one that takes several does until a copy is approved (10 Dec 2026); one that takes
+ * one, until a copy counts.
+ */
 function takesAFile(paper: PaperLine) {
-  return paper.uploads && (paper.multipleFiles || !paper.files.some((file) => file.reviewState !== "REJECTED"));
+  return paper.uploads && !paper.files.some((file) => file.reviewState === "APPROVED")
+    && (paper.multipleFiles || !paper.files.some((file) => file.reviewState !== "REJECTED"));
 }
 
 /**
@@ -81,7 +85,7 @@ function FolderCheck({ holder, rows, sectionTitle, sectionTitleOf, folder, files
     const other = one.row ? undefined : elsewhere.get(one.file);
     return {
       ...one,
-      leftOut: one.leftOut ?? (other ? `Belongs to ${sectionTitleOf(other.section)}` : null),
+      leftOut: one.leftOut ?? (other ? `Belongs to ${sectionTitleOf(other.ownSection ?? other.section)}` : null),
       at,
       to: one.row?.title ?? LEAVE_OUT,
       matched: one.row !== null,
@@ -186,9 +190,15 @@ function FolderCheck({ holder, rows, sectionTitle, sectionTitleOf, folder, files
                       )}
                     </td>
                     <td className="px-2 py-2">
-                      {row?.expiryRequired && (
-                        <TextInput type="date" min={today} aria-label={`Expiry of ${one.file.name}`} className="h-9 w-full"
-                          value={one.expiresOn} onChange={(event) => set(one.at, { expiresOn: event.target.value })} />
+                      {/* A date for every file going to a row, as Upload one by one asks (14 Dec 2026, the user: "when we
+                          upload the folder directly why is it not asking for all?"); needed only where the row says so. */}
+                      {row && one.leftOut === null && (
+                        <span className="flex items-center">
+                          <TextInput type="date" min={today} aria-label={`Expiry of ${one.file.name}`} className="h-9 w-full"
+                            required={row.expiryRequired}
+                            value={one.expiresOn} onChange={(event) => set(one.at, { expiresOn: event.target.value })} />
+                          {row.expiryRequired && <RequiredMark />}
+                        </span>
                       )}
                     </td>
                     <td className="truncate px-2 py-2 text-xs font-semibold" title={failed[one.at] ?? one.leftOut ?? undefined}>

@@ -98,7 +98,6 @@ export function stepOfDueDiligenceIndividualField(field: string): string {
   if (field.startsWith("classification")) return "classification";
   if (field.startsWith("suitability") || field.startsWith("screening")) return "suitability";
   if (field.startsWith("wealth")) return "wealth";
-  if (field.startsWith("risk")) return "risk";
   if (field.startsWith("review")) return "compliance";
   return "customer";
 }
@@ -109,6 +108,5 @@ export const dueDiligenceIndividualDescriptions: Record<string, string> = {
   classification: "Client classification, and the evidence of documents obtained for Assessment as Professional Client.",
   suitability: "SUITABILITY ASSESSMENT, and SCREENING.",
   wealth: "",
-  risk: "(To be completed by the RM from the AML Risk Rating Matrix sheet)",
   compliance: "(TO BE COMPLETED BY THE MLRO)",
 };

@@ -13,6 +13,7 @@ interface CountrySelectProps {
   disabled?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  "aria-label"?: string;
 }
 
 /** Every country, with the ones the firm has offices in listed first. */
@@ -80,6 +81,7 @@ export function CountriesPicker({ id, value, onChange, ...aria }: CountriesPicke
               <button
                 type="button"
                 aria-label={`Remove ${countryName(code)}`}
+                data-override=""
                 onClick={() => onChange(value.filter((chosen) => chosen !== code))}
                 className="grid size-5 place-items-center rounded-full hover:bg-primary-100"
               >

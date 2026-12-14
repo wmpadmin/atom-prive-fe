@@ -355,7 +355,17 @@ export function withoutEmptyPages(root: HTMLElement) {
 }
 
 /**
- * The navy title boxes (the agreement's title, each Schedule's heading) as Word draws them (27 Nov 2026). Each is two
+ * The cover page taken off the screen (12 Dec 2026, the user: "yeh page hta do but jab hum download krre tab aa jaye";
+ * the View on Documents too: "Remove it there too"). It is the file's first page, the logo and the title band with
+ * nothing to fill in; a first page that holds a field stays. Download Word fills the firm's own file, so it keeps it.
+ */
+export function withoutCover(root: HTMLElement) {
+  const cover = root.querySelector<HTMLElement>("section.docx");
+  if (cover && !cover.querySelector(".agreement-field, .agreement-box")) cover.remove();
+}
+
+/**
+ * The title boxes (the agreement's title, each Schedule's heading; black since 9 Dec 2026) as Word draws them. Each is two
  * or three paragraphs that share one border and one fill, and Word draws a run of such paragraphs as a single box,
  * with the border's own space (6pt above and below, 8pt either side) inside it. The viewer drew each paragraph as a
  * strip of its own, with white gaps between them and no room around the words, and left out the letter spacing of
@@ -436,14 +446,28 @@ export function editable(root: HTMLElement, start: AgreementValues, kept: Agreem
   return hits.length;
 }
 
-/** The firm's own file with what was typed and ticked written into its fields: it opens in Word filled in. */
+/**
+ * What a box left empty reads in the downloaded file (12 Dec 2026, the user: "agar kuch type nhi hua toh ____ …";
+ * chose "A line ________"): a line to write on, in plain black, never Word's grey "Click or tap here to enter text.".
+ */
+export const EMPTY_LINE = "________";
+
+const blankText = (element: Element) => texts(element).every((t) => (t.textContent ?? "").trim() === "");
+const typedText = (value: AgreementValues[string] | undefined) => (typeof value === "string" && value.trim() !== "" ? value : null);
+
+/**
+ * The firm's own file with what was typed and ticked written into its fields: it opens in Word filled in. A box nothing
+ * was typed into, still showing Word's hint or empty, gets a line (12 Dec 2026); one holding the file's own words keeps them.
+ */
 export async function filled(file: Blob, values: AgreementValues): Promise<Blob> {
   const zip = await JSZip.loadAsync(file);
   const doc = await documentXml(zip);
   innermost(doc).forEach((sdt, at) => {
-    const value = values[`t${at}`];
-    if (typeof value !== "string" || value === "") return;
-    texts(sdt.getElementsByTagName("w:sdtContent")[0]!).forEach((t, n) => {
+    const content = sdt.getElementsByTagName("w:sdtContent")[0]!;
+    const hint = sdt.getElementsByTagName("w:showingPlcHdr").length > 0;
+    const value = typedText(values[`t${at}`]) ?? (hint || blankText(content) ? EMPTY_LINE : null);
+    if (value === null) return;
+    texts(content).forEach((t, n) => {
       t.textContent = n === 0 ? value : "";
       if (n === 0) t.setAttribute("xml:space", "preserve");
     });
@@ -462,10 +486,8 @@ export async function filled(file: Blob, values: AgreementValues): Promise<Blob>
   // A Word form text box: what was typed goes in as its result, between its separate and end marks.
   const all = [...doc.getElementsByTagName("*")];
   formFields(doc, "w:textInput").forEach((field, at) => {
-    const value = values[`f${at}`];
-    if (typeof value !== "string" || value === "") return;
     let separated = false;
-    let first = true;
+    const shown: Element[] = [];
     for (let index = all.indexOf(field) + 1; index < all.length; index++) {
       const element = all[index]!;
       if (element.tagName === "w:fldChar") {
@@ -473,11 +495,17 @@ export async function filled(file: Blob, values: AgreementValues): Promise<Blob>
         if (kind === "separate") separated = true;
         if (kind === "end") break;
       } else if (separated && element.tagName === "w:t") {
-        element.textContent = first ? value : "";
-        if (first) element.setAttribute("xml:space", "preserve");
-        first = false;
+        shown.push(element);
       }
     }
+    // Word's empty form box is a few wide spaces: left empty, it gets the line too (12 Dec 2026).
+    const empty = shown.every((t) => (t.textContent ?? "").trim() === "");
+    const value = typedText(values[`f${at}`]) ?? (empty ? EMPTY_LINE : null);
+    if (value === null) return;
+    shown.forEach((t, n) => {
+      t.textContent = n === 0 ? value : "";
+      if (n === 0) t.setAttribute("xml:space", "preserve");
+    });
   });
   zip.file("word/document.xml", new XMLSerializer().serializeToString(doc));
   return zip.generateAsync({ type: "blob", compression: "DEFLATE" });

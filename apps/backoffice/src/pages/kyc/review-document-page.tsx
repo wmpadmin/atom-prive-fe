@@ -22,6 +22,7 @@ import { hasAuthority } from "../../lib/permissions";
 import { DocumentReader } from "./document-reader";
 import { fileMark, pageCount, reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { DecidedBy } from "./kyc-who";
+import { useMarkKycOpened } from "./kyc-news";
 
 const MOST_CHARACTERS = 500;
 
@@ -39,9 +40,15 @@ export function ReviewDocumentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useStaffUser();
+  // A paper of this client's opened: their KYC is opened too, so nothing of theirs is new to this reader (9 Dec 2026).
+  useMarkKycOpened(customerId);
+  // Opened from the client's own file (All clients or Assigned customers): read there, decided in the queues.
+  const from = search.get("from");
+  const fromClientFile = from === "clients" || from === "my-clients";
   // Deciding on a paper is Compliance's. A relationship manager opens the same file to put papers on it, and sees
-  // what has been decided, but is not offered the decision.
-  const decides = hasAuthority(me, "APPROVE_ONBOARDING:CHANGE");
+  // what has been decided, but is not offered the decision; nor is anybody reading it from the client's file,
+  // the Admin included (13 Dec 2026).
+  const decides = hasAuthority(me, "APPROVE_ONBOARDING:CHANGE") && !fromClientFile;
 
   const file = useGetClientKycFile<ClientKycFile, ApiError>(customerId, {
     query: { enabled: Boolean(customerId) },
@@ -59,7 +66,9 @@ export function ReviewDocumentPage() {
   const reasonError = tried && reason.trim().length === 0 ? "Enter a reason." : undefined;
 
   const paper = file.data?.documents.find((one) => one.id === documentId);
-  const backTo = `/kyc/${customerId}${search.get("from") ? `?from=${search.get("from")}` : ""}`;
+  const backTo = fromClientFile
+    ? `/${from}/${customerId}`
+    : `/kyc/${customerId}${from ? `?from=${from}` : ""}`;
 
   function done() {
     void queryClient.invalidateQueries({ queryKey: getGetClientKycFileQueryKey(customerId) });

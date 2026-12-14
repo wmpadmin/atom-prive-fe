@@ -1,12 +1,11 @@
 import { Button, Dialog, cn } from "@atomprive/ui";
 import { CircleCheck } from "lucide-react";
 import { OPEN_STEPS, type OpenStep } from "./next-step-for";
+import { STEP_AT } from "./prospect-progress";
 
 /** How the prospect was just saved: added, or kept as a draft. */
 export type JustSaved = "ADDED" | "DRAFT";
 
-// No meeting step (8 Dec 2026): meetings were taken off on 25 Nov 2026.
-const STEPS = ["Added", "Documents", "Agreement", "Client"];
 
 /**
  * The next step, said once right after a prospect is added or saved as a draft (4 Dec 2026, mockup approved): its main
@@ -20,7 +19,9 @@ export function JustSavedDialog({ name, saved, mayChange, onNext, onClose }: {
   onClose: () => void;
 }) {
   const draft = saved === "DRAFT";
-  const at = draft ? 0 : 1;
+  // The same line as on opening (12 Dec 2026): a draft goes to World-Check once completed; one added starts on Onboard
+  // details.
+  const at = draft ? STEP_AT.worldCheck : STEP_AT.onboard;
   return (
     <Dialog open onClose={onClose} title={draft ? `${name} saved as draft` : `${name} added`}>
       <div className="space-y-5">
@@ -28,9 +29,9 @@ export function JustSavedDialog({ name, saved, mayChange, onNext, onClose }: {
           <p className="flex items-center gap-2 text-2xs font-semibold tracking-wider text-ink-muted uppercase">
             <CircleCheck aria-hidden="true" className="size-4 text-emerald-600" />Next step
           </p>
-          <p className="mt-1 text-base font-semibold">{draft ? "Complete their details" : "Upload the documents and send them to Compliance"}</p>
+          <p className="mt-1 text-base font-semibold">{draft ? "Complete their details" : "Fill in the onboard details"}</p>
           <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            {STEPS.map((step, i) => (
+            {OPEN_STEPS.map((step, i) => (
               <li key={step} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className={cn("size-2.5 rounded-full",
                   i < at ? "bg-emerald-600" : i === at ? "bg-primary-600 ring-3 ring-primary-100" : "bg-slate-300")} />
@@ -41,7 +42,7 @@ export function JustSavedDialog({ name, saved, mayChange, onNext, onClose }: {
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Later</Button>
-          {mayChange && <Button onClick={onNext}>{draft ? "Complete details" : "Open Documents"}</Button>}
+          {mayChange && <Button onClick={onNext}>{draft ? "Complete details" : "Open Onboard details"}</Button>}
         </div>
       </div>
     </Dialog>

@@ -51,7 +51,7 @@ import { KindChart, useCardChart } from "../layout/chart-kinds";
 import { ClientsInKyc, NoListYet, OwnDeclarationList, type LineLink } from "../dashboard/role-dashboard-lists";
 
 /**
- * Compliance's dashboard: the firm's KYC and AML across the whole book, what is waiting on Compliance, what is
+ * Compliance's dashboard: the firm's KYC across the whole book, what is waiting on Compliance, what is
  * about to lapse, and the staff side — declarations and the audit trail. One dashboard with Customize view to
  * move, size and hide cards, the same as the Admin's; every figure opens the screen it was counted from.
  */
@@ -63,11 +63,10 @@ const PERIODS = [
   { days: 365, label: "Last 12 months" },
 ];
 
-type CardId = "kyc" | "aml" | "queue" | "expiring" | "trail" | "sign-off" | "expired" | "mine" | "assistant";
+type CardId = "kyc" | "queue" | "expiring" | "trail" | "sign-off" | "expired" | "mine" | "assistant";
 
 const CARD: Record<CardId, CardMeta> = {
   kyc: { title: "KYC overview", area: "main", charts: ["donut", "horizontal-bar", "table"] },
-  aml: { title: "AML risk overview", area: "main", charts: ["donut", "horizontal-bar", "table"] },
   queue: { title: "Review queue", area: "main", charts: ["table", "horizontal-bar", "donut"] },
   expiring: { title: "Expiring documents", area: "main", charts: ["bar", "horizontal-bar", "donut", "table"] },
   trail: { title: "Declarations & audit", area: "main", charts: ["table", "horizontal-bar", "donut"] },
@@ -80,21 +79,20 @@ const CARD: Record<CardId, CardMeta> = {
 
 /** What the dashboard opens on: the four that matter most, chosen 13 Nov 2026; the rest wait in Add cards. A layout someone saved is kept. */
 // What the dashboard showed when the portal was set up: what a new person sees, and what Reset to default view brings back.
-const DEFAULT_CARDS: CardId[] = ["kyc", "aml", "queue", "expiring", "trail", "assistant"];
+const DEFAULT_CARDS: CardId[] = ["kyc", "queue", "expiring", "trail", "assistant"];
 
 /** Which screen each counted line is worked from. A line whose screen the reader's menu lacks has no link. */
 const WORKED_FROM: Record<string, string> = {
-  "kyc-review": "/kyc-documents",
-  "aml-rescore": "/aml-risk",
+  // What waits is worked from the queue, and what was decided is on KYC document review (12 Dec 2026).
+  "kyc-review": "/kyc",
   "staff-declarations": "/staff-declarations",
-  "re-uploads": "/kyc-documents",
+  "re-uploads": "/kyc-documents?tab=clients&decision=RE_UPLOAD",
   "audit-events": "/audit-log",
   "access-requests": "/family-access-trail",
 };
 
 const ICON_FOR: Record<string, LucideIcon> = {
   "kyc-review": FileSearch,
-  "aml-rescore": ShieldCheck,
   "staff-declarations": UserCog,
   "re-uploads": Upload,
   "audit-events": History,
@@ -106,11 +104,7 @@ const ASK = [
   "Which clients' KYC has expired?",
   "Which KYC documents are waiting for review?",
   "How do I approve a KYC document?",
-  "How do I record a client's AML rating?",
 ];
-
-/** The colour a band is drawn in, from what it obliges rather than what the firm called it. */
-const DILIGENCE_COLOUR: Record<string, string> = { SIMPLIFIED: "#16a34a", STANDARD: "#f59e0b", ENHANCED: "#dc2626" };
 
 export function ComplianceDashboard() {
   const user = useStaffUser();
@@ -156,26 +150,6 @@ export function ComplianceDashboard() {
       ))}</>,
     } });
   };
-  const amlRows = data ? [
-    ...data.aml.bands.map((one) => ({ name: one.name, value: one.clients, share: one.percent as number | undefined, diligence: one.dueDiligence as string | undefined })),
-    { name: "Never scored", value: data.aml.neverScored, share: undefined, diligence: undefined },
-  ] : [];
-  const openAml = (at: number) => {
-    const row = amlRows[at];
-    if (!data || !row) return;
-    panel?.({ name: row.name, figure: {
-      label: "AML risk overview",
-      value: String(row.value),
-      note: row.diligence ? `Clients whose standing AML rating is in this band; ${row.diligence.toLowerCase()} due diligence.` : "Active clients with no AML rating on file.",
-      facts: [
-        ...(row.share !== undefined ? [{ label: "Share", value: `${row.share}%` }] : []),
-        { label: "Clients", value: String(data.aml.clients) },
-        { label: "Reassessments due", value: String(data.aml.reassessmentsDue) },
-      ],
-      link: goTo("/aml-risk") ? { to: "/aml-risk", label: "Open AML risk" } : undefined,
-      more: <NoListYet what={row.diligence ? `clients in this band` : "clients never rated"} />,
-    } });
-  };
   const expiringFacts = data ? [
     { label: "0–30 days", value: String(data.expiring.within30) },
     { label: "31–60 days", value: String(data.expiring.within60) },
@@ -207,26 +181,6 @@ export function ComplianceDashboard() {
               { label: "Total clients", value: data.kyc.clients, to: goTo("/clients") },
               { label: "KYC approved", value: data.kyc.approved, onClick: panel ? () => openKyc(0) : undefined },
               { label: "Needs action", value: data.kyc.needsAction, danger: data.kyc.needsAction > 0, to: goTo("/kyc") },
-            ]} />
-          </div>
-        ) : <Loading />}
-      </Panel>
-    ),
-    aml: (
-      <Panel icon={ShieldCheck} title="AML risk overview" to={goTo("/aml-risk")}>
-        {data ? (
-          <div className="space-y-4">
-            <Breakdown centre={String(data.aml.clients)} centreLabel="Clients" onPick={panel ? openAml : undefined}
-              rows={[
-                ...data.aml.bands.map((one) => ({ name: one.name, value: one.clients, share: one.percent,
-                  colour: DILIGENCE_COLOUR[one.dueDiligence] })),
-                { name: "Never scored", value: data.aml.neverScored, colour: "#cbd5e1" },
-              ]} />
-            <Strip figures={[
-              { label: "Reassessments due", value: data.aml.reassessmentsDue, danger: data.aml.reassessmentsDue > 0,
-                to: goTo("/aml-risk") },
-              { label: "High risk", value: data.aml.highRisk, to: goTo("/aml-risk") },
-              { label: "Never scored", value: data.aml.neverScored, danger: data.aml.neverScored > 0, to: goTo("/aml-risk") },
             ]} />
           </div>
         ) : <Loading />}
@@ -277,7 +231,7 @@ export function ComplianceDashboard() {
           </span>
           <div>
             <h1 className="text-[1.625rem] leading-tight font-bold">Compliance dashboard</h1>
-            <p className="text-sm text-ink-muted">KYC review, AML monitoring, expiring papers and staff declarations.</p>
+            <p className="text-sm text-ink-muted">KYC review, expiring papers and staff declarations.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -297,9 +251,6 @@ export function ComplianceDashboard() {
           { name: "Not started", value: data.kyc.notStarted },
         ], (value: number) => String(Math.round(value)), ["donut", "horizontal-bar", "bar", "table"]),
         "kyc.compliant": singleFigure("KYC compliant", "KYC", data.kyc.compliantPercent, (value) => `${Math.round(value)}%`, { gauge: true, max: 100 }),
-        "aml.bands": sharesFigure("Clients by AML risk band", "AML", [
-          ...data.aml.bands.map((one) => ({ name: one.name, value: one.clients })), { name: "Never scored", value: data.aml.neverScored },
-        ], (value: number) => String(Math.round(value)), ["donut", "horizontal-bar", "bar", "table"]),
         "expiring.months": seriesFigure("Papers expiring in the next three months", "Documents", ["0–30 days", "31–60 days", "61–90 days"],
           [{ name: "Papers expiring", values: [data.expiring.within30, data.expiring.within60, data.expiring.within90] }], (value: number) => String(Math.round(value)), ["bar", "horizontal-bar", "table"]),
         "queue.counts": sharesFigure("Review queue, counted", "Work", (data.queue).map((one) => ({ name: one.label, value: one.count })), (value: number) => String(Math.round(value)), ["horizontal-bar", "donut", "bar", "table"]),

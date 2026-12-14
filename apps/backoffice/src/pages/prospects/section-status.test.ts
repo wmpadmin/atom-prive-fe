@@ -1,15 +1,16 @@
 import type { PaperFile } from "@atomprive/api-client/backoffice";
 import { describe, expect, it } from "vitest";
-import { paperDone, sectionState } from "./section-status";
+import { daysLeft, owedPaper, paperDone, sectionState } from "./section-status";
 
 const file = (reviewState: string, sent = true): PaperFile => ({
   id: crypto.randomUUID(), fileName: "a.pdf", uploadedAt: "2026-12-08T10:00:00Z", uploadedBy: "Ops",
   reviewState, decisionReason: null, expiresOn: null, sentAt: sent ? "2026-12-08T10:05:00Z" : null,
 });
-const paper = (files: PaperFile[] = [], more: { uploads?: boolean; afterOnboarding?: boolean } = {}) => ({
-  uploads: more.uploads ?? true, afterOnboarding: more.afterOnboarding ?? false, files,
+const paper = (files: PaperFile[] = [], more: { uploads?: boolean; afterOnboarding?: boolean; offList?: boolean } = {}) => ({
+  uploads: more.uploads ?? true, afterOnboarding: more.afterOnboarding ?? false, offList: more.offList ?? false, files,
 });
 const none = () => null;
+const added = (files: PaperFile[]) => ({ ...paper(files), addedBy: "Asha Rao · Operations" });
 
 describe("paperDone", () => {
   it("needs an approved file on a paper that takes files", () => {
@@ -53,6 +54,38 @@ describe("sectionState", () => {
 
   it("leaves out papers asked for only after onboarding", () => {
     const rows = [paper([file("APPROVED")]), paper([], { afterOnboarding: true })];
+    expect(sectionState(rows, none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
+  });
+
+  it("counts a paper the desk added only once it is sent, done once Compliance decided it", () => {
+    expect(owedPaper(added([file("AWAITING_REVIEW", false)]))).toBe(false);
+    expect(sectionState([added([file("AWAITING_REVIEW", false)])], none).status).toBe("NOT_SENT");
+    expect(sectionState([added([file("AWAITING_REVIEW")])], none)).toEqual({ status: "PENDING", done: 0, owed: 1 });
+    expect(sectionState([added([file("APPROVED")])], none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
+    expect(paperDone(added([file("REJECTED")]), null)).toBe(true);
+  });
+
+  it("never owes a paper Compliance asked for by a date, yet tracks it in its own section", () => {
+    const asked = (files: PaperFile[]) => ({ ...paper(files), section: "ASKED" });
+    expect(owedPaper(asked([]))).toBe(false);
+    expect(sectionState([asked([])], none)).toEqual({ status: "PENDING", done: 0, owed: 1 });
+    expect(sectionState([asked([file("AWAITING_REVIEW")])], none)).toEqual({ status: "PENDING", done: 0, owed: 1 });
+    expect(sectionState([asked([file("APPROVED")])], none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
+  });
+
+  it("counts the days left to a date, negative once it has gone by", () => {
+    const day = (offset: number) => {
+      const at = new Date();
+      at.setDate(at.getDate() + offset);
+      return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+    };
+    expect(daysLeft(day(7))).toBe(7);
+    expect(daysLeft(day(0))).toBe(0);
+    expect(daysLeft(day(-2))).toBe(-2);
+  });
+
+  it("leaves out papers Compliance left off the holder's own list", () => {
+    const rows = [paper([file("APPROVED")]), paper([file("AWAITING_REVIEW")], { offList: true })];
     expect(sectionState(rows, none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
   });
 });

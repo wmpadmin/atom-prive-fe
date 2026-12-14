@@ -22,7 +22,7 @@ import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { SignedLine, SigningAs } from "../../components/signature";
-import { addedBefore, lineOf, namesIn } from "./who-else";
+import { lineOf, namesIn } from "./who-else";
 import { WhoElsePicker } from "./who-else-picker";
 
 /**
@@ -56,9 +56,13 @@ type Subject = { prospectId: string; customerId?: undefined } | { customerId: st
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export function CallNotes(props: Subject & { mayWrite: boolean }) {
+export function CallNotes(props: Subject & {
+  mayWrite: boolean;
+  /** No Edit, sign or review on any note (14 Dec 2026, the Compliance desk reads a prospect's tabs read only). */
+  readOnly?: boolean;
+}) {
   const user = useStaffUser();
-  const { prospectId, customerId, mayWrite } = props;
+  const { prospectId, customerId, mayWrite, readOnly = false } = props;
   const onProspect = useListProspectCallNotes<CallNoteRow[], ApiError>(prospectId ?? "", { query: { enabled: Boolean(prospectId) } });
   const onClient = useListClientCallNotes<CallNoteRow[], ApiError>(customerId ?? "", { query: { enabled: Boolean(customerId) } });
   const notes = prospectId ? onProspect : onClient;
@@ -91,7 +95,7 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
       </p>
       {problem && <Alert tone="danger">{problem}</Alert>}
       {/* The next note, above the history (8 Dec 2026), where it will show once added. */}
-      {mayWrite && <NoteForm key={adding} subject={props} earlier={rows} onDone={() => { setAdding((n) => n + 1); refresh(); }} />}
+      {mayWrite && <NoteForm key={adding} subject={props} onDone={() => { setAdding((n) => n + 1); refresh(); }} />}
       {notes.isError && <p className="text-sm text-red-700">The call notes couldn't be loaded.</p>}
       {notes.data && rows.length === 0 && (
         <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted">No call notes yet.</p>
@@ -104,7 +108,7 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
               <span aria-hidden="true" className={cn("absolute top-5 -left-[25px] size-3 rounded-full border-[3px] bg-white",
                 one.signedAs === "OPERATIONS" ? "border-teal-600" : "border-primary-600")} />
               {writing?.id === one.id ? (
-                <NoteForm subject={props} earlier={rows} editing={one} onDone={() => { setWriting(null); refresh(); }} onCancel={() => setWriting(null)} />
+                <NoteForm subject={props} editing={one} onDone={() => { setWriting(null); refresh(); }} onCancel={() => setWriting(null)} />
               ) : (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -134,7 +138,7 @@ export function CallNotes(props: Subject & { mayWrite: boolean }) {
                       <EditedLine one={one} />
                     </div>
                   ) : <SignOffTrail one={one} />}
-                  {(one.mayEdit || one.mayVet || one.maySign) && (
+                  {!readOnly && (one.mayEdit || one.mayVet || one.maySign) && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {one.mayEdit && <Button size="sm" variant="secondary" onClick={() => setWriting(one)}>Edit</Button>}
                       {one.mayEdit && (one.status === "DRAFT" || one.status === "RETURNED") && one.writtenById === user.id && (
@@ -241,10 +245,8 @@ export function SignOffTrail({ one }: { one: CallNoteRow }) {
 }
 
 /** A new note, signed as it is added (25 Nov 2026); or a note from before that, still a draft or sent back, changed. */
-function NoteForm({ subject, earlier, editing, onDone, onCancel }: {
+function NoteForm({ subject, editing, onDone, onCancel }: {
   subject: Subject;
-  /** This client's notes, for the names added on them before. */
-  earlier: CallNoteRow[];
   editing?: CallNoteRow;
   onDone: () => void;
   onCancel?: () => void;
@@ -301,7 +303,9 @@ function NoteForm({ subject, earlier, editing, onDone, onCancel }: {
         </Field>
         <Field id="note-mode" label="How" required error={errors.mode}>
           <SelectInput id="note-mode" value={mode} onChange={(event) => setMode(event.target.value as CallNoteRequestMode)}>
-            {Object.entries(MODES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            {/* WhatsApp is no longer offered (9 Dec 2026, the user); a note already saved with it still reads it. */}
+            {Object.entries(MODES).filter(([id]) => id !== "MESSAGE" || editing?.mode === "MESSAGE")
+              .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </SelectInput>
         </Field>
         <Field id="note-place" label="Where (place)" hint="The office, the client's home, a café — or the call" error={errors.place}>
@@ -309,7 +313,7 @@ function NoteForm({ subject, earlier, editing, onDone, onCancel }: {
         </Field>
         <Field id="note-attendees" label="Who else was there" error={errors.attendees}>
           <WhoElsePicker id="note-attendees" staff={staffNames} loading={staff.isPending} value={attendees} onChange={setAttendees}
-            added={addedBefore(earlier, (staff.data ?? []).map((one) => one.fullName))} invalid={Boolean(errors.attendees)} />
+            invalid={Boolean(errors.attendees)} />
         </Field>
       </div>
       <Field id="note-discussion" label="What was discussed" required error={errors.discussion}>

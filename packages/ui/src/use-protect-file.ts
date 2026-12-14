@@ -24,15 +24,19 @@ export interface ProtectedFile {
 export type DownloadOf = { customerId: string } | { caseId: string } | { prospectId: string } | { formId: string }
   | { reportId: string };
 
-/** The passwords a download can be locked with. */
-export type DownloadLock = "DATE_OF_BIRTH" | "TRADE_LICENCE" | "FIRM";
+/**
+ * The passwords a download can be locked with. RANDOM is made in the box for that one download, for a prospect's files
+ * only (10 Dec 2026), and kept nowhere.
+ */
+export type DownloadLock = "DATE_OF_BIRTH" | "TRADE_LICENCE" | "FIRM" | "RANDOM";
 
-/** What the download box offers: the choice it opens on, and which details are on file. */
+/** What the download box offers: the choice it opens on, which details are on file, and whether a random one may be made. */
 export interface DownloadChoices {
   preselected: DownloadLock;
   dateOfBirthOnFile: boolean;
   tradeLicenceOnFile: boolean;
   firmSet: boolean;
+  randomAllowed: boolean;
 }
 
 /** Saves a locked file, as the {@link FilePasswordProvider} around the app holds it. */

@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { toFormErrors } from "../../lib/api-errors";
+import { isIndianNumber } from "../../lib/mobile-numbers";
 import type { PartiesApi } from "./entity-parties";
 
 type RoleKey = "director" | "owner" | "ubo" | "trust";
@@ -40,6 +41,11 @@ const blankPerson = (): Person => ({ key: `p-${++made}`, name: "", email: "", ph
 /** The details Entity details asked for sets for a role, and for a signatory where the person is one. */
 function detailsFor(role: PersonRole, signatory: boolean, all: DetailRow[]) {
   return all.filter((one) => !one.retired && ((role === "director" ? one.forDirector : one.forOwner) || (signatory && one.forSignatory)));
+}
+
+/** Whether a detail must be given by this person: the PAN only with an Indian phone number (10 Dec 2026). */
+function owed(detail: DetailRow, person: Person) {
+  return detail.required && (!detail.indiaOnly || isIndianNumber(person.phone));
 }
 
 /**
@@ -137,9 +143,9 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
       if (!one.name.trim()) wrong[`${one.key}.name`] = "Enter the name.";
       if (!one.email.trim()) wrong[`${one.key}.email`] = "Enter the email.";
       if (!one.phone.trim()) wrong[`${one.key}.phone`] = "Enter the phone number.";
-      if (!one.share.trim()) wrong[`${one.key}.share`] = "Enter the share this entity owns.";
-      else if (!(share > 0 && share <= 100)) wrong[`${one.key}.share`] = "Between 0 and 100.";
-      for (const detail of detailsFor("owner", false, view.settings.details).filter((d) => d.required)) {
+      // Blank or 0% may be left for an entity too (10 Dec 2026, the client's feedback point 3).
+      if (one.share.trim() && !(share >= 0 && share <= 100)) wrong[`${one.key}.share`] = "From 0 to 100.";
+      for (const detail of detailsFor("owner", false, view.settings.details).filter((d) => owed(d, one))) {
         if (!(one.details[detail.id] ?? "").trim()) wrong[`${one.key}.${detail.id}`] = `Enter the ${detail.name.toLowerCase()}.`;
       }
     }
@@ -150,8 +156,8 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
         if (!one.email.trim()) wrong[`${one.key}.email`] = "Enter their email.";
         if (!one.phone.trim()) wrong[`${one.key}.phone`] = "Enter their phone number.";
         const share = Number(one.share);
-        if (one.share.trim() && !(share > 0 && share <= 100)) wrong[`${one.key}.share`] = "Between 0 and 100.";
-        for (const detail of detailsFor(role, one.signatory, view.settings.details).filter((d) => d.required)) {
+        if (one.share.trim() && !(share >= 0 && share <= 100)) wrong[`${one.key}.share`] = "From 0 to 100.";
+        for (const detail of detailsFor(role, one.signatory, view.settings.details).filter((d) => owed(d, one))) {
           if (!(one.details[detail.id] ?? "").trim()) wrong[`${one.key}.${detail.id}`] = `Enter their ${detail.name.toLowerCase()}.`;
         }
       }
@@ -242,8 +248,8 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
                     <div className="space-y-2 pt-1">
                       <div className="grid gap-3 sm:grid-cols-2">
                         {asked.map((detail) => (
-                          <Field key={detail.id} id={`${person.key}-${detail.id}`} label={detail.name} required={detail.required}
-                            error={errors[`${person.key}.${detail.id}`]}>
+                          <Field key={detail.id} id={`${person.key}-${detail.id}`} label={detail.name}
+                            required={owed(detail, person)} error={errors[`${person.key}.${detail.id}`]}>
                             <TextInput id={`${person.key}-${detail.id}`} value={person.details[detail.id] ?? ""} maxLength={200}
                               onChange={(event) => {
                                 const value = event.target.value.toUpperCase();
@@ -270,7 +276,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
                     </div>
                   )}
                   <div className="grid items-end gap-3 sm:grid-cols-2">
-                    <Field id={`${person.key}-share`} label="Owns (% of the entity)" required={role === "trust"} error={errors[`${person.key}.share`]}>
+                    <Field id={`${person.key}-share`} label="Owns (% of the entity)" error={errors[`${person.key}.share`]}>
                       <TextInput id={`${person.key}-share`} inputMode="decimal" value={person.share} placeholder="40"
                         onChange={(event) => change(role, person.key, { share: event.target.value.replace(/[^0-9.]/g, "") })} />
                     </Field>

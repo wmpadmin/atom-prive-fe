@@ -123,6 +123,8 @@ export function composeMobileNumber(country: CountryCode, typed: string) {
 
 /** For a number saved with its country code: nothing when it's a valid mobile number, otherwise the message to show. */
 export function mobileNumberMessage(saved: string) {
+  // India takes any ten digits, whatever they start with, as the server does (21 Nov 2026).
+  if (/^\+91\d{10}$/.test(saved.replace(/[\s()-]/g, ""))) return undefined;
   const parsed = parse(saved);
   if (parsed?.isValid()) return undefined;
   return parsed?.country ? invalidMobileMessage(parsed.country) : "Enter a valid mobile number for the country you chose.";
@@ -153,6 +155,14 @@ export function splitMobileNumber(saved: string | null | undefined): { country: 
     return { country: parsed.country, national: new AsYouType(parsed.country).input(parsed.nationalNumber) };
   }
   return { country: defaultMobileCountry, national: saved ?? "" };
+}
+
+/**
+ * Whether a saved number is Indian, +91, as the server reads it: an entity's stakeholder then owes their PAN
+ * (10 Dec 2026, the client's feedback point 2).
+ */
+export function isIndianNumber(saved: string | null | undefined) {
+  return (saved ?? "").replace(/[^+\d]/g, "").startsWith("+91");
 }
 
 /** A saved number for reading, such as "+91 98765 43210". */

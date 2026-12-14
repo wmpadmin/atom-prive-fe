@@ -246,12 +246,14 @@ function tieOf(member: FamilyMember, labelFor: (code: string | null | undefined)
 
 const CARD_WIDTH = 240;
 const CARD_GAP = 80;
+/** Room added between account holders, so the dotted line shows either side of its label (13 Dec 2026). */
+const HOLDER_GAP = 80;
 const ROW_GAP = 96;
 const BRACKET = 22;
 
 type Placed = { member: FamilyMember; x: number; generation: number };
 type Edge = { from: string; to: string; tie: Tie | "JOINT"; label: string };
-type Line = { key: string; path: string; tie: Edge["tie"]; label: string; lx: number; ly: number };
+type Line = { key: string; path: string; tie: Edge["tie"]; label: string; lx: number; ly: number; dots?: { x: number; y: number }[] };
 
 /**
  * Lays the family out a generation to a row: the holders on the first, a spouse or sibling beside the person they
@@ -293,8 +295,11 @@ function layout(roots: Branch[], labelFor: (code: string | null | undefined) => 
   roots.forEach((root, at) => {
     const units = row(root, 0);
     put(units, 0, x);
-    x += units.length * (CARD_WIDTH + CARD_GAP);
-    if (at > 0) edges.push({ from: roots[at - 1]!.member.id, to: root.member.id, tie: "JOINT", label: "joint holder" });
+    x += units.length * (CARD_WIDTH + CARD_GAP) + HOLDER_GAP;
+    // The line between holders names their relationship, "sibling" (13 Dec 2026, the user: "they both are sibling"), as
+    // the prospect's Account holders diagram does; "joint holder" when none was picked.
+    if (at > 0) edges.push({ from: roots[at - 1]!.member.id, to: root.member.id, tie: "JOINT",
+      label: labelFor(root.member.relationship).toLowerCase() || "joint holder" });
   });
   while (waiting.length > 0) {
     const wave = waiting;
@@ -349,7 +354,9 @@ export function FamilyTree({ roots, currency, valueOf, openTheir, clientId }: {
     if (edge.tie === "SPOUSE" || edge.tie === "JOINT") {
       const [l, r] = a.x < b.x ? [a, b] : [b, a];
       const y = l.y + height / 2;
-      return [{ key: edge.to, path: `M ${l.x + CARD_WIDTH} ${y} H ${r.x}`, tie: edge.tie, label: edge.label, lx: (l.x + CARD_WIDTH + r.x) / 2, ly: y }];
+      return [{ key: edge.to, path: `M ${l.x + CARD_WIDTH} ${y} H ${r.x}`, tie: edge.tie, label: edge.label, lx: (l.x + CARD_WIDTH + r.x) / 2, ly: y,
+        // Holders joined by a dotted line with a dot at each card (13 Dec 2026, the user: "centre me rkho with connected dot").
+        dots: edge.tie === "JOINT" ? [{ x: l.x + CARD_WIDTH, y }, { x: r.x, y }] : undefined }];
     }
     if (edge.tie === "SIBLING") {
       const y = a.y - BRACKET + 4;
@@ -361,16 +368,20 @@ export function FamilyTree({ roots, currency, valueOf, openTheir, clientId }: {
       lx: mid(down), ly: (bend + down.y) / 2 }];
   });
   const STROKES: Record<string, string> = {
-    SPOUSE: "stroke-violet-400", JOINT: "stroke-primary-400", SIBLING: "stroke-teal-400", PARENT: "stroke-slate-400", BELOW: "stroke-amber-400",
+    SPOUSE: "stroke-violet-400", JOINT: "stroke-primary-600", SIBLING: "stroke-teal-400", PARENT: "stroke-slate-400", BELOW: "stroke-amber-400",
   };
   return (
     <div className="overflow-x-auto py-4">
       <div className="relative mx-auto" style={{ width, height: depth }}>
         <svg aria-hidden="true" className="absolute inset-0 overflow-visible" width={width} height={depth}>
           {lines.map((line) => (
-            <path key={line.key} d={line.path} fill="none" strokeWidth={2} className={STROKES[line.tie]}
-              strokeDasharray={line.tie === "SPOUSE" ? "6 4" : undefined} />
+            <path key={line.key} d={line.path} fill="none" strokeWidth={line.tie === "JOINT" ? 2.5 : 2} className={STROKES[line.tie]}
+              strokeDasharray={line.tie === "SPOUSE" ? "6 4" : line.tie === "JOINT" ? "0.5 7" : undefined}
+              strokeLinecap={line.tie === "JOINT" ? "round" : undefined} />
           ))}
+          {lines.flatMap((line) => (line.dots ?? []).map((dot, n) => (
+            <circle key={`${line.key}-${n}`} cx={dot.x} cy={dot.y} r={4.5} className="fill-primary-600" />
+          )))}
         </svg>
         {lines.map((line) => (
           <span key={line.key} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-line bg-white px-2 py-0.5 text-2xs font-semibold whitespace-nowrap text-ink-muted"
@@ -407,7 +418,8 @@ function Node({ member, role, value, to }: { member: FamilyMember; role: string;
       )}
     </>
   );
-  const box = cn("block h-full w-60 rounded-2xl border px-4 py-3.5 text-left shadow-sm", TONES[tone]);
+  // As wide as the place laid out for it, so every line meets the card and its label sits midway (13 Dec 2026).
+  const box = cn("block h-full w-full rounded-2xl border px-4 py-3.5 text-left shadow-sm", TONES[tone]);
   return to ? (
     <Link to={to} className={cn(box, "transition hover:shadow-md")}>{inside}</Link>
   ) : (

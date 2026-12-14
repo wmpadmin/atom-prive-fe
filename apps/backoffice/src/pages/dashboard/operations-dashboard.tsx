@@ -242,7 +242,7 @@ export function OperationsDashboard() {
                 onClick: panel ? () => panel({ name: "Conversion rate", figure: {
                   label: "Prospects & pipeline",
                   value: data.pipeline.conversionPercent == null ? "—" : `${data.pipeline.conversionPercent}%`,
-                  note: "Converted prospects out of those decided, converted or lost.",
+                  note: "Converted prospects out of those decided, converted or inactive.",
                   facts: pipelineFacts, link: pipelineLink,
                   more: <Prospects status="CONVERTED" title="Converted prospects" linkFor={prospectLink} />,
                 } }) : undefined },

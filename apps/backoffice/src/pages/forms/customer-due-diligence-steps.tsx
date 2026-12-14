@@ -1,8 +1,5 @@
-import type { RiskStanding } from "@atomprive/api-client/backoffice";
-import { Alert, Button, IconButton, cn } from "@atomprive/ui";
+import { Alert, Button, IconButton } from "@atomprive/ui";
 import { X } from "lucide-react";
-import { Link } from "react-router";
-import { formatDate } from "../../lib/labels";
 import { Boxes, Tick, Written } from "../../components/form-boxes";
 import { Documents, type FormDocuments } from "../../components/form-documents";
 import {
@@ -15,7 +12,6 @@ import {
 } from "../../components/form-fields";
 import {
   EVIDENCE_ON_FILE,
-  RISK_MATRIX_SHEET,
   cddLevelLabels,
   classifiedLabels,
   emptyEmployment,
@@ -25,8 +21,6 @@ import {
   evidenceField,
   NAME_OF_THE_FIRM,
   netWorthRows,
-  pepRows,
-  ratingLabels,
   screenedAsLabels,
   screeningResultLabels,
   sowGuidance,
@@ -34,7 +28,6 @@ import {
   type Classified,
   type DueDiligenceEntity,
   type Evidence,
-  type Rating,
   type ScreenedAs,
   type ScreeningResult,
 } from "./customer-due-diligence";
@@ -50,11 +43,6 @@ const yesNo = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
 ];
-
-const ratings = (Object.keys(ratingLabels) as Rating[]).map((rating) => ({
-  value: rating,
-  label: ratingLabels[rating],
-}));
 
 /** Section 1: the entity, line by line as the form asks for it. */
 export function BusinessStep({
@@ -440,186 +428,6 @@ export function WealthStep({
           </FollowUp>
         ))}
         <TextField id="wealth.totalNetWorth" label="TOTAL Net Worth - (Assets Less Liabilities)" value={wealth.totalNetWorth} onChange={(totalNetWorth) => onChange({ totalNetWorth })} field={field} className="sm:col-span-2" />
-      </FieldGroup>
-    </div>
-  );
-}
-
-/**
- * What the firm's own matrix says about this client, beside the line that asks for it.
- *
- * <p>Not part of the document. The form's wording is the firm's and is not ours to change, so this sits
- * above it as the platform's own note: the rating, when it was given and by whom, and a button that writes
- * it into the line rather than making somebody retype what the platform already knows.
- */
-function WhatTheMatrixSays({ rating, onUse }: { rating: RiskStanding | null; onUse: (said: string) => void }) {
-  if (!rating) {
-    return (
-      <Alert tone="warning">
-        This client has not been scored on the firm&rsquo;s AML risk matrix yet, so there is no rating to
-        carry over.{" "}
-        <Link to="/aml-risk" className="font-semibold underline">
-          Open AML risk
-        </Link>
-      </Alert>
-    );
-  }
-  const said = `${rating.band} (${rating.score}/100)`;
-  return (
-    <Alert tone={rating.overdue ? "warning" : "info"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p>
-            The firm&rsquo;s matrix has this client at <span className="font-semibold">{said}</span> —{" "}
-            {rating.dueDiligence.toLowerCase()} due diligence.
-            {rating.forcedBy && <> Settled by {rating.forcedBy}, not by the score.</>}
-          </p>
-          <p className="mt-0.5 text-xs">
-            Scored by {rating.ratedByName} on {formatDate(rating.ratedAt)}
-            {rating.overdue && <span className="font-semibold"> · due to be scored again</span>}
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => onUse(said)}>
-          Use this rating
-        </Button>
-      </div>
-    </Alert>
-  );
-}
-
-/** SECTION 2: the money laundering risk rating the relationship manager carries over from the matrix. */
-export function RiskStep({
-  risk,
-  formId,
-  documents,
-  amlRating,
-  onChange,
-  field,
-}: {
-  risk: DueDiligenceEntity["risk"];
-  formId: string;
-  documents: FormDocuments;
-  /** Where the client stands on the firm's matrix, which is what this section states. */
-  amlRating: RiskStanding | null;
-  onChange: (patch: Partial<DueDiligenceEntity["risk"]>) => void;
-  field: FieldFor;
-}) {
-  const pep = field("risk.politicallyExposed");
-  // The PEP table is printed whichever way the line above it is answered; only a Yes opens it.
-  const pepAsked = risk.politicallyExposed === true;
-  const setPep = (id: string, patch: { details?: string; rating?: Rating }) =>
-    onChange({ pep: { ...risk.pep, [id]: { ...risk.pep[id]!, ...patch } } });
-
-  return (
-    <div className="space-y-6">
-      {/*
-        The matrix this section states a rating from is in the platform now, so what it says is shown here
-        rather than left to be remembered. The form's own line is untouched: it is the firm's document, the
-        rating written on it is the relationship manager's to write, and this only saves them looking it up.
-      */}
-      <WhatTheMatrixSays rating={amlRating} onUse={(said) => onChange({ overallMlrr: said })} />
-
-      <FieldGroup title="1) OVERALL MLRR RISK ASSESSMENT">
-        <TextField id="risk.overallMlrr" label="OVERALL MLRR RISK ASSESSMENT" value={risk.overallMlrr} onChange={(overallMlrr) => onChange({ overallMlrr })} field={field} className="sm:col-span-2" />
-      </FieldGroup>
-
-      {/* The form says Sheet 1 must be signed by the RM and attached at the end of this form. */}
-      <Alert tone="info">
-        <p>
-          Note: The AML Risk Rating Matrix Sheet to be completed by the RM and Sheet 1 that has the MLRR Risk
-          rating must be signed by the RM and attached at the end of this form.
-        </p>
-        <div className="mt-3 space-y-2">
-          <Documents formId={formId} field={RISK_MATRIX_SHEET} documents={documents} label="Attach the signed Sheet 1" />
-          {field(RISK_MATRIX_SHEET).error && <p className="text-xs text-amber-700">{field(RISK_MATRIX_SHEET).error}</p>}
-        </div>
-      </Alert>
-
-      <div className="space-y-4">
-        <h3 className="text-sm font-bold text-ink">2) PEP RISK ASSESSMENT</h3>
-        {/* Answered with boxes on the line, as the other two on this form are. */}
-        <Boxes
-          legend="PEP risk (if applicable): Complete this section only if the control/ownership risk identified above is medium or high."
-          required
-          inline
-          error={pep.error}
-        >
-          {yesNo.map((answer) => (
-            <Tick
-              key={answer.value}
-              kind="radio"
-              name="risk.politicallyExposed"
-              id={`risk.politicallyExposed.${answer.value}`}
-              checked={risk.politicallyExposed === (answer.value === "yes")}
-              onChange={() =>
-                onChange(
-                  answer.value === "yes"
-                    ? { politicallyExposed: true }
-                    : {
-                        politicallyExposed: false,
-                        // A No takes back whatever the table above was filled in with.
-                        pep: Object.fromEntries(pepRows.map((row) => [row.id, { details: "", rating: null }])),
-                      },
-                )
-              }
-              text={answer.label}
-            />
-          ))}
-        </Boxes>
-        {/* The table the paper prints under that heading, read whether or not it applies. */}
-        <ul className="space-y-2">
-            {pepRows.map((row) => (
-              <li key={row.id} className="grid items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-2.5 lg:grid-cols-[12rem_1fr_auto]">
-                <span className={cn("text-sm font-semibold", pepAsked ? "text-ink" : "text-ink-muted")}>{row.label}</span>
-                <input
-                  id={`risk.pep.${row.id}.details`}
-                  type="text"
-                  aria-label={`${row.label} — details`}
-                  value={risk.pep[row.id]?.details ?? ""}
-                  disabled={!pepAsked}
-                  onChange={(event) => setPep(row.id, { details: event.target.value })}
-                  className="block h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-primary-600 focus:outline-none disabled:bg-slate-50 disabled:text-ink-muted"
-                />
-                <div className="flex items-center gap-1.5">
-                  {ratings.map((rating) => (
-                    <label
-                      key={rating.value}
-                      className={cn(
-                        "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
-                        pepAsked ? "cursor-pointer" : "cursor-not-allowed",
-                        risk.pep[row.id]?.rating === rating.value
-                          ? "border-primary-600 bg-primary-600 text-on-accent"
-                          : pepAsked
-                            ? "border-line bg-white text-ink hover:border-primary-100"
-                            : "border-line bg-slate-50 text-ink-muted",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`risk.pep.${row.id}`}
-                        checked={risk.pep[row.id]?.rating === rating.value}
-                        disabled={!pepAsked}
-                        onChange={() => setPep(row.id, { rating: rating.value })}
-                        className="sr-only"
-                      />
-                      {rating.label}
-                    </label>
-                  ))}
-                </div>
-                {field(`risk.pep.${row.id}`).error && (
-                  <p className="text-xs text-red-600 lg:col-span-3">{field(`risk.pep.${row.id}`).error}</p>
-                )}
-              </li>
-            ))}
-        </ul>
-      </div>
-
-      {/* The same lines as the MLRO's and the SEO's below, and asked for again for the same reason: the API
-          will not call this part finished without them, and nothing takes them anywhere else. */}
-      <FieldGroup title="Relationship Manager">
-        <TextField id="risk.relationshipManagerName" label="Relationship Manager Name" value={risk.relationshipManagerName} onChange={(relationshipManagerName) => onChange({ relationshipManagerName })} field={field} />
-        <TextField id="risk.dateAndPlace" label="Date &amp; Place" value={risk.dateAndPlace} onChange={(dateAndPlace) => onChange({ dateAndPlace })} field={field} placeholder="e.g. 12 Oct 2026, Dubai" />
-        <TextField id="risk.signature" label="Signature" value={risk.signature} onChange={(signature) => onChange({ signature })} field={field} placeholder="Their name, as they sign it" className="sm:col-span-2" />
       </FieldGroup>
     </div>
   );

@@ -592,6 +592,8 @@ function FilledForm<T>({
 
           <div key={current.id} className="space-y-6 px-6 py-6 sm:px-8">
             {formError && <Alert tone="danger">{formError}</Alert>}
+            {/* An entity's person somebody already is (11 Dec 2026): told, and the form still saves. */}
+            {(detail.samePeople ?? []).map((line) => <Alert key={line} tone="warning">{line}</Alert>)}
             {askedToSend && stillToAnswer.length > 0 && (
               <div ref={stillToAnswerRef}>
                 <Alert tone="danger">
@@ -632,7 +634,6 @@ function FilledForm<T>({
                 formId: detail.summary.id,
                 documents,
                 firmName,
-                amlRating: detail.amlRating,
               })}
             </FirmContext.Provider>
           </div>

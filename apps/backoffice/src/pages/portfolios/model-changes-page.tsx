@@ -1,3 +1,5 @@
+// Not shown since 13 Dec 2026 (the user: "remove the model change request and flow for now"): the Approvals screen's
+// "Model switch" tab that drew this was taken out. Kept for when the model change comes back.
 import { ApiError } from "@atomprive/api-client";
 import { ArchivedMark } from "../../components/archived-client";
 import {

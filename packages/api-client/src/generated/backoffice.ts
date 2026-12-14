@@ -243,20 +243,6 @@ export const ProspectRequestClientType = {
 /**
  * @nullable
  */
-export type ProspectRequestSource = typeof ProspectRequestSource[keyof typeof ProspectRequestSource] | null;
-
-
-export const ProspectRequestSource = {
-  REFERRAL: 'REFERRAL',
-  WEBSITE: 'WEBSITE',
-  EVENT: 'EVENT',
-  WALK_IN: 'WALK_IN',
-  OTHER: 'OTHER',
-} as const;
-
-/**
- * @nullable
- */
 export type ProspectRequestMeetingStage = typeof ProspectRequestMeetingStage[keyof typeof ProspectRequestMeetingStage] | null;
 
 
@@ -285,14 +271,6 @@ export interface ProspectRequest {
      */
   phone: string | null;
   /** @nullable */
-  source: ProspectRequestSource;
-  /**
-     * @minLength 0
-     * @maxLength 200
-     * @nullable
-     */
-  referredBy: string | null;
-  /** @nullable */
   assignedTo: string | null;
   /** @nullable */
   nextFollowUp: string | null;
@@ -302,8 +280,6 @@ export interface ProspectRequest {
      * @nullable
      */
   notes: string | null;
-  /** @nullable */
-  doNotEmail: boolean | null;
   /**
      * @minimum 0
      * @nullable
@@ -327,6 +303,14 @@ export interface ProspectRequest {
   operations: string[] | null;
   /** @nullable */
   relationshipManagers: string[] | null;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     * @nullable
+     */
+  passportNumber: string | null;
 }
 
 export interface Assignee {
@@ -396,20 +380,6 @@ export const ProspectRowClientType = {
   ENTITY: 'ENTITY',
 } as const;
 
-/**
- * @nullable
- */
-export type ProspectRowSource = typeof ProspectRowSource[keyof typeof ProspectRowSource] | null;
-
-
-export const ProspectRowSource = {
-  REFERRAL: 'REFERRAL',
-  WEBSITE: 'WEBSITE',
-  EVENT: 'EVENT',
-  WALK_IN: 'WALK_IN',
-  OTHER: 'OTHER',
-} as const;
-
 export type ProspectRowStatus = typeof ProspectRowStatus[keyof typeof ProspectRowStatus];
 
 
@@ -460,6 +430,18 @@ export interface StaffMember {
   photo: string | null;
 }
 
+/**
+ * @nullable
+ */
+export type ProspectRowWorldCheck = typeof ProspectRowWorldCheck[keyof typeof ProspectRowWorldCheck] | null;
+
+
+export const ProspectRowWorldCheck = {
+  PENDING: 'PENDING',
+  CLEARED: 'CLEARED',
+  STOPPED: 'STOPPED',
+} as const;
+
 export interface ProspectRow {
   id: string;
   reference: string;
@@ -469,14 +451,11 @@ export interface ProspectRow {
   email: string | null;
   /** @nullable */
   phone: string | null;
-  /** @nullable */
-  source: ProspectRowSource;
   assignedTo: Assignee | null;
   /** @nullable */
   nextFollowUp: string | null;
   overdue: boolean;
   status: ProspectRowStatus;
-  doNotEmail: boolean;
   /** @nullable */
   expectedAum: number | null;
   /** @nullable */
@@ -509,12 +488,12 @@ export interface ProspectRow {
   documentsRequired: number | null;
   toCheck: number;
   relationshipManagers: StaffMember[];
+  /** @nullable */
+  worldCheck: ProspectRowWorldCheck;
 }
 
 export interface ProspectDetail {
   prospect: ProspectRow;
-  /** @nullable */
-  referredBy: string | null;
   /** @nullable */
   notes: string | null;
   /** @nullable */
@@ -532,6 +511,10 @@ export interface ProspectDetail {
   notesSignedBy: string | null;
   /** @nullable */
   notesSignedAt: string | null;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  passportNumber: string | null;
 }
 
 export interface WealthPeriodRequest {
@@ -583,8 +566,19 @@ export interface WealthTotals {
   savings: number;
   equity: number;
   realEstate: number;
-  cashAndOther: number;
   netWorth: number;
+}
+
+export interface WealthFile {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  uploadedBy: string | null;
+  uploadedAt: string;
 }
 
 export interface HolderWealth {
@@ -609,6 +603,8 @@ export interface HolderWealth {
   decidedBy: string | null;
   /** @nullable */
   reason: string | null;
+  files: WealthFile[];
+  currency: string;
 }
 
 /**
@@ -649,6 +645,11 @@ export interface WealthProfileRequest {
   briefProfile: string | null;
   /** @nullable */
   note: string | null;
+}
+
+export interface WealthCurrencyRequest {
+  /** @nullable */
+  currency: string | null;
 }
 
 export type PartyRequestKind = typeof PartyRequestKind[keyof typeof PartyRequestKind];
@@ -695,6 +696,7 @@ export interface DetailRow {
   forHolding: boolean;
   required: boolean;
   retired: boolean;
+  indiaOnly: boolean;
 }
 
 export interface MethodRow {
@@ -737,6 +739,7 @@ export interface PartyRow {
   /** @nullable */
   contactMethod: string | null;
   details: PartyRowDetails;
+  indian: boolean;
 }
 
 export interface PartySettings {
@@ -865,6 +868,10 @@ export interface HolderRequest {
   email: string | null;
   /** @nullable */
   phone: string | null;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  passportNumber: string | null;
 }
 
 export interface HolderRow {
@@ -876,34 +883,10 @@ export interface HolderRow {
   email: string | null;
   /** @nullable */
   phone: string | null;
-}
-
-export interface EmailDraftRequest {
-  /**
-     * @minLength 0
-     * @maxLength 300
-     * @nullable
-     */
-  subject: string | null;
-  /**
-     * @minLength 0
-     * @maxLength 8000
-     * @nullable
-     */
-  message: string | null;
   /** @nullable */
-  nextFollowUp: string | null;
-}
-
-export interface EmailDraft {
+  dateOfBirth: string | null;
   /** @nullable */
-  subject: string | null;
-  /** @nullable */
-  message: string | null;
-  /** @nullable */
-  nextFollowUp: string | null;
-  /** @nullable */
-  savedAt: string | null;
+  passportNumber: string | null;
 }
 
 export interface KycCheckRequest {
@@ -966,6 +949,17 @@ export interface PaperLine {
   /** @nullable */
   serialLabel: string | null;
   afterOnboarding: boolean;
+  offList: boolean;
+  /** @nullable */
+  ownSection: string | null;
+  /** @nullable */
+  addedBy: string | null;
+}
+
+export interface OwnList {
+  /** @nullable */
+  savedBy: string | null;
+  savedAt: string;
 }
 
 export interface HolderPapers {
@@ -975,6 +969,7 @@ export interface HolderPapers {
   entity: boolean;
   papers: PaperLine[];
   missing: number;
+  ownList: OwnList | null;
 }
 
 export type SharedDocumentReceivedHow = typeof SharedDocumentReceivedHow[keyof typeof SharedDocumentReceivedHow];
@@ -1027,6 +1022,8 @@ export interface DocumentsView {
   /** @nullable */
   completedAt: string | null;
   checks: KycCheck[];
+  approvedHolders: string[];
+  allApproved: boolean;
 }
 
 /**
@@ -2175,6 +2172,7 @@ export type HolderDetailsGender = typeof HolderDetailsGender[keyof typeof Holder
 export const HolderDetailsGender = {
   MALE: 'MALE',
   FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
 } as const;
 
 /**
@@ -3635,6 +3633,7 @@ export interface CaseDetail {
   submittedAt: string | null;
   clients: ClientBrief[];
   relationshipManagers: StaffMember[];
+  withTheAdmin: boolean;
 }
 
 export type JsonNodeNodeType = typeof JsonNodeNodeType[keyof typeof JsonNodeNodeType];
@@ -3653,7 +3652,9 @@ export const JsonNodeNodeType = {
 } as const;
 
 export interface JsonNode {
+  number?: boolean;
   container?: boolean;
+  floatingPointNumber?: boolean;
   nodeType?: JsonNodeNodeType;
   string?: boolean;
   integralNumber?: boolean;
@@ -3670,8 +3671,6 @@ export interface JsonNode {
   textual?: boolean;
   boolean?: boolean;
   binary?: boolean;
-  number?: boolean;
-  floatingPointNumber?: boolean;
   empty?: boolean;
   array?: boolean;
   null?: boolean;
@@ -3704,6 +3703,71 @@ export interface MyDeclaration {
   /** @nullable */
   signedOn: string | null;
   complete: boolean;
+}
+
+export interface AddedPaper {
+  /** @nullable */
+  paperId: string | null;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  section: string | null;
+  /** @nullable */
+  ownSection: string | null;
+  ticked: boolean;
+}
+
+export interface SaveOwnListRequest {
+  paperIds: string[];
+  /** @nullable */
+  added: AddedPaper[] | null;
+}
+
+export interface OwnListPaper {
+  paperId: string;
+  title: string;
+  /** @nullable */
+  section: string | null;
+  /** @nullable */
+  serial: number | null;
+  /** @nullable */
+  serialLabel: string | null;
+  ticked: boolean;
+  onDefaultList: boolean;
+  afterOnboarding: boolean;
+  hasFile: boolean;
+  added: boolean;
+  /** @nullable */
+  ownSection: string | null;
+}
+
+export type OwnListPersonClientType = typeof OwnListPersonClientType[keyof typeof OwnListPersonClientType];
+
+
+export const OwnListPersonClientType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  ENTITY: 'ENTITY',
+} as const;
+
+export interface OwnListPerson {
+  customerId: string;
+  name: string;
+  clientType: OwnListPersonClientType;
+  /** @nullable */
+  mainHolder: string | null;
+  prospectId: string;
+  prospectName: string;
+  ownList: boolean;
+}
+
+export interface OwnListView {
+  person: OwnListPerson;
+  /** @nullable */
+  savedBy: string | null;
+  /** @nullable */
+  savedAt: string | null;
+  defaultCount: number;
+  papers: OwnListPaper[];
 }
 
 /**
@@ -3972,18 +4036,6 @@ export interface FormSection {
   complete: boolean;
 }
 
-export interface RiskStanding {
-  score: number;
-  band: string;
-  dueDiligence: string;
-  nextReviewOn: string;
-  overdue: boolean;
-  /** @nullable */
-  forcedBy: string | null;
-  ratedByName: string;
-  ratedAt: string;
-}
-
 export type SignatureRowSignedAs = typeof SignatureRowSignedAs[keyof typeof SignatureRowSignedAs];
 
 
@@ -4017,8 +4069,8 @@ export interface FormDetail {
   answers: FormDetailAnswers;
   sections: FormSection[];
   attachments: AttachedFile[];
-  amlRating: RiskStanding | null;
   clientSignature: SignatureRow | null;
+  samePeople: string[];
 }
 
 export type FormCategoriesRequestCategoriesItem = typeof FormCategoriesRequestCategoriesItem[keyof typeof FormCategoriesRequestCategoriesItem];
@@ -4465,6 +4517,8 @@ export interface CustomerDetail {
   activity: ClientEvent[];
   application: OnboardingApplication | null;
   onboarding: ClientOnboardingStage | null;
+  /** @nullable */
+  onboardedFrom: string | null;
 }
 
 export interface RenameFamilyRequest {
@@ -5058,225 +5112,6 @@ export interface CallNoteRow {
   earlier: EarlierWording[];
 }
 
-export type FactorRequestGroup = typeof FactorRequestGroup[keyof typeof FactorRequestGroup];
-
-
-export const FactorRequestGroup = {
-  CUSTOMER: 'CUSTOMER',
-  COUNTRY: 'COUNTRY',
-  PRODUCT: 'PRODUCT',
-  CHANNEL: 'CHANNEL',
-  VALUE: 'VALUE',
-} as const;
-
-/**
- * @nullable
- */
-export type FactorRequestAnsweredFrom = typeof FactorRequestAnsweredFrom[keyof typeof FactorRequestAnsweredFrom] | null;
-
-
-export const FactorRequestAnsweredFrom = {
-  CLIENT_TYPE: 'CLIENT_TYPE',
-  COUNTRY_OF_RESIDENCE: 'COUNTRY_OF_RESIDENCE',
-  NATIONALITY: 'NATIONALITY',
-  OCCUPATION: 'OCCUPATION',
-} as const;
-
-export interface OptionRequest {
-  /**
-     * @minLength 0
-     * @maxLength 200
-     */
-  label: string;
-  /**
-     * @minimum 0
-     * @maximum 100
-     */
-  score: number;
-  /** @nullable */
-  forcesHighest: boolean | null;
-  /**
-     * @minItems 0
-     * @maxItems 400
-     * @nullable
-     */
-  matches: string[] | null;
-  /** @nullable */
-  whenNothingMatches: boolean | null;
-  theFallback?: boolean;
-}
-
-export interface FactorRequest {
-  group: FactorRequestGroup;
-  /**
-     * @minLength 0
-     * @maxLength 200
-     */
-  name: string;
-  /**
-     * @minLength 0
-     * @maxLength 1000
-     * @nullable
-     */
-  guidance: string | null;
-  /**
-     * @minimum 1
-     * @maximum 100
-     */
-  weight: number;
-  /** @nullable */
-  answeredFrom: FactorRequestAnsweredFrom;
-  /**
-     * @minItems 0
-     * @maxItems 20
-     */
-  options: OptionRequest[];
-}
-
-export type BandRowDueDiligence = typeof BandRowDueDiligence[keyof typeof BandRowDueDiligence];
-
-
-export const BandRowDueDiligence = {
-  SIMPLIFIED: 'SIMPLIFIED',
-  STANDARD: 'STANDARD',
-  ENHANCED: 'ENHANCED',
-} as const;
-
-export interface BandRow {
-  id: string;
-  name: string;
-  from: number;
-  to: number;
-  dueDiligence: BandRowDueDiligence;
-  dueDiligenceTitle: string;
-  reviewEveryMonths: number;
-  position: number;
-}
-
-export type FactRowFact = typeof FactRowFact[keyof typeof FactRowFact];
-
-
-export const FactRowFact = {
-  CLIENT_TYPE: 'CLIENT_TYPE',
-  COUNTRY_OF_RESIDENCE: 'COUNTRY_OF_RESIDENCE',
-  NATIONALITY: 'NATIONALITY',
-  OCCUPATION: 'OCCUPATION',
-} as const;
-
-export interface FactRow {
-  fact: FactRowFact;
-  title: string;
-  reads: string;
-}
-
-export type FactorRowGroup = typeof FactorRowGroup[keyof typeof FactorRowGroup];
-
-
-export const FactorRowGroup = {
-  CUSTOMER: 'CUSTOMER',
-  COUNTRY: 'COUNTRY',
-  PRODUCT: 'PRODUCT',
-  CHANNEL: 'CHANNEL',
-  VALUE: 'VALUE',
-} as const;
-
-/**
- * @nullable
- */
-export type FactorRowAnsweredFrom = typeof FactorRowAnsweredFrom[keyof typeof FactorRowAnsweredFrom] | null;
-
-
-export const FactorRowAnsweredFrom = {
-  CLIENT_TYPE: 'CLIENT_TYPE',
-  COUNTRY_OF_RESIDENCE: 'COUNTRY_OF_RESIDENCE',
-  NATIONALITY: 'NATIONALITY',
-  OCCUPATION: 'OCCUPATION',
-} as const;
-
-export interface OptionRow {
-  id: string;
-  label: string;
-  score: number;
-  forcesHighest: boolean;
-  matches: string[];
-  whenNothingMatches: boolean;
-  position: number;
-  /** @nullable */
-  retiredAt: string | null;
-}
-
-export interface FactorRow {
-  id: string;
-  group: FactorRowGroup;
-  groupTitle: string;
-  name: string;
-  /** @nullable */
-  guidance: string | null;
-  /** @nullable */
-  answeredFrom: FactorRowAnsweredFrom;
-  /** @nullable */
-  answeredFromTitle: string | null;
-  weight: number;
-  position: number;
-  /** @nullable */
-  retiredAt: string | null;
-  options: OptionRow[];
-}
-
-export interface Sheet {
-  factors: FactorRow[];
-  bands: BandRow[];
-  complete: boolean;
-  faults: string[];
-  facts: FactRow[];
-}
-
-export interface OrderRequest {
-  /** @minItems 1 */
-  ids: string[];
-}
-
-export type RiskBandRequestDueDiligence = typeof RiskBandRequestDueDiligence[keyof typeof RiskBandRequestDueDiligence];
-
-
-export const RiskBandRequestDueDiligence = {
-  SIMPLIFIED: 'SIMPLIFIED',
-  STANDARD: 'STANDARD',
-  ENHANCED: 'ENHANCED',
-} as const;
-
-export interface RiskBandRequest {
-  /**
-     * @minLength 0
-     * @maxLength 60
-     */
-  name: string;
-  /**
-     * @minimum 0
-     * @maximum 100
-     */
-  from: number;
-  /**
-     * @minimum 0
-     * @maximum 100
-     */
-  to: number;
-  dueDiligence: RiskBandRequestDueDiligence;
-  /**
-     * @minimum 1
-     * @maximum 120
-     */
-  reviewEveryMonths: number;
-}
-
-export interface RiskBandsRequest {
-  /**
-     * @minItems 0
-     * @maxItems 10
-     */
-  bands: RiskBandRequest[];
-}
-
 export type StaffUserRequestRolesItem = typeof StaffUserRequestRolesItem[keyof typeof StaffUserRequestRolesItem];
 
 
@@ -5524,6 +5359,7 @@ export const ScreenGrantScreen = {
   CLIENT_MANAGEMENT: 'CLIENT_MANAGEMENT',
   PROSPECTIVE_CLIENTS: 'PROSPECTIVE_CLIENTS',
   WEALTH_SHEET: 'WEALTH_SHEET',
+  PRICING: 'PRICING',
   ALL_CLIENTS: 'ALL_CLIENTS',
   ASSIGNED_CUSTOMERS: 'ASSIGNED_CUSTOMERS',
   DEACTIVATION_REQUESTS: 'DEACTIVATION_REQUESTS',
@@ -5547,8 +5383,6 @@ export const ScreenGrantScreen = {
   KYC_DOCUMENTS: 'KYC_DOCUMENTS',
   KYC_CHECKLIST: 'KYC_CHECKLIST',
   ENTITY_DETAILS: 'ENTITY_DETAILS',
-  AML_RISK: 'AML_RISK',
-  AML_RISK_MATRIX: 'AML_RISK_MATRIX',
   BANK_FEEDS: 'BANK_FEEDS',
   SYNC_ERRORS: 'SYNC_ERRORS',
   HOLDINGS_CHECK: 'HOLDINGS_CHECK',
@@ -5624,8 +5458,6 @@ export const PermissionGrantPermission = {
   APPROVE_PROPOSALS: 'APPROVE_PROPOSALS',
   APPROVE_PORTFOLIO_CHANGES: 'APPROVE_PORTFOLIO_CHANGES',
   APPROVE_CLIENT_REQUESTS: 'APPROVE_CLIENT_REQUESTS',
-  MANAGE_AML_MATRIX: 'MANAGE_AML_MATRIX',
-  RATE_AML_RISK: 'RATE_AML_RISK',
   ASSIGN_WORK: 'ASSIGN_WORK',
   MANAGE_BANK_FEEDS: 'MANAGE_BANK_FEEDS',
   MANAGE_BANK_CREDENTIALS: 'MANAGE_BANK_CREDENTIALS',
@@ -6010,6 +5842,70 @@ export interface SecurityMasterCheck {
   saveable: boolean;
 }
 
+export interface WorldCheckAttachment {
+  id: string;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  sizeBytes: number | null;
+  /** @nullable */
+  url: string | null;
+  /** @nullable */
+  label: string | null;
+}
+
+export interface WorldCheckReply {
+  /** @nullable */
+  remark: string | null;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  sizeBytes: number | null;
+  by: string;
+  at: string;
+  attachments: WorldCheckAttachment[];
+}
+
+export type WorldCheckSentKind = typeof WorldCheckSentKind[keyof typeof WorldCheckSentKind];
+
+
+export const WorldCheckSentKind = {
+  REVIEW_AGAIN: 'REVIEW_AGAIN',
+  EXTRA: 'EXTRA',
+} as const;
+
+/**
+ * @nullable
+ */
+export type WorldCheckSentFileStatus = typeof WorldCheckSentFileStatus[keyof typeof WorldCheckSentFileStatus] | null;
+
+
+export const WorldCheckSentFileStatus = {
+  WAITING: 'WAITING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export interface WorldCheckSentFile {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  /** @nullable */
+  status: WorldCheckSentFileStatus;
+  answer: WorldCheckReply | null;
+}
+
+export interface WorldCheckSent {
+  id: string;
+  kind: WorldCheckSentKind;
+  note: string;
+  sentBy: string;
+  /** @nullable */
+  sentByRole: string | null;
+  sentAt: string;
+  files: WorldCheckSentFile[];
+}
+
 export interface DocumentDecisionRequest {
   /** @nullable */
   verified: boolean | null;
@@ -6073,6 +5969,8 @@ export const ReviewEventKind = {
   ADMIN_REJECTED: 'ADMIN_REJECTED',
   WEALTH_APPROVED: 'WEALTH_APPROVED',
   WEALTH_REJECTED: 'WEALTH_REJECTED',
+  FORM_APPROVED: 'FORM_APPROVED',
+  FORM_REJECTED: 'FORM_REJECTED',
 } as const;
 
 /**
@@ -6165,6 +6063,115 @@ export interface LostRequest {
   note: string | null;
 }
 
+export interface MakeMainRequest {
+  /** @nullable */
+  relationship: string | null;
+}
+
+export interface FormFile {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** @nullable */
+  uploadedBy: string | null;
+  uploadedAt: string;
+}
+
+/**
+ * @nullable
+ */
+export type FormsViewStage = typeof FormsViewStage[keyof typeof FormsViewStage] | null;
+
+
+export const FormsViewStage = {
+  FILLING_FORMS: 'FILLING_FORMS',
+  DOCUMENTS_PENDING: 'DOCUMENTS_PENDING',
+  INCOME_CHECK: 'INCOME_CHECK',
+  WITH_COMPLIANCE: 'WITH_COMPLIANCE',
+  COMPLIANCE_REVIEW: 'COMPLIANCE_REVIEW',
+  ADMIN_REVIEW: 'ADMIN_REVIEW',
+  MORE_DOCUMENTS: 'MORE_DOCUMENTS',
+  REJECTED: 'REJECTED',
+  AGREEMENT_PENDING: 'AGREEMENT_PENDING',
+  ONBOARDED: 'ONBOARDED',
+} as const;
+
+export type HolderFormForm = typeof HolderFormForm[keyof typeof HolderFormForm];
+
+
+export const HolderFormForm = {
+  RISK_PROFILE: 'RISK_PROFILE',
+  SELF_CERT: 'SELF_CERT',
+} as const;
+
+export type HolderFormState = typeof HolderFormState[keyof typeof HolderFormState];
+
+
+export const HolderFormState = {
+  NOT_SENT: 'NOT_SENT',
+  CHANGED: 'CHANGED',
+  WAITING: 'WAITING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export interface HolderForm {
+  form: HolderFormForm;
+  title: string;
+  asked: boolean;
+  started: boolean;
+  complete: boolean;
+  missing: number;
+  /** @nullable */
+  firstMissing: string | null;
+  state: HolderFormState;
+  /** @nullable */
+  sentAt: string | null;
+  /** @nullable */
+  sentBy: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decidedBy: string | null;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  profile: string | null;
+  files: FormFile[];
+}
+
+export interface HolderForms {
+  customerId: string;
+  name: string;
+  primary: boolean;
+  index: number;
+  forms: HolderForm[];
+}
+
+export interface ModelOption {
+  id: string;
+  name: string;
+}
+
+export interface ModelPick {
+  /** @nullable */
+  profile: string | null;
+  /** @nullable */
+  fromHolder: string | null;
+  models: ModelOption[];
+  /** @nullable */
+  pickedAt: string | null;
+}
+
+export interface FormsView {
+  /** @nullable */
+  stage: FormsViewStage;
+  entity: boolean;
+  holders: HolderForms[];
+  model: ModelPick | null;
+}
+
 export type FollowUpRequestMethod = typeof FollowUpRequestMethod[keyof typeof FollowUpRequestMethod];
 
 
@@ -6201,21 +6208,6 @@ export interface FollowUpRequest {
   /** @nullable */
   nextFollowUp: string | null;
   status: FollowUpRequestStatus;
-}
-
-export interface EmailRequest {
-  /**
-     * @minLength 0
-     * @maxLength 300
-     */
-  subject: string;
-  /**
-     * @minLength 0
-     * @maxLength 8000
-     */
-  message: string;
-  /** @nullable */
-  nextFollowUp: string | null;
 }
 
 export interface Converted {
@@ -6277,9 +6269,8 @@ export interface ApprovalDecisionRequest {
   comment: string | null;
 }
 
-export interface AdminSignRequest {
-  /** @nullable */
-  signature: string | null;
+export interface SendRequest {
+  application: OnboardingApplication | null;
 }
 
 /**
@@ -6321,6 +6312,28 @@ export interface AgreementView {
   adminSignedBy: string | null;
   mayAdminSign: boolean;
   preview: boolean;
+  /** @nullable */
+  sentAt: string | null;
+  /** @nullable */
+  sentBy: string | null;
+  /** @nullable */
+  rejectedAt: string | null;
+  /** @nullable */
+  rejectedBy: string | null;
+  /** @nullable */
+  rejectReason: string | null;
+  maySend: boolean;
+  mayReject: boolean;
+}
+
+export interface RejectRequest {
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface AdminSignRequest {
+  /** @nullable */
+  signature: string | null;
 }
 
 export interface AdminDecisionRequest {
@@ -7273,6 +7286,24 @@ export interface MarketReply {
   answeredBy: string;
 }
 
+export type DecidedDecision = typeof DecidedDecision[keyof typeof DecidedDecision];
+
+
+export const DecidedDecision = {
+  GO_AHEAD: 'GO_AHEAD',
+  STOP: 'STOP',
+} as const;
+
+export interface Decided {
+  decision: DecidedDecision;
+  remark: string;
+  fileName: string;
+  sizeBytes: number;
+  decidedBy: string;
+  decidedAt: string;
+  attachments: WorldCheckAttachment[];
+}
+
 export interface NamePaperRequest {
   /**
      * @minLength 0
@@ -7369,6 +7400,7 @@ export interface KycDocumentRow {
   uploadedByName: string | null;
   uploadedAt: string;
   clientArchived: boolean;
+  withCompliance: boolean;
 }
 
 export interface KycDecision {
@@ -7388,6 +7420,47 @@ export interface KycDecisionRequest {
      * @maxLength 500
      */
   reason: string;
+}
+
+export interface KycPaperDecision {
+  documentId: string;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface KycDecisionsRequest {
+  approved: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     * @nullable
+     */
+  reason: string | null;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  papers: KycPaperDecision[];
+}
+
+export type KycDecisionsClientKycStatus = typeof KycDecisionsClientKycStatus[keyof typeof KycDecisionsClientKycStatus];
+
+
+export const KycDecisionsClientKycStatus = {
+  NOT_SUBMITTED: 'NOT_SUBMITTED',
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface KycDecisions {
+  documents: KycDocumentRow[];
+  clientKycStatus: KycDecisionsClientKycStatus;
 }
 
 export interface KycReminder {
@@ -7540,6 +7613,32 @@ export interface ClientKycFile {
   prospectId: string | null;
   /** @nullable */
   onboardedFrom: string | null;
+}
+
+export interface PaperAskRequest {
+  /** @nullable */
+  paperName: string | null;
+  /** @nullable */
+  note: string | null;
+  /** @nullable */
+  dueOn: string | null;
+}
+
+export interface PaperAsk {
+  id: string;
+  customerId: string;
+  holderName: string;
+  paperId: string;
+  /** @nullable */
+  kind: string | null;
+  paper: string;
+  /** @nullable */
+  note: string | null;
+  dueOn: string;
+  askedAt: string;
+  askedByName: string;
+  /** @nullable */
+  answeredAt: string | null;
 }
 
 /**
@@ -8534,78 +8633,6 @@ export interface AssistantReply {
   action: AssistantAction | null;
 }
 
-export type RatingRequestChosen = {[key: string]: string};
-
-/**
- * @nullable
- */
-export type RatingRequestOverrides = {[key: string]: string} | null;
-
-export interface RatingRequest {
-  chosen: RatingRequestChosen;
-  /** @nullable */
-  overrides: RatingRequestOverrides;
-  /**
-     * @minLength 0
-     * @maxLength 2000
-     * @nullable
-     */
-  note: string | null;
-}
-
-export type RatingLineRowGroup = typeof RatingLineRowGroup[keyof typeof RatingLineRowGroup];
-
-
-export const RatingLineRowGroup = {
-  CUSTOMER: 'CUSTOMER',
-  COUNTRY: 'COUNTRY',
-  PRODUCT: 'PRODUCT',
-  CHANNEL: 'CHANNEL',
-  VALUE: 'VALUE',
-} as const;
-
-export interface RatingLineRow {
-  group: RatingLineRowGroup;
-  groupTitle: string;
-  factorName: string;
-  optionLabel: string;
-  score: number;
-  weight: number;
-  fromTheRecord: boolean;
-  /** @nullable */
-  whatTheRecordSaid: string | null;
-  /** @nullable */
-  overriddenBecause: string | null;
-}
-
-export type RatingRowDueDiligence = typeof RatingRowDueDiligence[keyof typeof RatingRowDueDiligence];
-
-
-export const RatingRowDueDiligence = {
-  SIMPLIFIED: 'SIMPLIFIED',
-  STANDARD: 'STANDARD',
-  ENHANCED: 'ENHANCED',
-} as const;
-
-export interface RatingRow {
-  id: string;
-  customerId: string;
-  score: number;
-  bandName: string;
-  bandFrom: number;
-  dueDiligence: RatingRowDueDiligence;
-  dueDiligenceTitle: string;
-  nextReviewOn: string;
-  overdue: boolean;
-  /** @nullable */
-  forcedBy: string | null;
-  /** @nullable */
-  note: string | null;
-  ratedByName: string;
-  ratedAt: string;
-  lines: RatingLineRow[];
-}
-
 export interface StaffUserCreated {
   user: StaffUserDetail;
   temporaryPassword: string;
@@ -9052,6 +9079,33 @@ export interface ProspectPage {
   size: number;
 }
 
+export type WorldCheckPastDecisionDecision = typeof WorldCheckPastDecisionDecision[keyof typeof WorldCheckPastDecisionDecision];
+
+
+export const WorldCheckPastDecisionDecision = {
+  GO_AHEAD: 'GO_AHEAD',
+  STOP: 'STOP',
+} as const;
+
+export interface WorldCheckPastDecision {
+  /** @nullable */
+  earlierId: string | null;
+  decision: WorldCheckPastDecisionDecision;
+  remark: string;
+  fileName: string;
+  sizeBytes: number;
+  decidedBy: string;
+  decidedAt: string;
+  attachments: WorldCheckAttachment[];
+}
+
+export interface WorldCheckThread {
+  /** @nullable */
+  worldCheck: string | null;
+  decisions: WorldCheckPastDecision[];
+  sends: WorldCheckSent[];
+}
+
 export type TimelineEntryDetails = {[key: string]: string};
 
 export interface TimelineEntry {
@@ -9064,12 +9118,42 @@ export interface TimelineEntry {
   details: TimelineEntryDetails;
 }
 
+export interface SamePersonCheck {
+  /** @nullable */
+  usedBy: string | null;
+}
+
 export interface ApprovalReadiness {
   toApprove: string[];
   wealthSent: boolean;
   wealthToSend: string[];
   wealthApproved: boolean;
   wealthToApprove: string[];
+  formsToSend: string[];
+  formsToApprove: string[];
+}
+
+export interface SelfCertificationForm {
+  customerId: string;
+  name: string;
+  primary: boolean;
+  /** @nullable */
+  signedAt: string | null;
+  /** @nullable */
+  signedBy: string | null;
+  /** @nullable */
+  signature: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type SelfCertificationsApplication = {[key: string]: unknown} | null;
+
+export interface SelfCertifications {
+  forms: SelfCertificationForm[];
+  /** @nullable */
+  application: SelfCertificationsApplication;
 }
 
 export interface DuplicateCheck {
@@ -9079,6 +9163,10 @@ export interface DuplicateCheck {
   prospectName: string | null;
   /** @nullable */
   prospectReference: string | null;
+  /** @nullable */
+  emailUsedBy: string | null;
+  /** @nullable */
+  personUsedBy: string | null;
 }
 
 export interface AssigneeChoice {
@@ -9088,6 +9176,10 @@ export interface AssigneeChoice {
   /** @nullable */
   photo: string | null;
   prospects: number;
+}
+
+export interface NewProspects {
+  prospects: string[];
 }
 
 export interface ProposalCounts {
@@ -9684,6 +9776,7 @@ export interface Assigned {
   clients: AssignedClients;
   prospects: AssignedProspects;
   mayAssign: boolean;
+  byDefault: string[];
 }
 
 export interface CasePage {
@@ -9761,6 +9854,73 @@ export interface MyDeclarationRow {
   /** @nullable */
   dueOn: string | null;
   overdue: boolean;
+}
+
+export interface Person {
+  fullName: string;
+  role: string;
+}
+
+export type WaitingClientType = typeof WaitingClientType[keyof typeof WaitingClientType];
+
+
+export const WaitingClientType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  ENTITY: 'ENTITY',
+} as const;
+
+export interface Waiting {
+  id: string;
+  reference: string;
+  fullName: string;
+  clientType: WaitingClientType;
+  /** @nullable */
+  country: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  people: Person[];
+  relationshipManagers: string[];
+  addedBy: string;
+  addedAt: string;
+  isNew: boolean;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  passportNumber: string | null;
+}
+
+export type DecidedRowClientType = typeof DecidedRowClientType[keyof typeof DecidedRowClientType];
+
+
+export const DecidedRowClientType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  ENTITY: 'ENTITY',
+} as const;
+
+export interface DecidedRow {
+  id: string;
+  reference: string;
+  fullName: string;
+  clientType: DecidedRowClientType;
+  /** @nullable */
+  country: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  people: Person[];
+  relationshipManagers: string[];
+  addedBy: string;
+  addedAt: string;
+  decided: Decided;
+  filesWaiting: number;
+  isNew: boolean;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  passportNumber: string | null;
 }
 
 export type ReviewPaperReviewState = typeof ReviewPaperReviewState[keyof typeof ReviewPaperReviewState];
@@ -9842,6 +10002,7 @@ export interface ReviewQueue {
   expiring: number;
   rejected: number;
   reUpload: number;
+  waiting: number;
 }
 
 export interface HolderStill {
@@ -9883,6 +10044,7 @@ export interface ProspectReviewRow {
   stillByHolder: HolderStill[];
   wealthSent: number;
   wealthHolders: number;
+  formsWaiting: number;
 }
 
 export interface ProspectQueue {
@@ -9919,7 +10081,6 @@ export interface ExpiredClient {
   /** @nullable */
   advisorName: string | null;
   lapsed: LapsedPaper[];
-  lastReminder: KycReminder | null;
 }
 
 export type FreshCopyClientType = typeof FreshCopyClientType[keyof typeof FreshCopyClientType];
@@ -9983,6 +10144,63 @@ export interface KycQueue {
   oldestWaitingSince: string | null;
 }
 
+export type KycDecisionRowSubject = typeof KycDecisionRowSubject[keyof typeof KycDecisionRowSubject];
+
+
+export const KycDecisionRowSubject = {
+  PAPER: 'PAPER',
+  WEALTH: 'WEALTH',
+  FORM: 'FORM',
+  FINAL: 'FINAL',
+  WORLD_CHECK: 'WORLD_CHECK',
+  WORLD_CHECK_FILE: 'WORLD_CHECK_FILE',
+} as const;
+
+export type KycDecisionRowDecision = typeof KycDecisionRowDecision[keyof typeof KycDecisionRowDecision];
+
+
+export const KycDecisionRowDecision = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  RE_UPLOAD: 'RE_UPLOAD',
+} as const;
+
+export interface KycDecisionRow {
+  id: string;
+  subject: KycDecisionRowSubject;
+  what: string;
+  /** @nullable */
+  prospectId: string | null;
+  /** @nullable */
+  customerId: string | null;
+  /** @nullable */
+  reference: string | null;
+  name: string;
+  /** @nullable */
+  holder: string | null;
+  decision: KycDecisionRowDecision;
+  /** @nullable */
+  remark: string | null;
+  /** @nullable */
+  decidedBy: string | null;
+  decidedAt: string;
+  /** @nullable */
+  documentId: string | null;
+  /** @nullable */
+  fileName: string | null;
+}
+
+export interface KycDecisionHistory {
+  items: KycDecisionRow[];
+  page: number;
+  size: number;
+  totalItems: number;
+  every: number;
+  approved: number;
+  rejected: number;
+  reUpload: number;
+}
+
 export interface DraftRow {
   caseId: string;
   /** @nullable */
@@ -10003,6 +10221,13 @@ export interface CustomerPage {
   page: number;
   size: number;
   totalItems: number;
+}
+
+export interface NewInQueue {
+  prospects: string[];
+  clients: string[];
+  worldCheck: string[];
+  holders: string[];
 }
 
 export interface BreakAmount {
@@ -10239,6 +10464,7 @@ export const DownloadChoicesPreselected = {
   DATE_OF_BIRTH: 'DATE_OF_BIRTH',
   TRADE_LICENCE: 'TRADE_LICENCE',
   FIRM: 'FIRM',
+  RANDOM: 'RANDOM',
 } as const;
 
 export interface DownloadChoices {
@@ -10246,6 +10472,7 @@ export interface DownloadChoices {
   dateOfBirthOnFile: boolean;
   tradeLicenceOnFile: boolean;
   firmSet: boolean;
+  randomAllowed: boolean;
 }
 
 export interface DeactivationQueue {
@@ -10660,21 +10887,6 @@ export interface FirmDashboard {
   unconverted: number;
 }
 
-export interface Band {
-  name: string;
-  dueDiligence: string;
-  clients: number;
-  percent: number;
-}
-
-export interface AmlOverview {
-  clients: number;
-  bands: Band[];
-  neverScored: number;
-  reassessmentsDue: number;
-  highRisk: number;
-}
-
 export interface KycOverview {
   clients: number;
   approved: number;
@@ -10700,7 +10912,6 @@ export interface Expiring {
 export interface ComplianceDashboard {
   days: number;
   kyc: KycOverview;
-  aml: AmlOverview;
   queue: ComplianceWaiting[];
   expiring: Expiring;
   declarations: ComplianceWaiting[];
@@ -13911,51 +14122,6 @@ export interface AssistantConversation {
   market: MarketAnswer[];
 }
 
-export interface RatedClientRow {
-  customerId: string;
-  clientName: string;
-  clientCode: string;
-  /** @nullable */
-  clientPhoto: string | null;
-  standing: RatingRow | null;
-}
-
-export type RiskCountsByBand = {[key: string]: number};
-
-export interface RiskCounts {
-  all: number;
-  neverRated: number;
-  overdue: number;
-  byBand: RiskCountsByBand;
-}
-
-export interface RatedClientsPage {
-  items: RatedClientRow[];
-  page: number;
-  size: number;
-  totalItems: number;
-  counts: RiskCounts;
-}
-
-export interface LineForClient {
-  factorId: string;
-  /** @nullable */
-  onFile: string | null;
-  /** @nullable */
-  answers: string | null;
-  byFallback: boolean;
-}
-
-export interface ClientSheet {
-  customerId: string;
-  clientName: string;
-  clientCode: string;
-  sheet: Sheet;
-  fromTheRecord: LineForClient[];
-  standing: RatingRow | null;
-  history: RatingRow[];
-}
-
 export interface StaffUserCounts {
   total: number;
   active: number;
@@ -14046,8 +14212,6 @@ export const PermissionOptionPermission = {
   APPROVE_PROPOSALS: 'APPROVE_PROPOSALS',
   APPROVE_PORTFOLIO_CHANGES: 'APPROVE_PORTFOLIO_CHANGES',
   APPROVE_CLIENT_REQUESTS: 'APPROVE_CLIENT_REQUESTS',
-  MANAGE_AML_MATRIX: 'MANAGE_AML_MATRIX',
-  RATE_AML_RISK: 'RATE_AML_RISK',
   ASSIGN_WORK: 'ASSIGN_WORK',
   MANAGE_BANK_FEEDS: 'MANAGE_BANK_FEEDS',
   MANAGE_BANK_CREDENTIALS: 'MANAGE_BANK_CREDENTIALS',
@@ -14098,6 +14262,7 @@ export const ScreenOptionScreen = {
   CLIENT_MANAGEMENT: 'CLIENT_MANAGEMENT',
   PROSPECTIVE_CLIENTS: 'PROSPECTIVE_CLIENTS',
   WEALTH_SHEET: 'WEALTH_SHEET',
+  PRICING: 'PRICING',
   ALL_CLIENTS: 'ALL_CLIENTS',
   ASSIGNED_CUSTOMERS: 'ASSIGNED_CUSTOMERS',
   DEACTIVATION_REQUESTS: 'DEACTIVATION_REQUESTS',
@@ -14121,8 +14286,6 @@ export const ScreenOptionScreen = {
   KYC_DOCUMENTS: 'KYC_DOCUMENTS',
   KYC_CHECKLIST: 'KYC_CHECKLIST',
   ENTITY_DETAILS: 'ENTITY_DETAILS',
-  AML_RISK: 'AML_RISK',
-  AML_RISK_MATRIX: 'AML_RISK_MATRIX',
   BANK_FEEDS: 'BANK_FEEDS',
   SYNC_ERRORS: 'SYNC_ERRORS',
   HOLDINGS_CHECK: 'HOLDINGS_CHECK',
@@ -14273,7 +14436,24 @@ export type AddProspectParams = {
 draft?: boolean;
 };
 
+export type SendWorldCheckNoteParams = {
+note?: string;
+};
+
+export type SendWorldCheckNoteBody = {
+  files?: (Blob | File)[];
+};
+
 export type UploadProspectWealthBody = {
+  file: Blob | File;
+  password?: string;
+};
+
+export type AddWealthFileParams = {
+description?: string;
+};
+
+export type AddWealthFileBody = {
   file: Blob | File;
 };
 
@@ -14297,6 +14477,10 @@ export const AddSharedDocumentReceivedHow = {
 
 export type AddSharedDocumentBody = {
   files?: (Blob | File)[];
+};
+
+export type AttachProspectFormFileBody = {
+  file: Blob | File;
 };
 
 export type SendProspectToComplianceParams = {
@@ -14399,6 +14583,42 @@ export const ListOnboardingCasesSignOff = {
   RETURNED: 'RETURNED',
 } as const;
 
+export type DecideWorldCheckParams = {
+decision?: DecideWorldCheckDecision;
+remark?: string;
+};
+
+export type DecideWorldCheckDecision = typeof DecideWorldCheckDecision[keyof typeof DecideWorldCheckDecision];
+
+
+export const DecideWorldCheckDecision = {
+  GO_AHEAD: 'GO_AHEAD',
+  STOP: 'STOP',
+} as const;
+
+export type DecideWorldCheckBody = {
+  file?: Blob | File;
+  files?: (Blob | File)[];
+};
+
+export type AnswerWorldCheckFileParams = {
+decision?: AnswerWorldCheckFileDecision;
+remark?: string;
+};
+
+export type AnswerWorldCheckFileDecision = typeof AnswerWorldCheckFileDecision[keyof typeof AnswerWorldCheckFileDecision];
+
+
+export const AnswerWorldCheckFileDecision = {
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
+} as const;
+
+export type AnswerWorldCheckFileBody = {
+  file?: Blob | File;
+  files?: (Blob | File)[];
+};
+
 export type UploadKycDocumentParams = {
 kind: UploadKycDocumentKind;
 otherName?: string;
@@ -14424,6 +14644,16 @@ export const UploadKycDocumentKind = {
 } as const;
 
 export type UploadKycDocumentBody = {
+  file: Blob | File;
+};
+
+export type AddDeskPaperParams = {
+name: string;
+note?: string;
+expiresOn?: string;
+};
+
+export type AddDeskPaperBody = {
   file: Blob | File;
 };
 
@@ -14617,10 +14847,42 @@ export type RejectedRecordsParams = {
 limit?: number;
 };
 
+export type DownloadWorldCheckReportParams = {
+download?: boolean;
+};
+
+export type DownloadWorldCheckSentFileParams = {
+download?: boolean;
+};
+
+export type DownloadWorldCheckAnswerFileParams = {
+download?: boolean;
+};
+
+export type DownloadEarlierWorldCheckReportParams = {
+download?: boolean;
+};
+
+export type DownloadWorldCheckAttachmentParams = {
+download?: boolean;
+};
+
+export type CheckProspectHolderSamePersonParams = {
+dateOfBirth?: string;
+passportNumber?: string;
+holder?: string;
+};
+
+export type ZipProspectDocumentsParams = {
+holder: string;
+};
+
 export type CheckProspectDuplicatesParams = {
 email?: string;
 phone?: string;
 except?: string;
+dateOfBirth?: string;
+passportNumber?: string;
 };
 
 export type ListProposalsAwaitingMyAnswerParams = {
@@ -14709,6 +14971,7 @@ query?: string;
 standing?: ListClientsForReviewStanding;
 page?: number;
 size?: number;
+waiting?: boolean;
 };
 
 export type ListClientsForReviewStanding = typeof ListClientsForReviewStanding[keyof typeof ListClientsForReviewStanding];
@@ -14746,6 +15009,34 @@ export const ListKycDocumentsState = {
 export type ReadKycDocumentParams = {
 download?: boolean;
 };
+
+export type ListKycDecisionsParams = {
+tab: ListKycDecisionsTab;
+decision?: ListKycDecisionsDecision;
+query?: string;
+newestFirst?: boolean;
+page?: number;
+size?: number;
+};
+
+export type ListKycDecisionsTab = typeof ListKycDecisionsTab[keyof typeof ListKycDecisionsTab];
+
+
+export const ListKycDecisionsTab = {
+  WORLD_CHECK: 'WORLD_CHECK',
+  PROSPECTS: 'PROSPECTS',
+  CLIENTS: 'CLIENTS',
+  DUE_AGAIN: 'DUE_AGAIN',
+} as const;
+
+export type ListKycDecisionsDecision = typeof ListKycDecisionsDecision[keyof typeof ListKycDecisionsDecision];
+
+
+export const ListKycDecisionsDecision = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  RE_UPLOAD: 'RE_UPLOAD',
+} as const;
 
 export type SearchClientsForKycParams = {
 query?: string;
@@ -15056,12 +15347,6 @@ export const ExportAuditEventsOutcome = {
   SUCCESS: 'SUCCESS',
   FAILURE: 'FAILURE',
 } as const;
-
-export type ListAmlRatedClientsParams = {
-query?: string;
-page?: number;
-size?: number;
-};
 
 export type ExportStaffUsersParams = {
 query?: string;
@@ -16376,6 +16661,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveWealthProfileMutationOptions(options), queryClient);
     }
 
+export const getSaveWealthCurrencyUrl = (id: string,
+    holderId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/wealth/holders/${holderId}/currency`
+}
+
+export const saveWealthCurrency = async (id: string,
+    holderId: string,
+    wealthCurrencyRequest: WealthCurrencyRequest, options?: Parameters<typeof http>[1]): Promise<WealthView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<WealthView>(getSaveWealthCurrencyUrl(id,holderId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(wealthCurrencyRequest)
+  }
+);}
+
+
+
+
+
+export const getSaveWealthCurrencyMutationKey = () => ['saveWealthCurrency'] as const;
+
+export const getSaveWealthCurrencyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveWealthCurrency>>, TError,SaveWealthCurrencyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveWealthCurrency>>, TError,SaveWealthCurrencyMutationVariables, TContext> => {
+
+const mutationKey = getSaveWealthCurrencyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveWealthCurrency>>, SaveWealthCurrencyMutationVariables> = (props) => {
+          const {id,holderId,data} = props ?? {};
+
+          return  saveWealthCurrency(id,holderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveWealthCurrencyMutationResult = NonNullable<Awaited<ReturnType<typeof saveWealthCurrency>>>
+    export type SaveWealthCurrencyMutationBody = WealthCurrencyRequest
+    export type SaveWealthCurrencyMutationError = unknown
+    export type SaveWealthCurrencyMutationVariables = {id: string;holderId: string;data: WealthCurrencyRequest}
+
+    export const useSaveWealthCurrency = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveWealthCurrency>>, TError,SaveWealthCurrencyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveWealthCurrency>>,
+        TError,
+        SaveWealthCurrencyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveWealthCurrencyMutationOptions(options), queryClient);
+    }
+
 export const getUpdateProspectPartyUrl = (id: string,
     partyId: string,) => {
 
@@ -16769,184 +17139,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRemoveProspectHolderMutationOptions(options), queryClient);
-    }
-
-export const getGetProspectEmailDraftUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/prospects/${id}/email-draft`
-}
-
-export const getProspectEmailDraft = async (id: string, options?: Parameters<typeof http>[1]): Promise<EmailDraft> => {
-
-  return http<EmailDraft>(getGetProspectEmailDraftUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetProspectEmailDraftQueryKey = (id: string,) => {
-    return [
-    `/api/backoffice/prospects/${id}/email-draft`
-    ] as const;
-    }
-
-
-export const getGetProspectEmailDraftQueryOptions = <TData = Awaited<ReturnType<typeof getProspectEmailDraft>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData>>, request?: SecondParameter<typeof http>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetProspectEmailDraftQueryKey(id);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectEmailDraft>>> = ({ signal }) => getProspectEmailDraft(id, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetProspectEmailDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectEmailDraft>>>
-export type GetProspectEmailDraftQueryError = unknown
-
-
-export function useGetProspectEmailDraft<TData = Awaited<ReturnType<typeof getProspectEmailDraft>>, TError = unknown>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getProspectEmailDraft>>,
-          TError,
-          Awaited<ReturnType<typeof getProspectEmailDraft>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetProspectEmailDraft<TData = Awaited<ReturnType<typeof getProspectEmailDraft>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getProspectEmailDraft>>,
-          TError,
-          Awaited<ReturnType<typeof getProspectEmailDraft>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetProspectEmailDraft<TData = Awaited<ReturnType<typeof getProspectEmailDraft>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useGetProspectEmailDraft<TData = Awaited<ReturnType<typeof getProspectEmailDraft>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEmailDraft>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetProspectEmailDraftQueryOptions(id,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getSaveProspectEmailDraftUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/prospects/${id}/email-draft`
-}
-
-export const saveProspectEmailDraft = async (id: string,
-    emailDraftRequest: EmailDraftRequest, options?: Parameters<typeof http>[1]): Promise<EmailDraft> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<EmailDraft>(getSaveProspectEmailDraftUrl(id),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(emailDraftRequest)
-  }
-);}
-
-
-
-
-
-export const getSaveProspectEmailDraftMutationKey = () => ['saveProspectEmailDraft'] as const;
-
-export const getSaveProspectEmailDraftMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProspectEmailDraft>>, TError,SaveProspectEmailDraftMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof saveProspectEmailDraft>>, TError,SaveProspectEmailDraftMutationVariables, TContext> => {
-
-const mutationKey = getSaveProspectEmailDraftMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveProspectEmailDraft>>, SaveProspectEmailDraftMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  saveProspectEmailDraft(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SaveProspectEmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof saveProspectEmailDraft>>>
-    export type SaveProspectEmailDraftMutationBody = EmailDraftRequest
-    export type SaveProspectEmailDraftMutationError = unknown
-    export type SaveProspectEmailDraftMutationVariables = {id: string;data: EmailDraftRequest}
-
-    export const useSaveProspectEmailDraft = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProspectEmailDraft>>, TError,SaveProspectEmailDraftMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof saveProspectEmailDraft>>,
-        TError,
-        SaveProspectEmailDraftMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSaveProspectEmailDraftMutationOptions(options), queryClient);
     }
 
 export const getMarkProspectKycCheckUrl = (id: string,
@@ -19689,6 +19881,252 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveMineMutationOptions(options), queryClient);
     }
 
+export const getGetOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const getOwnList = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+  return http<OwnListView>(getGetOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOwnListQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/own-lists/${customerId}`
+    ] as const;
+    }
+
+
+export const getGetOwnListQueryOptions = <TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOwnListQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOwnList>>> = ({ signal }) => getOwnList(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOwnListQueryResult = NonNullable<Awaited<ReturnType<typeof getOwnList>>>
+export type GetOwnListQueryError = unknown
+
+
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOwnList>>,
+          TError,
+          Awaited<ReturnType<typeof getOwnList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOwnList>>,
+          TError,
+          Awaited<ReturnType<typeof getOwnList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetOwnList<TData = Awaited<ReturnType<typeof getOwnList>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOwnListQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const saveOwnList = async (customerId: string,
+    saveOwnListRequest: SaveOwnListRequest, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<OwnListView>(getSaveOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveOwnListRequest)
+  }
+);}
+
+
+
+
+
+export const getSaveOwnListMutationKey = () => ['saveOwnList'] as const;
+
+export const getSaveOwnListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext> => {
+
+const mutationKey = getSaveOwnListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveOwnList>>, SaveOwnListMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  saveOwnList(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveOwnListMutationResult = NonNullable<Awaited<ReturnType<typeof saveOwnList>>>
+    export type SaveOwnListMutationBody = SaveOwnListRequest
+    export type SaveOwnListMutationError = unknown
+    export type SaveOwnListMutationVariables = {customerId: string;data: SaveOwnListRequest}
+
+    export const useSaveOwnList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOwnList>>, TError,SaveOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveOwnList>>,
+        TError,
+        SaveOwnListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveOwnListMutationOptions(options), queryClient);
+    }
+
+export const getClearOwnListUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists/${customerId}`
+}
+
+export const clearOwnList = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<OwnListView> => {
+
+  return http<OwnListView>(getClearOwnListUrl(customerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getClearOwnListMutationKey = () => ['clearOwnList'] as const;
+
+export const getClearOwnListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext> => {
+
+const mutationKey = getClearOwnListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearOwnList>>, ClearOwnListMutationVariables> = (props) => {
+          const {customerId} = props ?? {};
+
+          return  clearOwnList(customerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearOwnListMutationResult = NonNullable<Awaited<ReturnType<typeof clearOwnList>>>
+
+    export type ClearOwnListMutationError = unknown
+    export type ClearOwnListMutationVariables = {customerId: string}
+
+    export const useClearOwnList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearOwnList>>, TError,ClearOwnListMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clearOwnList>>,
+        TError,
+        ClearOwnListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClearOwnListMutationOptions(options), queryClient);
+    }
+
 export const getChangeKycPaperFrequencyUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',
     paperId: string,) => {
 
@@ -22115,321 +22553,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getChangeCallNoteMutationOptions(options), queryClient);
     }
 
-export const getChangeAmlFactorUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/factors/${id}`
-}
-
-export const changeAmlFactor = async (id: string,
-    factorRequest: FactorRequest, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<Sheet>(getChangeAmlFactorUrl(id),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(factorRequest)
-  }
-);}
-
-
-
-
-
-export const getChangeAmlFactorMutationKey = () => ['changeAmlFactor'] as const;
-
-export const getChangeAmlFactorMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAmlFactor>>, TError,ChangeAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof changeAmlFactor>>, TError,ChangeAmlFactorMutationVariables, TContext> => {
-
-const mutationKey = getChangeAmlFactorMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeAmlFactor>>, ChangeAmlFactorMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  changeAmlFactor(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ChangeAmlFactorMutationResult = NonNullable<Awaited<ReturnType<typeof changeAmlFactor>>>
-    export type ChangeAmlFactorMutationBody = FactorRequest
-    export type ChangeAmlFactorMutationError = unknown
-    export type ChangeAmlFactorMutationVariables = {id: string;data: FactorRequest}
-
-    export const useChangeAmlFactor = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAmlFactor>>, TError,ChangeAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof changeAmlFactor>>,
-        TError,
-        ChangeAmlFactorMutationVariables,
-        TContext
-      > => {
-      return useMutation(getChangeAmlFactorMutationOptions(options), queryClient);
-    }
-
-export const getRetireAmlFactorUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/factors/${id}`
-}
-
-export const retireAmlFactor = async (id: string, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-  return http<Sheet>(getRetireAmlFactorUrl(id),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getRetireAmlFactorMutationKey = () => ['retireAmlFactor'] as const;
-
-export const getRetireAmlFactorMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retireAmlFactor>>, TError,RetireAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof retireAmlFactor>>, TError,RetireAmlFactorMutationVariables, TContext> => {
-
-const mutationKey = getRetireAmlFactorMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retireAmlFactor>>, RetireAmlFactorMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  retireAmlFactor(id,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RetireAmlFactorMutationResult = NonNullable<Awaited<ReturnType<typeof retireAmlFactor>>>
-
-    export type RetireAmlFactorMutationError = unknown
-    export type RetireAmlFactorMutationVariables = {id: string}
-
-    export const useRetireAmlFactor = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retireAmlFactor>>, TError,RetireAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof retireAmlFactor>>,
-        TError,
-        RetireAmlFactorMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRetireAmlFactorMutationOptions(options), queryClient);
-    }
-
-export const getReorderAmlFactorsUrl = () => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/factors/order`
-}
-
-export const reorderAmlFactors = async (orderRequest: OrderRequest, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<Sheet>(getReorderAmlFactorsUrl(),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(orderRequest)
-  }
-);}
-
-
-
-
-
-export const getReorderAmlFactorsMutationKey = () => ['reorderAmlFactors'] as const;
-
-export const getReorderAmlFactorsMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderAmlFactors>>, TError,ReorderAmlFactorsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof reorderAmlFactors>>, TError,ReorderAmlFactorsMutationVariables, TContext> => {
-
-const mutationKey = getReorderAmlFactorsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderAmlFactors>>, ReorderAmlFactorsMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  reorderAmlFactors(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ReorderAmlFactorsMutationResult = NonNullable<Awaited<ReturnType<typeof reorderAmlFactors>>>
-    export type ReorderAmlFactorsMutationBody = OrderRequest
-    export type ReorderAmlFactorsMutationError = unknown
-    export type ReorderAmlFactorsMutationVariables = {data: OrderRequest}
-
-    export const useReorderAmlFactors = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderAmlFactors>>, TError,ReorderAmlFactorsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof reorderAmlFactors>>,
-        TError,
-        ReorderAmlFactorsMutationVariables,
-        TContext
-      > => {
-      return useMutation(getReorderAmlFactorsMutationOptions(options), queryClient);
-    }
-
-export const getSetAmlBandsUrl = () => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/bands`
-}
-
-export const setAmlBands = async (riskBandsRequest: RiskBandsRequest, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<Sheet>(getSetAmlBandsUrl(),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(riskBandsRequest)
-  }
-);}
-
-
-
-
-
-export const getSetAmlBandsMutationKey = () => ['setAmlBands'] as const;
-
-export const getSetAmlBandsMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAmlBands>>, TError,SetAmlBandsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof setAmlBands>>, TError,SetAmlBandsMutationVariables, TContext> => {
-
-const mutationKey = getSetAmlBandsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAmlBands>>, SetAmlBandsMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  setAmlBands(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SetAmlBandsMutationResult = NonNullable<Awaited<ReturnType<typeof setAmlBands>>>
-    export type SetAmlBandsMutationBody = RiskBandsRequest
-    export type SetAmlBandsMutationError = unknown
-    export type SetAmlBandsMutationVariables = {data: RiskBandsRequest}
-
-    export const useSetAmlBands = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAmlBands>>, TError,SetAmlBandsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof setAmlBands>>,
-        TError,
-        SetAmlBandsMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSetAmlBandsMutationOptions(options), queryClient);
-    }
-
 export const getGetStaffUserUrl = (id: string,) => {
 
 
@@ -22609,7 +22732,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
 
 export const getUpdateRoleScreenUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',) => {
+    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',) => {
 
 
 
@@ -22618,7 +22741,7 @@ export const getUpdateRoleScreenUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' 
 }
 
 export const updateRoleScreen = async (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',
+    screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL',
     updateRoleScreenRequest: UpdateRoleScreenRequest, options?: Parameters<typeof http>[1]): Promise<RoleScreensView> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -22680,7 +22803,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateRoleScreenMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoleScreen>>>
     export type UpdateRoleScreenMutationBody = UpdateRoleScreenRequest
     export type UpdateRoleScreenMutationError = unknown
-    export type UpdateRoleScreenMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'AML_RISK' | 'AML_RISK_MATRIX' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL';data: UpdateRoleScreenRequest}
+    export type UpdateRoleScreenMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';screen: 'DASHBOARD' | 'APPROVALS' | 'ASSISTANT' | 'MY_CLEARANCES' | 'MY_DECLARATIONS' | 'SUPPORT' | 'SETTINGS' | 'CLIENT_MANAGEMENT' | 'PROSPECTIVE_CLIENTS' | 'WEALTH_SHEET' | 'PRICING' | 'ALL_CLIENTS' | 'ASSIGNED_CUSTOMERS' | 'DEACTIVATION_REQUESTS' | 'ARCHIVED_CLIENTS' | 'CLIENT_DOCUMENTS' | 'FORMS' | 'POST_ONBOARDING' | 'TRADE_LOGS' | 'BOOK_OVERVIEW' | 'CLIENT_DIRECTORY' | 'BANK_HOLDINGS' | 'SECURITY_MASTER' | 'MODEL_PORTFOLIOS' | 'MODEL_PERFORMANCE' | 'DRIFT' | 'BULK_REBALANCING' | 'MIS' | 'REPORTS' | 'PORTFOLIO_SETTINGS' | 'KYC_REVIEW' | 'KYC_DOCUMENTS' | 'KYC_CHECKLIST' | 'ENTITY_DETAILS' | 'BANK_FEEDS' | 'SYNC_ERRORS' | 'HOLDINGS_CHECK' | 'BANK_CREDENTIALS' | 'STAFF_USERS' | 'PERMISSION_MATRIX' | 'STAFF_TRACKER' | 'STAFF_DECLARATIONS' | 'CONFIG' | 'SIGN_IN_AS' | 'AUDIT_LOG' | 'TRAILS' | 'FAMILY_ACCESS_TRAIL';data: UpdateRoleScreenRequest}
 
     export const useUpdateRoleScreen = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleScreen>>, TError,UpdateRoleScreenMutationVariables, TContext>, request?: SecondParameter<typeof http>}
@@ -22694,7 +22817,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
 
 export const getUpdateRolePermissionUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'MANAGE_AML_MATRIX' | 'RATE_AML_RISK' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS',) => {
+    permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS',) => {
 
 
 
@@ -22703,7 +22826,7 @@ export const getUpdateRolePermissionUrl = (role: 'ADMIN' | 'ADVISOR' | 'COMPLIAN
 }
 
 export const updateRolePermission = async (role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN',
-    permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'MANAGE_AML_MATRIX' | 'RATE_AML_RISK' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS',
+    permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS',
     updateRolePermissionRequest: UpdateRolePermissionRequest, options?: Parameters<typeof http>[1]): Promise<RoleAccessView> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -22765,7 +22888,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateRolePermissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateRolePermission>>>
     export type UpdateRolePermissionMutationBody = UpdateRolePermissionRequest
     export type UpdateRolePermissionMutationError = unknown
-    export type UpdateRolePermissionMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'MANAGE_AML_MATRIX' | 'RATE_AML_RISK' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS';data: UpdateRolePermissionRequest}
+    export type UpdateRolePermissionMutationVariables = {role: 'ADMIN' | 'ADVISOR' | 'COMPLIANCE' | 'OPERATIONS' | 'PORTFOLIO_MANAGER' | 'IT_ADMIN';permission: 'VIEW_CUSTOMER_PROFILE' | 'EXPORT_CUSTOMER_DATA' | 'SEND_PROPOSALS' | 'VIEW_ALL_CLIENTS' | 'VIEW_FAMILY_WEALTH' | 'ASSIGN_ADVISORS' | 'ASSIGN_PORTFOLIO_MANAGERS' | 'ONBOARD_CLIENTS' | 'PROSPECTIVE_CLIENTS' | 'CONVERT_PROSPECTS' | 'CLIENT_SIGN_IN' | 'APPROVE_ONBOARDING' | 'FILL_CLIENT_FORMS' | 'UPLOAD_CLIENT_DOCUMENTS' | 'APPROVE_PROPOSALS' | 'APPROVE_PORTFOLIO_CHANGES' | 'APPROVE_CLIENT_REQUESTS' | 'ASSIGN_WORK' | 'MANAGE_BANK_FEEDS' | 'MANAGE_BANK_CREDENTIALS' | 'MANAGE_USERS_AND_ROLES' | 'VIEW_STAFF_DECLARATIONS' | 'MANAGE_CONFIGURATION' | 'MANAGE_ASSET_CLASSES' | 'VIEW_AUDIT_LOG' | 'SUPPORT_TICKETS' | 'SIGN_IN_AS';data: UpdateRolePermissionRequest}
 
     export const useUpdateRolePermission = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRolePermission>>, TError,UpdateRolePermissionMutationVariables, TContext>, request?: SecondParameter<typeof http>}
@@ -24964,6 +25087,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAddProspectMutationOptions(options), queryClient);
     }
 
+export const getSendWorldCheckNoteUrl = (id: string,
+    params?: SendWorldCheckNoteParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/sends?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/sends`
+}
+
+export const sendWorldCheckNote = async (id: string,
+    sendWorldCheckNoteBody?: SendWorldCheckNoteBody,
+    params?: SendWorldCheckNoteParams, options?: Parameters<typeof http>[1]): Promise<WorldCheckSent> => {
+    const formData = new FormData();
+if(sendWorldCheckNoteBody?.files !== undefined) {
+ sendWorldCheckNoteBody?.files.forEach(value => formData.append(`files`, value));
+ }
+
+  return http<WorldCheckSent>(getSendWorldCheckNoteUrl(id,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getSendWorldCheckNoteMutationKey = () => ['sendWorldCheckNote'] as const;
+
+export const getSendWorldCheckNoteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWorldCheckNote>>, TError,SendWorldCheckNoteMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendWorldCheckNote>>, TError,SendWorldCheckNoteMutationVariables, TContext> => {
+
+const mutationKey = getSendWorldCheckNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendWorldCheckNote>>, SendWorldCheckNoteMutationVariables> = (props) => {
+          const {id,data,params} = props ?? {};
+
+          return  sendWorldCheckNote(id,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendWorldCheckNoteMutationResult = NonNullable<Awaited<ReturnType<typeof sendWorldCheckNote>>>
+    export type SendWorldCheckNoteMutationBody = SendWorldCheckNoteBody | undefined
+    export type SendWorldCheckNoteMutationError = unknown
+    export type SendWorldCheckNoteMutationVariables = {id: string;data?: SendWorldCheckNoteBody;params?: SendWorldCheckNoteParams}
+
+    export const useSendWorldCheckNote = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWorldCheckNote>>, TError,SendWorldCheckNoteMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendWorldCheckNote>>,
+        TError,
+        SendWorldCheckNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendWorldCheckNoteMutationOptions(options), queryClient);
+    }
+
 export const getDecideProspectWealthUrl = (id: string,
     holderId: string,) => {
 
@@ -25062,6 +25267,9 @@ export const uploadProspectWealth = async (id: string,
     const formData = new FormData();
 if(uploadProspectWealthBody?.file !== undefined) {
  formData.append(`file`, uploadProspectWealthBody.file);
+ }
+if(uploadProspectWealthBody?.password !== undefined) {
+ formData.append(`password`, uploadProspectWealthBody.password);
  }
 
   return http<WealthView>(getUploadProspectWealthUrl(id),
@@ -25271,6 +25479,90 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAddWealthPeriodMutationOptions(options), queryClient);
+    }
+
+export const getAddWealthFileUrl = (id: string,
+    holderId: string,
+    params?: AddWealthFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/wealth/holders/${holderId}/files?${stringifiedParams}` : `/api/backoffice/prospects/${id}/wealth/holders/${holderId}/files`
+}
+
+export const addWealthFile = async (id: string,
+    holderId: string,
+    addWealthFileBody?: AddWealthFileBody,
+    params?: AddWealthFileParams, options?: Parameters<typeof http>[1]): Promise<WealthView> => {
+    const formData = new FormData();
+if(addWealthFileBody?.file !== undefined) {
+ formData.append(`file`, addWealthFileBody.file);
+ }
+
+  return http<WealthView>(getAddWealthFileUrl(id,holderId,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAddWealthFileMutationKey = () => ['addWealthFile'] as const;
+
+export const getAddWealthFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWealthFile>>, TError,AddWealthFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof addWealthFile>>, TError,AddWealthFileMutationVariables, TContext> => {
+
+const mutationKey = getAddWealthFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addWealthFile>>, AddWealthFileMutationVariables> = (props) => {
+          const {id,holderId,data,params} = props ?? {};
+
+          return  addWealthFile(id,holderId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddWealthFileMutationResult = NonNullable<Awaited<ReturnType<typeof addWealthFile>>>
+    export type AddWealthFileMutationBody = AddWealthFileBody | undefined
+    export type AddWealthFileMutationError = unknown
+    export type AddWealthFileMutationVariables = {id: string;holderId: string;data?: AddWealthFileBody;params?: AddWealthFileParams}
+
+    export const useAddWealthFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWealthFile>>, TError,AddWealthFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addWealthFile>>,
+        TError,
+        AddWealthFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddWealthFileMutationOptions(options), queryClient);
     }
 
 export const getCopyWealthFromHolderUrl = (id: string,
@@ -26461,6 +26753,323 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAddProspectHolderMutationOptions(options), queryClient);
     }
 
+export const getMakeProspectHolderMainUrl = (id: string,
+    holderId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/holders/${holderId}/make-main`
+}
+
+export const makeProspectHolderMain = async (id: string,
+    holderId: string,
+    makeMainRequest: MakeMainRequest, options?: Parameters<typeof http>[1]): Promise<HolderRow[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<HolderRow[]>(getMakeProspectHolderMainUrl(id,holderId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(makeMainRequest)
+  }
+);}
+
+
+
+
+
+export const getMakeProspectHolderMainMutationKey = () => ['makeProspectHolderMain'] as const;
+
+export const getMakeProspectHolderMainMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeProspectHolderMain>>, TError,MakeProspectHolderMainMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeProspectHolderMain>>, TError,MakeProspectHolderMainMutationVariables, TContext> => {
+
+const mutationKey = getMakeProspectHolderMainMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeProspectHolderMain>>, MakeProspectHolderMainMutationVariables> = (props) => {
+          const {id,holderId,data} = props ?? {};
+
+          return  makeProspectHolderMain(id,holderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeProspectHolderMainMutationResult = NonNullable<Awaited<ReturnType<typeof makeProspectHolderMain>>>
+    export type MakeProspectHolderMainMutationBody = MakeMainRequest
+    export type MakeProspectHolderMainMutationError = unknown
+    export type MakeProspectHolderMainMutationVariables = {id: string;holderId: string;data: MakeMainRequest}
+
+    export const useMakeProspectHolderMain = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeProspectHolderMain>>, TError,MakeProspectHolderMainMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeProspectHolderMain>>,
+        TError,
+        MakeProspectHolderMainMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMakeProspectHolderMainMutationOptions(options), queryClient);
+    }
+
+export const getAttachProspectFormFileUrl = (id: string,
+    customerId: string,
+    form: 'RISK_PROFILE' | 'SELF_CERT',) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms/${customerId}/${form}/files`
+}
+
+export const attachProspectFormFile = async (id: string,
+    customerId: string,
+    form: 'RISK_PROFILE' | 'SELF_CERT',
+    attachProspectFormFileBody?: AttachProspectFormFileBody, options?: Parameters<typeof http>[1]): Promise<FormsView> => {
+    const formData = new FormData();
+if(attachProspectFormFileBody?.file !== undefined) {
+ formData.append(`file`, attachProspectFormFileBody.file);
+ }
+
+  return http<FormsView>(getAttachProspectFormFileUrl(id,customerId,form),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAttachProspectFormFileMutationKey = () => ['attachProspectFormFile'] as const;
+
+export const getAttachProspectFormFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachProspectFormFile>>, TError,AttachProspectFormFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof attachProspectFormFile>>, TError,AttachProspectFormFileMutationVariables, TContext> => {
+
+const mutationKey = getAttachProspectFormFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachProspectFormFile>>, AttachProspectFormFileMutationVariables> = (props) => {
+          const {id,customerId,form,data} = props ?? {};
+
+          return  attachProspectFormFile(id,customerId,form,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AttachProspectFormFileMutationResult = NonNullable<Awaited<ReturnType<typeof attachProspectFormFile>>>
+    export type AttachProspectFormFileMutationBody = AttachProspectFormFileBody | undefined
+    export type AttachProspectFormFileMutationError = unknown
+    export type AttachProspectFormFileMutationVariables = {id: string;customerId: string;form: 'RISK_PROFILE' | 'SELF_CERT';data?: AttachProspectFormFileBody}
+
+    export const useAttachProspectFormFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachProspectFormFile>>, TError,AttachProspectFormFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof attachProspectFormFile>>,
+        TError,
+        AttachProspectFormFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAttachProspectFormFileMutationOptions(options), queryClient);
+    }
+
+export const getDecideProspectFormUrl = (id: string,
+    customerId: string,
+    form: 'RISK_PROFILE' | 'SELF_CERT',) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms/${customerId}/${form}/decision`
+}
+
+export const decideProspectForm = async (id: string,
+    customerId: string,
+    form: 'RISK_PROFILE' | 'SELF_CERT',
+    documentDecisionRequest: DocumentDecisionRequest, options?: Parameters<typeof http>[1]): Promise<FormsView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<FormsView>(getDecideProspectFormUrl(id,customerId,form),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(documentDecisionRequest)
+  }
+);}
+
+
+
+
+
+export const getDecideProspectFormMutationKey = () => ['decideProspectForm'] as const;
+
+export const getDecideProspectFormMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideProspectForm>>, TError,DecideProspectFormMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideProspectForm>>, TError,DecideProspectFormMutationVariables, TContext> => {
+
+const mutationKey = getDecideProspectFormMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideProspectForm>>, DecideProspectFormMutationVariables> = (props) => {
+          const {id,customerId,form,data} = props ?? {};
+
+          return  decideProspectForm(id,customerId,form,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideProspectFormMutationResult = NonNullable<Awaited<ReturnType<typeof decideProspectForm>>>
+    export type DecideProspectFormMutationBody = DocumentDecisionRequest
+    export type DecideProspectFormMutationError = unknown
+    export type DecideProspectFormMutationVariables = {id: string;customerId: string;form: 'RISK_PROFILE' | 'SELF_CERT';data: DocumentDecisionRequest}
+
+    export const useDecideProspectForm = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideProspectForm>>, TError,DecideProspectFormMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideProspectForm>>,
+        TError,
+        DecideProspectFormMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideProspectFormMutationOptions(options), queryClient);
+    }
+
+export const getSendProspectFormsUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms/send`
+}
+
+export const sendProspectForms = async (id: string, options?: Parameters<typeof http>[1]): Promise<FormsView> => {
+
+  return http<FormsView>(getSendProspectFormsUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSendProspectFormsMutationKey = () => ['sendProspectForms'] as const;
+
+export const getSendProspectFormsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendProspectForms>>, TError,SendProspectFormsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendProspectForms>>, TError,SendProspectFormsMutationVariables, TContext> => {
+
+const mutationKey = getSendProspectFormsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendProspectForms>>, SendProspectFormsMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  sendProspectForms(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendProspectFormsMutationResult = NonNullable<Awaited<ReturnType<typeof sendProspectForms>>>
+
+    export type SendProspectFormsMutationError = unknown
+    export type SendProspectFormsMutationVariables = {id: string}
+
+    export const useSendProspectForms = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendProspectForms>>, TError,SendProspectFormsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendProspectForms>>,
+        TError,
+        SendProspectFormsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendProspectFormsMutationOptions(options), queryClient);
+    }
+
 export const getLogProspectFollowUpUrl = (id: string,) => {
 
 
@@ -26542,89 +27151,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getLogProspectFollowUpMutationOptions(options), queryClient);
-    }
-
-export const getEmailProspectUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/prospects/${id}/emails`
-}
-
-export const emailProspect = async (id: string,
-    emailRequest: EmailRequest, options?: Parameters<typeof http>[1]): Promise<ProspectDetail> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<ProspectDetail>(getEmailProspectUrl(id),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(emailRequest)
-  }
-);}
-
-
-
-
-
-export const getEmailProspectMutationKey = () => ['emailProspect'] as const;
-
-export const getEmailProspectMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailProspect>>, TError,EmailProspectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof emailProspect>>, TError,EmailProspectMutationVariables, TContext> => {
-
-const mutationKey = getEmailProspectMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof emailProspect>>, EmailProspectMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  emailProspect(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type EmailProspectMutationResult = NonNullable<Awaited<ReturnType<typeof emailProspect>>>
-    export type EmailProspectMutationBody = EmailRequest
-    export type EmailProspectMutationError = unknown
-    export type EmailProspectMutationVariables = {id: string;data: EmailRequest}
-
-    export const useEmailProspect = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailProspect>>, TError,EmailProspectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof emailProspect>>,
-        TError,
-        EmailProspectMutationVariables,
-        TContext
-      > => {
-      return useMutation(getEmailProspectMutationOptions(options), queryClient);
     }
 
 export const getDecideProspectDocumentUrl = (id: string,
@@ -27274,6 +27800,172 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAddProspectCallNoteMutationOptions(options), queryClient);
     }
 
+export const getSendProspectAgreementToAdminUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/agreement/send`
+}
+
+export const sendProspectAgreementToAdmin = async (id: string,
+    sendRequest: SendRequest, options?: Parameters<typeof http>[1]): Promise<AgreementView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<AgreementView>(getSendProspectAgreementToAdminUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sendRequest)
+  }
+);}
+
+
+
+
+
+export const getSendProspectAgreementToAdminMutationKey = () => ['sendProspectAgreementToAdmin'] as const;
+
+export const getSendProspectAgreementToAdminMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>, TError,SendProspectAgreementToAdminMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>, TError,SendProspectAgreementToAdminMutationVariables, TContext> => {
+
+const mutationKey = getSendProspectAgreementToAdminMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>, SendProspectAgreementToAdminMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendProspectAgreementToAdmin(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendProspectAgreementToAdminMutationResult = NonNullable<Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>>
+    export type SendProspectAgreementToAdminMutationBody = SendRequest
+    export type SendProspectAgreementToAdminMutationError = unknown
+    export type SendProspectAgreementToAdminMutationVariables = {id: string;data: SendRequest}
+
+    export const useSendProspectAgreementToAdmin = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>, TError,SendProspectAgreementToAdminMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendProspectAgreementToAdmin>>,
+        TError,
+        SendProspectAgreementToAdminMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendProspectAgreementToAdminMutationOptions(options), queryClient);
+    }
+
+export const getRejectProspectAgreementUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/agreement/reject`
+}
+
+export const rejectProspectAgreement = async (id: string,
+    rejectRequest: RejectRequest, options?: Parameters<typeof http>[1]): Promise<AgreementView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<AgreementView>(getRejectProspectAgreementUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rejectRequest)
+  }
+);}
+
+
+
+
+
+export const getRejectProspectAgreementMutationKey = () => ['rejectProspectAgreement'] as const;
+
+export const getRejectProspectAgreementMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectProspectAgreement>>, TError,RejectProspectAgreementMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectProspectAgreement>>, TError,RejectProspectAgreementMutationVariables, TContext> => {
+
+const mutationKey = getRejectProspectAgreementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectProspectAgreement>>, RejectProspectAgreementMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectProspectAgreement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectProspectAgreementMutationResult = NonNullable<Awaited<ReturnType<typeof rejectProspectAgreement>>>
+    export type RejectProspectAgreementMutationBody = RejectRequest
+    export type RejectProspectAgreementMutationError = unknown
+    export type RejectProspectAgreementMutationVariables = {id: string;data: RejectRequest}
+
+    export const useRejectProspectAgreement = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectProspectAgreement>>, TError,RejectProspectAgreementMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectProspectAgreement>>,
+        TError,
+        RejectProspectAgreementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectProspectAgreementMutationOptions(options), queryClient);
+    }
+
 export const getSignProspectAgreementAsAdminUrl = (id: string,) => {
 
 
@@ -27438,6 +28130,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDecideAsAdminMutationOptions(options), queryClient);
+    }
+
+export const getMarkProspectOpenedUrl = (prospectId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospect-news/${prospectId}/opened`
+}
+
+export const markProspectOpened = async (prospectId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getMarkProspectOpenedUrl(prospectId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkProspectOpenedMutationKey = () => ['markProspectOpened'] as const;
+
+export const getMarkProspectOpenedMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markProspectOpened>>, TError,MarkProspectOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof markProspectOpened>>, TError,MarkProspectOpenedMutationVariables, TContext> => {
+
+const mutationKey = getMarkProspectOpenedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markProspectOpened>>, MarkProspectOpenedMutationVariables> = (props) => {
+          const {prospectId} = props ?? {};
+
+          return  markProspectOpened(prospectId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkProspectOpenedMutationResult = NonNullable<Awaited<ReturnType<typeof markProspectOpened>>>
+
+    export type MarkProspectOpenedMutationError = unknown
+    export type MarkProspectOpenedMutationVariables = {prospectId: string}
+
+    export const useMarkProspectOpened = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markProspectOpened>>, TError,MarkProspectOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markProspectOpened>>,
+        TError,
+        MarkProspectOpenedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkProspectOpenedMutationOptions(options), queryClient);
     }
 
 export const getListProposalsUrl = (params?: ListProposalsParams,) => {
@@ -31910,6 +32670,246 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getListExportMutationOptions(options), queryClient);
     }
 
+export const getDecideWorldCheckUrl = (prospectId: string,
+    params?: DecideWorldCheckParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/kyc/world-check/${prospectId}?${stringifiedParams}` : `/api/backoffice/kyc/world-check/${prospectId}`
+}
+
+export const decideWorldCheck = async (prospectId: string,
+    decideWorldCheckBody?: DecideWorldCheckBody,
+    params?: DecideWorldCheckParams, options?: Parameters<typeof http>[1]): Promise<Decided> => {
+    const formData = new FormData();
+if(decideWorldCheckBody?.file !== undefined) {
+ formData.append(`file`, decideWorldCheckBody.file);
+ }
+if(decideWorldCheckBody?.files !== undefined) {
+ decideWorldCheckBody?.files.forEach(value => formData.append(`files`, value));
+ }
+
+  return http<Decided>(getDecideWorldCheckUrl(prospectId,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getDecideWorldCheckMutationKey = () => ['decideWorldCheck'] as const;
+
+export const getDecideWorldCheckMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWorldCheck>>, TError,DecideWorldCheckMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideWorldCheck>>, TError,DecideWorldCheckMutationVariables, TContext> => {
+
+const mutationKey = getDecideWorldCheckMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideWorldCheck>>, DecideWorldCheckMutationVariables> = (props) => {
+          const {prospectId,data,params} = props ?? {};
+
+          return  decideWorldCheck(prospectId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideWorldCheckMutationResult = NonNullable<Awaited<ReturnType<typeof decideWorldCheck>>>
+    export type DecideWorldCheckMutationBody = DecideWorldCheckBody | undefined
+    export type DecideWorldCheckMutationError = unknown
+    export type DecideWorldCheckMutationVariables = {prospectId: string;data?: DecideWorldCheckBody;params?: DecideWorldCheckParams}
+
+    export const useDecideWorldCheck = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWorldCheck>>, TError,DecideWorldCheckMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideWorldCheck>>,
+        TError,
+        DecideWorldCheckMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideWorldCheckMutationOptions(options), queryClient);
+    }
+
+export const getOpenWorldCheckUrl = (prospectId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/world-check/${prospectId}/opened`
+}
+
+export const openWorldCheck = async (prospectId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getOpenWorldCheckUrl(prospectId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenWorldCheckMutationKey = () => ['openWorldCheck'] as const;
+
+export const getOpenWorldCheckMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorldCheck>>, TError,OpenWorldCheckMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof openWorldCheck>>, TError,OpenWorldCheckMutationVariables, TContext> => {
+
+const mutationKey = getOpenWorldCheckMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openWorldCheck>>, OpenWorldCheckMutationVariables> = (props) => {
+          const {prospectId} = props ?? {};
+
+          return  openWorldCheck(prospectId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenWorldCheckMutationResult = NonNullable<Awaited<ReturnType<typeof openWorldCheck>>>
+
+    export type OpenWorldCheckMutationError = unknown
+    export type OpenWorldCheckMutationVariables = {prospectId: string}
+
+    export const useOpenWorldCheck = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorldCheck>>, TError,OpenWorldCheckMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof openWorldCheck>>,
+        TError,
+        OpenWorldCheckMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenWorldCheckMutationOptions(options), queryClient);
+    }
+
+export const getAnswerWorldCheckFileUrl = (prospectId: string,
+    fileId: string,
+    params?: AnswerWorldCheckFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/kyc/world-check/${prospectId}/files/${fileId}?${stringifiedParams}` : `/api/backoffice/kyc/world-check/${prospectId}/files/${fileId}`
+}
+
+export const answerWorldCheckFile = async (prospectId: string,
+    fileId: string,
+    answerWorldCheckFileBody?: AnswerWorldCheckFileBody,
+    params?: AnswerWorldCheckFileParams, options?: Parameters<typeof http>[1]): Promise<WorldCheckSentFile> => {
+    const formData = new FormData();
+if(answerWorldCheckFileBody?.file !== undefined) {
+ formData.append(`file`, answerWorldCheckFileBody.file);
+ }
+if(answerWorldCheckFileBody?.files !== undefined) {
+ answerWorldCheckFileBody?.files.forEach(value => formData.append(`files`, value));
+ }
+
+  return http<WorldCheckSentFile>(getAnswerWorldCheckFileUrl(prospectId,fileId,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAnswerWorldCheckFileMutationKey = () => ['answerWorldCheckFile'] as const;
+
+export const getAnswerWorldCheckFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerWorldCheckFile>>, TError,AnswerWorldCheckFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerWorldCheckFile>>, TError,AnswerWorldCheckFileMutationVariables, TContext> => {
+
+const mutationKey = getAnswerWorldCheckFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerWorldCheckFile>>, AnswerWorldCheckFileMutationVariables> = (props) => {
+          const {prospectId,fileId,data,params} = props ?? {};
+
+          return  answerWorldCheckFile(prospectId,fileId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerWorldCheckFileMutationResult = NonNullable<Awaited<ReturnType<typeof answerWorldCheckFile>>>
+    export type AnswerWorldCheckFileMutationBody = AnswerWorldCheckFileBody | undefined
+    export type AnswerWorldCheckFileMutationError = unknown
+    export type AnswerWorldCheckFileMutationVariables = {prospectId: string;fileId: string;data?: AnswerWorldCheckFileBody;params?: AnswerWorldCheckFileParams}
+
+    export const useAnswerWorldCheckFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerWorldCheckFile>>, TError,AnswerWorldCheckFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerWorldCheckFile>>,
+        TError,
+        AnswerWorldCheckFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerWorldCheckFileMutationOptions(options), queryClient);
+    }
+
 export const getListKycPapersUrl = () => {
 
 
@@ -32419,6 +33419,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDecideKycDocumentMutationOptions(options), queryClient);
     }
 
+export const getDecideKycDocumentsUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/documents/decisions`
+}
+
+export const decideKycDocuments = async (kycDecisionsRequest: KycDecisionsRequest, options?: Parameters<typeof http>[1]): Promise<KycDecisions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<KycDecisions>(getDecideKycDocumentsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kycDecisionsRequest)
+  }
+);}
+
+
+
+
+
+export const getDecideKycDocumentsMutationKey = () => ['decideKycDocuments'] as const;
+
+export const getDecideKycDocumentsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext> => {
+
+const mutationKey = getDecideKycDocumentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideKycDocuments>>, DecideKycDocumentsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  decideKycDocuments(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideKycDocumentsMutationResult = NonNullable<Awaited<ReturnType<typeof decideKycDocuments>>>
+    export type DecideKycDocumentsMutationBody = KycDecisionsRequest
+    export type DecideKycDocumentsMutationError = unknown
+    export type DecideKycDocumentsMutationVariables = {data: KycDecisionsRequest}
+
+    export const useDecideKycDocuments = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideKycDocuments>>, TError,DecideKycDocumentsMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideKycDocuments>>,
+        TError,
+        DecideKycDocumentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideKycDocumentsMutationOptions(options), queryClient);
+    }
+
 export const getSendKycReminderUrl = (customerId: string,) => {
 
 
@@ -32570,6 +33652,184 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getExceptOneClientMutationOptions(options), queryClient);
     }
 
+export const getListOpenPaperAsksUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/paper-asks`
+}
+
+export const listOpenPaperAsks = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<PaperAsk[]> => {
+
+  return http<PaperAsk[]>(getListOpenPaperAsksUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpenPaperAsksQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/clients/${customerId}/paper-asks`
+    ] as const;
+    }
+
+
+export const getListOpenPaperAsksQueryOptions = <TData = Awaited<ReturnType<typeof listOpenPaperAsks>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpenPaperAsksQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpenPaperAsks>>> = ({ signal }) => listOpenPaperAsks(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpenPaperAsksQueryResult = NonNullable<Awaited<ReturnType<typeof listOpenPaperAsks>>>
+export type ListOpenPaperAsksQueryError = unknown
+
+
+export function useListOpenPaperAsks<TData = Awaited<ReturnType<typeof listOpenPaperAsks>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenPaperAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenPaperAsks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOpenPaperAsks<TData = Awaited<ReturnType<typeof listOpenPaperAsks>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenPaperAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenPaperAsks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOpenPaperAsks<TData = Awaited<ReturnType<typeof listOpenPaperAsks>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListOpenPaperAsks<TData = Awaited<ReturnType<typeof listOpenPaperAsks>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPaperAsks>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpenPaperAsksQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAskForPaperByADateUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/paper-asks`
+}
+
+export const askForPaperByADate = async (customerId: string,
+    paperAskRequest: PaperAskRequest, options?: Parameters<typeof http>[1]): Promise<PaperAsk> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<PaperAsk>(getAskForPaperByADateUrl(customerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(paperAskRequest)
+  }
+);}
+
+
+
+
+
+export const getAskForPaperByADateMutationKey = () => ['askForPaperByADate'] as const;
+
+export const getAskForPaperByADateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForPaperByADate>>, TError,AskForPaperByADateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForPaperByADate>>, TError,AskForPaperByADateMutationVariables, TContext> => {
+
+const mutationKey = getAskForPaperByADateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForPaperByADate>>, AskForPaperByADateMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  askForPaperByADate(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskForPaperByADateMutationResult = NonNullable<Awaited<ReturnType<typeof askForPaperByADate>>>
+    export type AskForPaperByADateMutationBody = PaperAskRequest
+    export type AskForPaperByADateMutationError = unknown
+    export type AskForPaperByADateMutationVariables = {customerId: string;data: PaperAskRequest}
+
+    export const useAskForPaperByADate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForPaperByADate>>, TError,AskForPaperByADateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askForPaperByADate>>,
+        TError,
+        AskForPaperByADateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskForPaperByADateMutationOptions(options), queryClient);
+    }
+
 export const getUploadKycDocumentUrl = (customerId: string,
     params: UploadKycDocumentParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -32650,6 +33910,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUploadKycDocumentMutationOptions(options), queryClient);
+    }
+
+export const getAddDeskPaperUrl = (customerId: string,
+    params: AddDeskPaperParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/kyc/clients/${customerId}/desk-papers?${stringifiedParams}` : `/api/backoffice/kyc/clients/${customerId}/desk-papers`
+}
+
+export const addDeskPaper = async (customerId: string,
+    params: AddDeskPaperParams,
+    addDeskPaperBody?: AddDeskPaperBody, options?: Parameters<typeof http>[1]): Promise<KycDocumentRow> => {
+    const formData = new FormData();
+if(addDeskPaperBody?.file !== undefined) {
+ formData.append(`file`, addDeskPaperBody.file);
+ }
+
+  return http<KycDocumentRow>(getAddDeskPaperUrl(customerId,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAddDeskPaperMutationKey = () => ['addDeskPaper'] as const;
+
+export const getAddDeskPaperMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addDeskPaper>>, TError,AddDeskPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof addDeskPaper>>, TError,AddDeskPaperMutationVariables, TContext> => {
+
+const mutationKey = getAddDeskPaperMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addDeskPaper>>, AddDeskPaperMutationVariables> = (props) => {
+          const {customerId,params,data} = props ?? {};
+
+          return  addDeskPaper(customerId,params,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddDeskPaperMutationResult = NonNullable<Awaited<ReturnType<typeof addDeskPaper>>>
+    export type AddDeskPaperMutationBody = AddDeskPaperBody | undefined
+    export type AddDeskPaperMutationError = unknown
+    export type AddDeskPaperMutationVariables = {customerId: string;params: AddDeskPaperParams;data?: AddDeskPaperBody}
+
+    export const useAddDeskPaper = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addDeskPaper>>, TError,AddDeskPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addDeskPaper>>,
+        TError,
+        AddDeskPaperMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddDeskPaperMutationOptions(options), queryClient);
     }
 
 export const getAskForPaperUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',) => {
@@ -32733,6 +34075,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAskForPaperMutationOptions(options), queryClient);
+    }
+
+export const getMarkKycFileOpenedUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc-news/${customerId}/opened`
+}
+
+export const markKycFileOpened = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getMarkKycFileOpenedUrl(customerId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkKycFileOpenedMutationKey = () => ['markKycFileOpened'] as const;
+
+export const getMarkKycFileOpenedMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext> => {
+
+const mutationKey = getMarkKycFileOpenedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markKycFileOpened>>, MarkKycFileOpenedMutationVariables> = (props) => {
+          const {customerId} = props ?? {};
+
+          return  markKycFileOpened(customerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkKycFileOpenedMutationResult = NonNullable<Awaited<ReturnType<typeof markKycFileOpened>>>
+
+    export type MarkKycFileOpenedMutationError = unknown
+    export type MarkKycFileOpenedMutationVariables = {customerId: string}
+
+    export const useMarkKycFileOpened = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markKycFileOpened>>, TError,MarkKycFileOpenedMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markKycFileOpened>>,
+        TError,
+        MarkKycFileOpenedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkKycFileOpenedMutationOptions(options), queryClient);
     }
 
 export const getBankHoldingsStandingUrl = (bankId: string,) => {
@@ -39998,239 +41408,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAskAssistantMutationOptions(options), queryClient);
     }
 
-export const getAddAmlFactorUrl = () => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/factors`
-}
-
-export const addAmlFactor = async (factorRequest: FactorRequest, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<Sheet>(getAddAmlFactorUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(factorRequest)
-  }
-);}
-
-
-
-
-
-export const getAddAmlFactorMutationKey = () => ['addAmlFactor'] as const;
-
-export const getAddAmlFactorMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAmlFactor>>, TError,AddAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof addAmlFactor>>, TError,AddAmlFactorMutationVariables, TContext> => {
-
-const mutationKey = getAddAmlFactorMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addAmlFactor>>, AddAmlFactorMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  addAmlFactor(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AddAmlFactorMutationResult = NonNullable<Awaited<ReturnType<typeof addAmlFactor>>>
-    export type AddAmlFactorMutationBody = FactorRequest
-    export type AddAmlFactorMutationError = unknown
-    export type AddAmlFactorMutationVariables = {data: FactorRequest}
-
-    export const useAddAmlFactor = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAmlFactor>>, TError,AddAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof addAmlFactor>>,
-        TError,
-        AddAmlFactorMutationVariables,
-        TContext
-      > => {
-      return useMutation(getAddAmlFactorMutationOptions(options), queryClient);
-    }
-
-export const getRestoreAmlFactorUrl = (id: string,) => {
-
-
-
-
-  return `/api/backoffice/aml/matrix/factors/${id}/restore`
-}
-
-export const restoreAmlFactor = async (id: string, options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-  return http<Sheet>(getRestoreAmlFactorUrl(id),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getRestoreAmlFactorMutationKey = () => ['restoreAmlFactor'] as const;
-
-export const getRestoreAmlFactorMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreAmlFactor>>, TError,RestoreAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof restoreAmlFactor>>, TError,RestoreAmlFactorMutationVariables, TContext> => {
-
-const mutationKey = getRestoreAmlFactorMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreAmlFactor>>, RestoreAmlFactorMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  restoreAmlFactor(id,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RestoreAmlFactorMutationResult = NonNullable<Awaited<ReturnType<typeof restoreAmlFactor>>>
-
-    export type RestoreAmlFactorMutationError = unknown
-    export type RestoreAmlFactorMutationVariables = {id: string}
-
-    export const useRestoreAmlFactor = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreAmlFactor>>, TError,RestoreAmlFactorMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof restoreAmlFactor>>,
-        TError,
-        RestoreAmlFactorMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRestoreAmlFactorMutationOptions(options), queryClient);
-    }
-
-export const getRateAmlRiskUrl = (customerId: string,) => {
-
-
-
-
-  return `/api/backoffice/aml/clients/${customerId}/ratings`
-}
-
-export const rateAmlRisk = async (customerId: string,
-    ratingRequest: RatingRequest, options?: Parameters<typeof http>[1]): Promise<RatingRow> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return http<RatingRow>(getRateAmlRiskUrl(customerId),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(ratingRequest)
-  }
-);}
-
-
-
-
-
-export const getRateAmlRiskMutationKey = () => ['rateAmlRisk'] as const;
-
-export const getRateAmlRiskMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rateAmlRisk>>, TError,RateAmlRiskMutationVariables, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof rateAmlRisk>>, TError,RateAmlRiskMutationVariables, TContext> => {
-
-const mutationKey = getRateAmlRiskMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rateAmlRisk>>, RateAmlRiskMutationVariables> = (props) => {
-          const {customerId,data} = props ?? {};
-
-          return  rateAmlRisk(customerId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RateAmlRiskMutationResult = NonNullable<Awaited<ReturnType<typeof rateAmlRisk>>>
-    export type RateAmlRiskMutationBody = RatingRequest
-    export type RateAmlRiskMutationError = unknown
-    export type RateAmlRiskMutationVariables = {customerId: string;data: RatingRequest}
-
-    export const useRateAmlRisk = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rateAmlRisk>>, TError,RateAmlRiskMutationVariables, TContext>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof rateAmlRisk>>,
-        TError,
-        RateAmlRiskMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRateAmlRiskMutationOptions(options), queryClient);
-    }
-
 export const getListStaffUsersUrl = (params?: ListStaffUsersParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -43520,6 +44697,778 @@ export function useRejectedRecords<TData = Awaited<ReturnType<typeof rejectedRec
 
 
 
+export const getGetWorldCheckUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/world-check`
+}
+
+export const getWorldCheck = async (id: string, options?: Parameters<typeof http>[1]): Promise<Decided> => {
+
+  return http<Decided>(getGetWorldCheckUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorldCheckQueryKey = (id: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check`
+    ] as const;
+    }
+
+
+export const getGetWorldCheckQueryOptions = <TData = Awaited<ReturnType<typeof getWorldCheck>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorldCheckQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorldCheck>>> = ({ signal }) => getWorldCheck(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorldCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getWorldCheck>>>
+export type GetWorldCheckQueryError = unknown
+
+
+export function useGetWorldCheck<TData = Awaited<ReturnType<typeof getWorldCheck>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorldCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getWorldCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorldCheck<TData = Awaited<ReturnType<typeof getWorldCheck>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorldCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getWorldCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorldCheck<TData = Awaited<ReturnType<typeof getWorldCheck>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetWorldCheck<TData = Awaited<ReturnType<typeof getWorldCheck>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheck>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorldCheckQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWorldCheckThreadUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/world-check/thread`
+}
+
+export const getWorldCheckThread = async (id: string, options?: Parameters<typeof http>[1]): Promise<WorldCheckThread> => {
+
+  return http<WorldCheckThread>(getGetWorldCheckThreadUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorldCheckThreadQueryKey = (id: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/thread`
+    ] as const;
+    }
+
+
+export const getGetWorldCheckThreadQueryOptions = <TData = Awaited<ReturnType<typeof getWorldCheckThread>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorldCheckThreadQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorldCheckThread>>> = ({ signal }) => getWorldCheckThread(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorldCheckThreadQueryResult = NonNullable<Awaited<ReturnType<typeof getWorldCheckThread>>>
+export type GetWorldCheckThreadQueryError = unknown
+
+
+export function useGetWorldCheckThread<TData = Awaited<ReturnType<typeof getWorldCheckThread>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorldCheckThread>>,
+          TError,
+          Awaited<ReturnType<typeof getWorldCheckThread>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorldCheckThread<TData = Awaited<ReturnType<typeof getWorldCheckThread>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorldCheckThread>>,
+          TError,
+          Awaited<ReturnType<typeof getWorldCheckThread>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorldCheckThread<TData = Awaited<ReturnType<typeof getWorldCheckThread>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetWorldCheckThread<TData = Awaited<ReturnType<typeof getWorldCheckThread>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorldCheckThread>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorldCheckThreadQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadWorldCheckReportUrl = (id: string,
+    params?: DownloadWorldCheckReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/report?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/report`
+}
+
+export const downloadWorldCheckReport = async (id: string,
+    params?: DownloadWorldCheckReportParams, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadWorldCheckReportUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadWorldCheckReportQueryKey = (id: string,
+    params?: DownloadWorldCheckReportParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadWorldCheckReportQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError = unknown>(id: string,
+    params?: DownloadWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadWorldCheckReportQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorldCheckReport>>> = ({ signal }) => downloadWorldCheckReport(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadWorldCheckReportQueryResult = NonNullable<Awaited<ReturnType<typeof downloadWorldCheckReport>>>
+export type DownloadWorldCheckReportQueryError = unknown
+
+
+export function useDownloadWorldCheckReport<TData = Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError = unknown>(
+ id: string,
+    params: undefined |  DownloadWorldCheckReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckReport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckReport<TData = Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError = unknown>(
+ id: string,
+    params?: DownloadWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckReport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckReport<TData = Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError = unknown>(
+ id: string,
+    params?: DownloadWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadWorldCheckReport<TData = Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError = unknown>(
+ id: string,
+    params?: DownloadWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadWorldCheckReportQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadWorldCheckSentFileUrl = (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/files/${fileId}?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/files/${fileId}`
+}
+
+export const downloadWorldCheckSentFile = async (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadWorldCheckSentFileUrl(id,fileId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadWorldCheckSentFileQueryKey = (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/files/${fileId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadWorldCheckSentFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError = unknown>(id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadWorldCheckSentFileQueryKey(id,fileId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>> = ({ signal }) => downloadWorldCheckSentFile(id,fileId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && fileId !== null && fileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadWorldCheckSentFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>>
+export type DownloadWorldCheckSentFileQueryError = unknown
+
+
+export function useDownloadWorldCheckSentFile<TData = Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params: undefined |  DownloadWorldCheckSentFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckSentFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckSentFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckSentFile<TData = Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckSentFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckSentFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckSentFile<TData = Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadWorldCheckSentFile<TData = Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckSentFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckSentFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadWorldCheckSentFileQueryOptions(id,fileId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadWorldCheckAnswerFileUrl = (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/files/${fileId}/answer?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/files/${fileId}/answer`
+}
+
+export const downloadWorldCheckAnswerFile = async (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadWorldCheckAnswerFileUrl(id,fileId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadWorldCheckAnswerFileQueryKey = (id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/files/${fileId}/answer`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadWorldCheckAnswerFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError = unknown>(id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadWorldCheckAnswerFileQueryKey(id,fileId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>> = ({ signal }) => downloadWorldCheckAnswerFile(id,fileId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && fileId !== null && fileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadWorldCheckAnswerFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>>
+export type DownloadWorldCheckAnswerFileQueryError = unknown
+
+
+export function useDownloadWorldCheckAnswerFile<TData = Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params: undefined |  DownloadWorldCheckAnswerFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckAnswerFile<TData = Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckAnswerFile<TData = Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadWorldCheckAnswerFile<TData = Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError = unknown>(
+ id: string,
+    fileId: string,
+    params?: DownloadWorldCheckAnswerFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAnswerFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadWorldCheckAnswerFileQueryOptions(id,fileId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadEarlierWorldCheckReportUrl = (id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/earlier/${earlierId}/report?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/earlier/${earlierId}/report`
+}
+
+export const downloadEarlierWorldCheckReport = async (id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadEarlierWorldCheckReportUrl(id,earlierId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadEarlierWorldCheckReportQueryKey = (id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/earlier/${earlierId}/report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadEarlierWorldCheckReportQueryOptions = <TData = Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError = unknown>(id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadEarlierWorldCheckReportQueryKey(id,earlierId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>> = ({ signal }) => downloadEarlierWorldCheckReport(id,earlierId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && earlierId !== null && earlierId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadEarlierWorldCheckReportQueryResult = NonNullable<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>>
+export type DownloadEarlierWorldCheckReportQueryError = unknown
+
+
+export function useDownloadEarlierWorldCheckReport<TData = Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError = unknown>(
+ id: string,
+    earlierId: string,
+    params: undefined |  DownloadEarlierWorldCheckReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadEarlierWorldCheckReport<TData = Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError = unknown>(
+ id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadEarlierWorldCheckReport<TData = Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError = unknown>(
+ id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadEarlierWorldCheckReport<TData = Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError = unknown>(
+ id: string,
+    earlierId: string,
+    params?: DownloadEarlierWorldCheckReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEarlierWorldCheckReport>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadEarlierWorldCheckReportQueryOptions(id,earlierId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadWorldCheckAttachmentUrl = (id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/world-check/attachments/${attachmentId}?${stringifiedParams}` : `/api/backoffice/prospects/${id}/world-check/attachments/${attachmentId}`
+}
+
+export const downloadWorldCheckAttachment = async (id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadWorldCheckAttachmentUrl(id,attachmentId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadWorldCheckAttachmentQueryKey = (id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/world-check/attachments/${attachmentId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadWorldCheckAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError = unknown>(id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadWorldCheckAttachmentQueryKey(id,attachmentId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>> = ({ signal }) => downloadWorldCheckAttachment(id,attachmentId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && attachmentId !== null && attachmentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadWorldCheckAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>>
+export type DownloadWorldCheckAttachmentQueryError = unknown
+
+
+export function useDownloadWorldCheckAttachment<TData = Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError = unknown>(
+ id: string,
+    attachmentId: string,
+    params: undefined |  DownloadWorldCheckAttachmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckAttachment<TData = Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError = unknown>(
+ id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWorldCheckAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWorldCheckAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWorldCheckAttachment<TData = Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError = unknown>(
+ id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadWorldCheckAttachment<TData = Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError = unknown>(
+ id: string,
+    attachmentId: string,
+    params?: DownloadWorldCheckAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorldCheckAttachment>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadWorldCheckAttachmentQueryOptions(id,attachmentId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetProspectWealthUrl = (id: string,) => {
 
 
@@ -43709,6 +45658,179 @@ export function useDownloadProspectWealthTemplate<TData = Awaited<ReturnType<typ
 
 
 
+
+export const getDownloadWealthFileUrl = (id: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/wealth/files/${fileId}`
+}
+
+export const downloadWealthFile = async (id: string,
+    fileId: string, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadWealthFileUrl(id,fileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadWealthFileQueryKey = (id: string,
+    fileId: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/wealth/files/${fileId}`
+    ] as const;
+    }
+
+
+export const getDownloadWealthFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadWealthFile>>, TError = unknown>(id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadWealthFileQueryKey(id,fileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWealthFile>>> = ({ signal }) => downloadWealthFile(id,fileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && fileId !== null && fileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadWealthFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadWealthFile>>>
+export type DownloadWealthFileQueryError = unknown
+
+
+export function useDownloadWealthFile<TData = Awaited<ReturnType<typeof downloadWealthFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWealthFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWealthFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWealthFile<TData = Awaited<ReturnType<typeof downloadWealthFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadWealthFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadWealthFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadWealthFile<TData = Awaited<ReturnType<typeof downloadWealthFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadWealthFile<TData = Awaited<ReturnType<typeof downloadWealthFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWealthFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadWealthFileQueryOptions(id,fileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRemoveWealthFileUrl = (id: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/wealth/files/${fileId}`
+}
+
+export const removeWealthFile = async (id: string,
+    fileId: string, options?: Parameters<typeof http>[1]): Promise<WealthView> => {
+
+  return http<WealthView>(getRemoveWealthFileUrl(id,fileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveWealthFileMutationKey = () => ['removeWealthFile'] as const;
+
+export const getRemoveWealthFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeWealthFile>>, TError,RemoveWealthFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeWealthFile>>, TError,RemoveWealthFileMutationVariables, TContext> => {
+
+const mutationKey = getRemoveWealthFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeWealthFile>>, RemoveWealthFileMutationVariables> = (props) => {
+          const {id,fileId} = props ?? {};
+
+          return  removeWealthFile(id,fileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveWealthFileMutationResult = NonNullable<Awaited<ReturnType<typeof removeWealthFile>>>
+
+    export type RemoveWealthFileMutationError = unknown
+    export type RemoveWealthFileMutationVariables = {id: string;fileId: string}
+
+    export const useRemoveWealthFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeWealthFile>>, TError,RemoveWealthFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeWealthFile>>,
+        TError,
+        RemoveWealthFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveWealthFileMutationOptions(options), queryClient);
+    }
 
 export const getDownloadProspectWealthUrl = (id: string,) => {
 
@@ -44098,6 +46220,384 @@ export function useGetProspectReviewHistory<TData = Awaited<ReturnType<typeof ge
 
 
 
+export const getCheckProspectHolderSamePersonUrl = (id: string,
+    params?: CheckProspectHolderSamePersonParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/holders/same-person?${stringifiedParams}` : `/api/backoffice/prospects/${id}/holders/same-person`
+}
+
+export const checkProspectHolderSamePerson = async (id: string,
+    params?: CheckProspectHolderSamePersonParams, options?: Parameters<typeof http>[1]): Promise<SamePersonCheck> => {
+
+  return http<SamePersonCheck>(getCheckProspectHolderSamePersonUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckProspectHolderSamePersonQueryKey = (id: string,
+    params?: CheckProspectHolderSamePersonParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/holders/same-person`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCheckProspectHolderSamePersonQueryOptions = <TData = Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError = unknown>(id: string,
+    params?: CheckProspectHolderSamePersonParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckProspectHolderSamePersonQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>> = ({ signal }) => checkProspectHolderSamePerson(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CheckProspectHolderSamePersonQueryResult = NonNullable<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>>
+export type CheckProspectHolderSamePersonQueryError = unknown
+
+
+export function useCheckProspectHolderSamePerson<TData = Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError = unknown>(
+ id: string,
+    params: undefined |  CheckProspectHolderSamePersonParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkProspectHolderSamePerson>>,
+          TError,
+          Awaited<ReturnType<typeof checkProspectHolderSamePerson>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckProspectHolderSamePerson<TData = Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError = unknown>(
+ id: string,
+    params?: CheckProspectHolderSamePersonParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkProspectHolderSamePerson>>,
+          TError,
+          Awaited<ReturnType<typeof checkProspectHolderSamePerson>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckProspectHolderSamePerson<TData = Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError = unknown>(
+ id: string,
+    params?: CheckProspectHolderSamePersonParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useCheckProspectHolderSamePerson<TData = Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError = unknown>(
+ id: string,
+    params?: CheckProspectHolderSamePersonParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkProspectHolderSamePerson>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCheckProspectHolderSamePersonQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProspectFormsUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms`
+}
+
+export const getProspectForms = async (id: string, options?: Parameters<typeof http>[1]): Promise<FormsView> => {
+
+  return http<FormsView>(getGetProspectFormsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProspectFormsQueryKey = (id: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/forms`
+    ] as const;
+    }
+
+
+export const getGetProspectFormsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectForms>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectFormsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectForms>>> = ({ signal }) => getProspectForms(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectFormsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectForms>>>
+export type GetProspectFormsQueryError = unknown
+
+
+export function useGetProspectForms<TData = Awaited<ReturnType<typeof getProspectForms>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectForms>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectForms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectForms<TData = Awaited<ReturnType<typeof getProspectForms>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectForms>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectForms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectForms<TData = Awaited<ReturnType<typeof getProspectForms>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProspectForms<TData = Awaited<ReturnType<typeof getProspectForms>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectForms>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectFormsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadProspectFormFileUrl = (id: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms/files/${fileId}`
+}
+
+export const downloadProspectFormFile = async (id: string,
+    fileId: string, options?: Parameters<typeof http>[1]): Promise<string> => {
+
+  return http<string>(getDownloadProspectFormFileUrl(id,fileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadProspectFormFileQueryKey = (id: string,
+    fileId: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/forms/files/${fileId}`
+    ] as const;
+    }
+
+
+export const getDownloadProspectFormFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadProspectFormFile>>, TError = unknown>(id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadProspectFormFileQueryKey(id,fileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadProspectFormFile>>> = ({ signal }) => downloadProspectFormFile(id,fileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && fileId !== null && fileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadProspectFormFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadProspectFormFile>>>
+export type DownloadProspectFormFileQueryError = unknown
+
+
+export function useDownloadProspectFormFile<TData = Awaited<ReturnType<typeof downloadProspectFormFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadProspectFormFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadProspectFormFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadProspectFormFile<TData = Awaited<ReturnType<typeof downloadProspectFormFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadProspectFormFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadProspectFormFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadProspectFormFile<TData = Awaited<ReturnType<typeof downloadProspectFormFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadProspectFormFile<TData = Awaited<ReturnType<typeof downloadProspectFormFile>>, TError = unknown>(
+ id: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadProspectFormFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadProspectFormFileQueryOptions(id,fileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRemoveProspectFormFileUrl = (id: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/forms/files/${fileId}`
+}
+
+export const removeProspectFormFile = async (id: string,
+    fileId: string, options?: Parameters<typeof http>[1]): Promise<FormsView> => {
+
+  return http<FormsView>(getRemoveProspectFormFileUrl(id,fileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveProspectFormFileMutationKey = () => ['removeProspectFormFile'] as const;
+
+export const getRemoveProspectFormFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeProspectFormFile>>, TError,RemoveProspectFormFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeProspectFormFile>>, TError,RemoveProspectFormFileMutationVariables, TContext> => {
+
+const mutationKey = getRemoveProspectFormFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeProspectFormFile>>, RemoveProspectFormFileMutationVariables> = (props) => {
+          const {id,fileId} = props ?? {};
+
+          return  removeProspectFormFile(id,fileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveProspectFormFileMutationResult = NonNullable<Awaited<ReturnType<typeof removeProspectFormFile>>>
+
+    export type RemoveProspectFormFileMutationError = unknown
+    export type RemoveProspectFormFileMutationVariables = {id: string;fileId: string}
+
+    export const useRemoveProspectFormFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeProspectFormFile>>, TError,RemoveProspectFormFileMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeProspectFormFile>>,
+        TError,
+        RemoveProspectFormFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveProspectFormFileMutationOptions(options), queryClient);
+    }
+
 export const getGetProspectDocumentsUrl = (id: string,) => {
 
 
@@ -44181,6 +46681,116 @@ export function useGetProspectDocuments<TData = Awaited<ReturnType<typeof getPro
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectDocumentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getZipProspectDocumentsUrl = (id: string,
+    params: ZipProspectDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/prospects/${id}/documents/zip?${stringifiedParams}` : `/api/backoffice/prospects/${id}/documents/zip`
+}
+
+export const zipProspectDocuments = async (id: string,
+    params: ZipProspectDocumentsParams, options?: Parameters<typeof http>[1]): Promise<Blob> => {
+
+  return http<Blob>(getZipProspectDocumentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getZipProspectDocumentsQueryKey = (id: string,
+    params?: ZipProspectDocumentsParams,) => {
+    return [
+    `/api/backoffice/prospects/${id}/documents/zip`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getZipProspectDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getZipProspectDocumentsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof zipProspectDocuments>>> = ({ signal }) => zipProspectDocuments(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ZipProspectDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof zipProspectDocuments>>>
+export type ZipProspectDocumentsQueryError = unknown
+
+
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipProspectDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipProspectDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipProspectDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipProspectDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useZipProspectDocuments<TData = Awaited<ReturnType<typeof zipProspectDocuments>>, TError = unknown>(
+ id: string,
+    params: ZipProspectDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipProspectDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getZipProspectDocumentsQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -44556,6 +47166,101 @@ export function useGetProspectAgreement<TData = Awaited<ReturnType<typeof getPro
 
 
 
+export const getGetProspectSelfCertificationsUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/agreement/self-certifications`
+}
+
+export const getProspectSelfCertifications = async (id: string, options?: Parameters<typeof http>[1]): Promise<SelfCertifications> => {
+
+  return http<SelfCertifications>(getGetProspectSelfCertificationsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProspectSelfCertificationsQueryKey = (id: string,) => {
+    return [
+    `/api/backoffice/prospects/${id}/agreement/self-certifications`
+    ] as const;
+    }
+
+
+export const getGetProspectSelfCertificationsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectSelfCertificationsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectSelfCertifications>>> = ({ signal }) => getProspectSelfCertifications(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectSelfCertificationsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectSelfCertifications>>>
+export type GetProspectSelfCertificationsQueryError = unknown
+
+
+export function useGetProspectSelfCertifications<TData = Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectSelfCertifications>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectSelfCertifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectSelfCertifications<TData = Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectSelfCertifications>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectSelfCertifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectSelfCertifications<TData = Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProspectSelfCertifications<TData = Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSelfCertifications>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectSelfCertificationsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCheckProspectDuplicatesUrl = (params?: CheckProspectDuplicatesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -44741,6 +47446,101 @@ export function useListProspectAssignees<TData = Awaited<ReturnType<typeof listP
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectAssigneesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListProspectNewsUrl = () => {
+
+
+
+
+  return `/api/backoffice/prospect-news`
+}
+
+export const listProspectNews = async ( options?: Parameters<typeof http>[1]): Promise<NewProspects> => {
+
+  return http<NewProspects>(getListProspectNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProspectNewsQueryKey = () => {
+    return [
+    `/api/backoffice/prospect-news`
+    ] as const;
+    }
+
+
+export const getListProspectNewsQueryOptions = <TData = Awaited<ReturnType<typeof listProspectNews>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProspectNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProspectNews>>> = ({ signal }) => listProspectNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProspectNewsQueryResult = NonNullable<Awaited<ReturnType<typeof listProspectNews>>>
+export type ListProspectNewsQueryError = unknown
+
+
+export function useListProspectNews<TData = Awaited<ReturnType<typeof listProspectNews>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProspectNews>>,
+          TError,
+          Awaited<ReturnType<typeof listProspectNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProspectNews<TData = Awaited<ReturnType<typeof listProspectNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProspectNews>>,
+          TError,
+          Awaited<ReturnType<typeof listProspectNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProspectNews<TData = Awaited<ReturnType<typeof listProspectNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListProspectNews<TData = Awaited<ReturnType<typeof listProspectNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProspectNewsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -48313,6 +51113,196 @@ export function useListMine<TData = Awaited<ReturnType<typeof listMine>>, TError
 
 
 
+export const getListWorldCheckWaitingUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/world-check`
+}
+
+export const listWorldCheckWaiting = async ( options?: Parameters<typeof http>[1]): Promise<Waiting[]> => {
+
+  return http<Waiting[]>(getListWorldCheckWaitingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWorldCheckWaitingQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/world-check`
+    ] as const;
+    }
+
+
+export const getListWorldCheckWaitingQueryOptions = <TData = Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWorldCheckWaitingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorldCheckWaiting>>> = ({ signal }) => listWorldCheckWaiting({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWorldCheckWaitingQueryResult = NonNullable<Awaited<ReturnType<typeof listWorldCheckWaiting>>>
+export type ListWorldCheckWaitingQueryError = unknown
+
+
+export function useListWorldCheckWaiting<TData = Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWorldCheckWaiting>>,
+          TError,
+          Awaited<ReturnType<typeof listWorldCheckWaiting>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWorldCheckWaiting<TData = Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWorldCheckWaiting>>,
+          TError,
+          Awaited<ReturnType<typeof listWorldCheckWaiting>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWorldCheckWaiting<TData = Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListWorldCheckWaiting<TData = Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckWaiting>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWorldCheckWaitingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListWorldCheckDecidedUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/world-check/decided`
+}
+
+export const listWorldCheckDecided = async ( options?: Parameters<typeof http>[1]): Promise<DecidedRow[]> => {
+
+  return http<DecidedRow[]>(getListWorldCheckDecidedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWorldCheckDecidedQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/world-check/decided`
+    ] as const;
+    }
+
+
+export const getListWorldCheckDecidedQueryOptions = <TData = Awaited<ReturnType<typeof listWorldCheckDecided>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWorldCheckDecidedQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorldCheckDecided>>> = ({ signal }) => listWorldCheckDecided({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWorldCheckDecidedQueryResult = NonNullable<Awaited<ReturnType<typeof listWorldCheckDecided>>>
+export type ListWorldCheckDecidedQueryError = unknown
+
+
+export function useListWorldCheckDecided<TData = Awaited<ReturnType<typeof listWorldCheckDecided>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWorldCheckDecided>>,
+          TError,
+          Awaited<ReturnType<typeof listWorldCheckDecided>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWorldCheckDecided<TData = Awaited<ReturnType<typeof listWorldCheckDecided>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWorldCheckDecided>>,
+          TError,
+          Awaited<ReturnType<typeof listWorldCheckDecided>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWorldCheckDecided<TData = Awaited<ReturnType<typeof listWorldCheckDecided>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListWorldCheckDecided<TData = Awaited<ReturnType<typeof listWorldCheckDecided>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorldCheckDecided>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWorldCheckDecidedQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListClientsForReviewUrl = (params?: ListClientsForReviewParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -48498,6 +51488,101 @@ export function useListProspectsForReview<TData = Awaited<ReturnType<typeof list
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectsForReviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOwnListPeopleUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc/own-lists`
+}
+
+export const listOwnListPeople = async ( options?: Parameters<typeof http>[1]): Promise<OwnListPerson[]> => {
+
+  return http<OwnListPerson[]>(getListOwnListPeopleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOwnListPeopleQueryKey = () => {
+    return [
+    `/api/backoffice/kyc/own-lists`
+    ] as const;
+    }
+
+
+export const getListOwnListPeopleQueryOptions = <TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOwnListPeopleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOwnListPeople>>> = ({ signal }) => listOwnListPeople({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOwnListPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listOwnListPeople>>>
+export type ListOwnListPeopleQueryError = unknown
+
+
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwnListPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOwnListPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOwnListPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listOwnListPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListOwnListPeople<TData = Awaited<ReturnType<typeof listOwnListPeople>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOwnListPeople>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOwnListPeopleQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -49007,6 +52092,108 @@ export function useReadKycDocument<TData = Awaited<ReturnType<typeof readKycDocu
 
 
 
+export const getListKycDecisionsUrl = (params: ListKycDecisionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backoffice/kyc/decisions?${stringifiedParams}` : `/api/backoffice/kyc/decisions`
+}
+
+export const listKycDecisions = async (params: ListKycDecisionsParams, options?: Parameters<typeof http>[1]): Promise<KycDecisionHistory> => {
+
+  return http<KycDecisionHistory>(getListKycDecisionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKycDecisionsQueryKey = (params?: ListKycDecisionsParams,) => {
+    return [
+    `/api/backoffice/kyc/decisions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListKycDecisionsQueryOptions = <TData = Awaited<ReturnType<typeof listKycDecisions>>, TError = unknown>(params: ListKycDecisionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKycDecisionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKycDecisions>>> = ({ signal }) => listKycDecisions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListKycDecisionsQueryResult = NonNullable<Awaited<ReturnType<typeof listKycDecisions>>>
+export type ListKycDecisionsQueryError = unknown
+
+
+export function useListKycDecisions<TData = Awaited<ReturnType<typeof listKycDecisions>>, TError = unknown>(
+ params: ListKycDecisionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycDecisions>>,
+          TError,
+          Awaited<ReturnType<typeof listKycDecisions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycDecisions<TData = Awaited<ReturnType<typeof listKycDecisions>>, TError = unknown>(
+ params: ListKycDecisionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycDecisions>>,
+          TError,
+          Awaited<ReturnType<typeof listKycDecisions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycDecisions<TData = Awaited<ReturnType<typeof listKycDecisions>>, TError = unknown>(
+ params: ListKycDecisionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListKycDecisions<TData = Awaited<ReturnType<typeof listKycDecisions>>, TError = unknown>(
+ params: ListKycDecisionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycDecisions>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListKycDecisionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getSearchClientsForKycUrl = (params?: SearchClientsForKycParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -49299,6 +52486,101 @@ export function useGetClientFreshCopies<TData = Awaited<ReturnType<typeof getCli
 
 
 
+export const getZipClientKycDocumentsUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/documents/zip`
+}
+
+export const zipClientKycDocuments = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<Blob> => {
+
+  return http<Blob>(getZipClientKycDocumentsUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getZipClientKycDocumentsQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/kyc/clients/${customerId}/documents/zip`
+    ] as const;
+    }
+
+
+export const getZipClientKycDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getZipClientKycDocumentsQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof zipClientKycDocuments>>> = ({ signal }) => zipClientKycDocuments(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ZipClientKycDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof zipClientKycDocuments>>>
+export type ZipClientKycDocumentsQueryError = unknown
+
+
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipClientKycDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipClientKycDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof zipClientKycDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof zipClientKycDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useZipClientKycDocuments<TData = Awaited<ReturnType<typeof zipClientKycDocuments>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof zipClientKycDocuments>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getZipClientKycDocumentsQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListClientFilesUrl = (params?: ListClientFilesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -49484,6 +52766,101 @@ export function useGetKycChecklist<TData = Awaited<ReturnType<typeof getKycCheck
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetKycChecklistQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListKycQueueNewsUrl = () => {
+
+
+
+
+  return `/api/backoffice/kyc-news`
+}
+
+export const listKycQueueNews = async ( options?: Parameters<typeof http>[1]): Promise<NewInQueue> => {
+
+  return http<NewInQueue>(getListKycQueueNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKycQueueNewsQueryKey = () => {
+    return [
+    `/api/backoffice/kyc-news`
+    ] as const;
+    }
+
+
+export const getListKycQueueNewsQueryOptions = <TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKycQueueNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKycQueueNews>>> = ({ signal }) => listKycQueueNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListKycQueueNewsQueryResult = NonNullable<Awaited<ReturnType<typeof listKycQueueNews>>>
+export type ListKycQueueNewsQueryError = unknown
+
+
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycQueueNews>>,
+          TError,
+          Awaited<ReturnType<typeof listKycQueueNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKycQueueNews>>,
+          TError,
+          Awaited<ReturnType<typeof listKycQueueNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListKycQueueNews<TData = Awaited<ReturnType<typeof listKycQueueNews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKycQueueNews>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListKycQueueNewsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -58408,298 +61785,6 @@ export function useGetAssistantConversation<TData = Awaited<ReturnType<typeof ge
 
 
 
-export const getGetAmlMatrixUrl = () => {
-
-
-
-
-  return `/api/backoffice/aml/matrix`
-}
-
-export const getAmlMatrix = async ( options?: Parameters<typeof http>[1]): Promise<Sheet> => {
-
-  return http<Sheet>(getGetAmlMatrixUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetAmlMatrixQueryKey = () => {
-    return [
-    `/api/backoffice/aml/matrix`
-    ] as const;
-    }
-
-
-export const getGetAmlMatrixQueryOptions = <TData = Awaited<ReturnType<typeof getAmlMatrix>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData>>, request?: SecondParameter<typeof http>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAmlMatrixQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAmlMatrix>>> = ({ signal }) => getAmlMatrix({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetAmlMatrixQueryResult = NonNullable<Awaited<ReturnType<typeof getAmlMatrix>>>
-export type GetAmlMatrixQueryError = unknown
-
-
-export function useGetAmlMatrix<TData = Awaited<ReturnType<typeof getAmlMatrix>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAmlMatrix>>,
-          TError,
-          Awaited<ReturnType<typeof getAmlMatrix>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAmlMatrix<TData = Awaited<ReturnType<typeof getAmlMatrix>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAmlMatrix>>,
-          TError,
-          Awaited<ReturnType<typeof getAmlMatrix>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAmlMatrix<TData = Awaited<ReturnType<typeof getAmlMatrix>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useGetAmlMatrix<TData = Awaited<ReturnType<typeof getAmlMatrix>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlMatrix>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetAmlMatrixQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getListAmlRatedClientsUrl = (params?: ListAmlRatedClientsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/backoffice/aml/clients?${stringifiedParams}` : `/api/backoffice/aml/clients`
-}
-
-export const listAmlRatedClients = async (params?: ListAmlRatedClientsParams, options?: Parameters<typeof http>[1]): Promise<RatedClientsPage> => {
-
-  return http<RatedClientsPage>(getListAmlRatedClientsUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListAmlRatedClientsQueryKey = (params?: ListAmlRatedClientsParams,) => {
-    return [
-    `/api/backoffice/aml/clients`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getListAmlRatedClientsQueryOptions = <TData = Awaited<ReturnType<typeof listAmlRatedClients>>, TError = unknown>(params?: ListAmlRatedClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData>>, request?: SecondParameter<typeof http>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListAmlRatedClientsQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAmlRatedClients>>> = ({ signal }) => listAmlRatedClients(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListAmlRatedClientsQueryResult = NonNullable<Awaited<ReturnType<typeof listAmlRatedClients>>>
-export type ListAmlRatedClientsQueryError = unknown
-
-
-export function useListAmlRatedClients<TData = Awaited<ReturnType<typeof listAmlRatedClients>>, TError = unknown>(
- params: undefined |  ListAmlRatedClientsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listAmlRatedClients>>,
-          TError,
-          Awaited<ReturnType<typeof listAmlRatedClients>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListAmlRatedClients<TData = Awaited<ReturnType<typeof listAmlRatedClients>>, TError = unknown>(
- params?: ListAmlRatedClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listAmlRatedClients>>,
-          TError,
-          Awaited<ReturnType<typeof listAmlRatedClients>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListAmlRatedClients<TData = Awaited<ReturnType<typeof listAmlRatedClients>>, TError = unknown>(
- params?: ListAmlRatedClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useListAmlRatedClients<TData = Awaited<ReturnType<typeof listAmlRatedClients>>, TError = unknown>(
- params?: ListAmlRatedClientsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAmlRatedClients>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListAmlRatedClientsQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getGetAmlClientSheetUrl = (customerId: string,) => {
-
-
-
-
-  return `/api/backoffice/aml/clients/${customerId}`
-}
-
-export const getAmlClientSheet = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<ClientSheet> => {
-
-  return http<ClientSheet>(getGetAmlClientSheetUrl(customerId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetAmlClientSheetQueryKey = (customerId: string,) => {
-    return [
-    `/api/backoffice/aml/clients/${customerId}`
-    ] as const;
-    }
-
-
-export const getGetAmlClientSheetQueryOptions = <TData = Awaited<ReturnType<typeof getAmlClientSheet>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData>>, request?: SecondParameter<typeof http>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAmlClientSheetQueryKey(customerId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAmlClientSheet>>> = ({ signal }) => getAmlClientSheet(customerId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetAmlClientSheetQueryResult = NonNullable<Awaited<ReturnType<typeof getAmlClientSheet>>>
-export type GetAmlClientSheetQueryError = unknown
-
-
-export function useGetAmlClientSheet<TData = Awaited<ReturnType<typeof getAmlClientSheet>>, TError = unknown>(
- customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAmlClientSheet>>,
-          TError,
-          Awaited<ReturnType<typeof getAmlClientSheet>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAmlClientSheet<TData = Awaited<ReturnType<typeof getAmlClientSheet>>, TError = unknown>(
- customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAmlClientSheet>>,
-          TError,
-          Awaited<ReturnType<typeof getAmlClientSheet>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAmlClientSheet<TData = Awaited<ReturnType<typeof getAmlClientSheet>>, TError = unknown>(
- customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useGetAmlClientSheet<TData = Awaited<ReturnType<typeof getAmlClientSheet>>, TError = unknown>(
- customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAmlClientSheet>>, TError, TData>>, request?: SecondParameter<typeof http>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetAmlClientSheetQueryOptions(customerId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
 export const getStaffSessionsUrl = (id: string,) => {
 
 
@@ -59790,6 +62875,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getBackToTheListMutationOptions(options), queryClient);
+    }
+
+export const getRemoveDeskPaperUrl = (customerId: string,
+    paperId: string,) => {
+
+
+
+
+  return `/api/backoffice/kyc/clients/${customerId}/desk-papers/${paperId}`
+}
+
+export const removeDeskPaper = async (customerId: string,
+    paperId: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getRemoveDeskPaperUrl(customerId,paperId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveDeskPaperMutationKey = () => ['removeDeskPaper'] as const;
+
+export const getRemoveDeskPaperMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDeskPaper>>, TError,RemoveDeskPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeDeskPaper>>, TError,RemoveDeskPaperMutationVariables, TContext> => {
+
+const mutationKey = getRemoveDeskPaperMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeDeskPaper>>, RemoveDeskPaperMutationVariables> = (props) => {
+          const {customerId,paperId} = props ?? {};
+
+          return  removeDeskPaper(customerId,paperId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveDeskPaperMutationResult = NonNullable<Awaited<ReturnType<typeof removeDeskPaper>>>
+
+    export type RemoveDeskPaperMutationError = unknown
+    export type RemoveDeskPaperMutationVariables = {customerId: string;paperId: string}
+
+    export const useRemoveDeskPaper = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDeskPaper>>, TError,RemoveDeskPaperMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeDeskPaper>>,
+        TError,
+        RemoveDeskPaperMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveDeskPaperMutationOptions(options), queryClient);
     }
 
 export const getStopAskingForPaperUrl = (clientType: 'INDIVIDUAL' | 'ENTITY',

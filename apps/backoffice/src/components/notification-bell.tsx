@@ -1,6 +1,7 @@
 import { ApiError, openEventStream } from "@atomprive/api-client";
 import {
   getListMyNotificationsQueryKey,
+  getListProspectsQueryKey,
   useListMyNotifications,
   useReadEveryNotification,
   useReadNotification,
@@ -12,10 +13,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { chime, rings, type Heard } from "../lib/chime";
 import { formatRelative } from "../lib/labels";
 import { useStaffUser } from "../auth/session";
 import { clientFileHref } from "../lib/permissions";
 import { mayOpenScreen } from "../lib/screen-access";
+import { KYC_NEWS_KEY } from "../pages/kyc/kyc-news";
+import { WORLD_CHECK_KEY } from "../pages/kyc/world-check";
 
 /**
  * How often the bell asks anyway, with the live channel open.
@@ -25,6 +29,9 @@ import { mayOpenScreen } from "../lib/screen-access";
  * entirely, a reader whose connection failed quietly would hear nothing until they reloaded.
  */
 const ASK_ANYWAY_EVERY = 300_000;
+
+/** The desk the bell last counted in this page, kept across the cache being emptied on a switch; null until it has. */
+let lastDesk: string | null = null;
 
 /** How long to wait before opening the connection again after it drops. */
 const BEFORE_RECONNECTING = 5_000;
@@ -60,6 +67,11 @@ export function NotificationBell() {
       openEventStream("/api/backoffice/bell/stream", (event) => {
         if (event === "bell") {
           void queryClient.invalidateQueries({ queryKey: getListMyNotificationsQueryKey({ unreadOnly: false }) });
+          // A desk's send to Compliance rings the bell; the KYC queue's new count follows at once (9 Dec 2026).
+          void queryClient.invalidateQueries({ queryKey: KYC_NEWS_KEY });
+          // A prospect waiting for World-Check, or just cleared or stopped (10 Dec 2026): the tab and the list follow.
+          void queryClient.invalidateQueries({ queryKey: WORLD_CHECK_KEY });
+          void queryClient.invalidateQueries({ queryKey: getListProspectsQueryKey() });
         }
       }, stopped.signal)
         .catch(() => {
@@ -103,6 +115,21 @@ export function NotificationBell() {
 
   const unread = bell.data?.unread ?? 0;
   const items = bell.data?.items ?? [];
+
+  // A chime (13 Dec 2026): the unread count going up on this desk, or a switch of desk or workspace (which empties the
+  // cache) into one with anything unread. Opening the page is quiet.
+  const desk = `${user.space}:${user.activeRole ?? ""}`;
+  const heard = useRef<Heard | null>(null);
+  useEffect(() => {
+    if (bell.data === undefined) {
+      heard.current = null;
+      return;
+    }
+    const now = { desk, count: bell.data.unread };
+    if (rings(heard.current, now, lastDesk)) chime();
+    heard.current = now;
+    lastDesk = desk;
+  }, [bell.data, desk]);
 
   function opened(item: BellItem) {
     setOpen(false);

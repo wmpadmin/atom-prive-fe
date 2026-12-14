@@ -9,6 +9,11 @@ import { SuggestInput, type Offered } from "./suggest-input";
 export interface FieldState {
   error?: string;
   onBlur: () => void;
+  /**
+   * Shown with its answer but not typed into here, as a box the agreement fills on the Self-Certification Form (13 Dec
+   * 2026): typed on the agreement only.
+   */
+  locked?: boolean;
 }
 
 /** Looks up a field by its path, such as "holders[0].surname", which is also its id. */
@@ -42,8 +47,9 @@ interface TextFieldProps {
   className?: string;
 }
 
-export function TextField({ id, label, value, onChange, field, placeholder, type = "text", multiline, autoComplete = "off", optional, disabled, className }: TextFieldProps) {
-  const { error, onBlur } = field(id);
+export function TextField({ id, label, value, onChange, field, placeholder, type = "text", multiline, autoComplete = "off", optional, disabled: closed, className }: TextFieldProps) {
+  const { error, onBlur, locked } = field(id);
+  const disabled = closed || locked;
   const control = { ...describedBy(id, error), value: value ?? "", onBlur, placeholder, autoComplete, required: !optional && !disabled, disabled };
   return (
     <Field id={id} label={label} required={!optional && !disabled} error={error} className={className}>
@@ -71,8 +77,9 @@ interface DateFieldProps {
   className?: string;
 }
 
-export function DateField({ id, label, value, onChange, field, min, max, optional, disabled, className }: DateFieldProps) {
-  const { error, onBlur } = field(id);
+export function DateField({ id, label, value, onChange, field, min, max, optional, disabled: closed, className }: DateFieldProps) {
+  const { error, onBlur, locked } = field(id);
+  const disabled = closed || locked;
   const asked = !optional && !disabled;
   return (
     <Field id={id} label={label} required={asked} error={error} className={className}>
@@ -109,10 +116,10 @@ interface CountryFieldProps {
 }
 
 export function CountryField({ id, label, value, onChange, field, optional, disabled, className }: CountryFieldProps) {
-  const { error, onBlur } = field(id);
+  const { error, onBlur, locked } = field(id);
   return (
-    <Field id={id} label={label} required={!optional && !disabled} error={error} className={className}>
-      <CountrySelect {...describedBy(id, error)} value={disabled ? null : value} onChange={onChange} onBlur={onBlur} disabled={disabled} />
+    <Field id={id} label={label} required={!optional && !disabled && !locked} error={error} className={className}>
+      <CountrySelect {...describedBy(id, error)} value={disabled ? null : value} onChange={onChange} onBlur={onBlur} disabled={disabled || locked} />
     </Field>
   );
 }
@@ -145,7 +152,7 @@ export function CountriesField({ id, label, value, onChange, field, optional, cl
 }
 
 /** A text box that offers what is known as it is typed in, and still takes anything typed. */
-function SuggestField({ id, label, value, onChange, field, offered, placeholder, optional, disabled, className }: {
+export function SuggestField({ id, label, value, onChange, field, offered, placeholder, optional, disabled, className }: {
   id: string;
   label: string;
   value: string | null;
@@ -157,9 +164,9 @@ function SuggestField({ id, label, value, onChange, field, offered, placeholder,
   disabled?: boolean;
   className?: string;
 }) {
-  const { error, onBlur } = field(id);
+  const { error, onBlur, locked } = field(id);
   return (
-    <Field id={id} label={label} required={!optional && !disabled} error={error} className={className}>
+    <Field id={id} label={label} required={!optional && !disabled && !locked} error={error} className={className}>
       <SuggestInput
         {...describedBy(id, error)}
         id={id}
@@ -168,8 +175,8 @@ function SuggestField({ id, label, value, onChange, field, offered, placeholder,
         onBlur={onBlur}
         offered={offered}
         placeholder={placeholder}
-        disabled={disabled}
-        required={!optional && !disabled}
+        disabled={disabled || locked}
+        required={!optional && !disabled && !locked}
       />
     </Field>
   );
