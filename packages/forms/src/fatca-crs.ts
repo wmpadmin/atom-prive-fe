@@ -320,10 +320,13 @@ export interface FatcaCrsEntity {
     registrationNumber: string;
     street: string;
     town: string;
+    /** Asked on screen only, to narrow the towns (14 Dec 2026): the paper has no line for it and nothing prints it. */
+    state: string;
     country: string;
     postalCode: string;
     mailingStreet: string;
     mailingTown: string;
+    mailingState: string;
     mailingCountry: string;
     mailingPostalCode: string;
   };
@@ -372,8 +375,8 @@ export function emptySigner(): Signer {
 export function emptyFatcaCrs(): FatcaCrsEntity {
   return {
     entity: {
-      name: "", placeOfIncorporation: "", registrationNumber: "", street: "", town: "", country: "",
-      postalCode: "", mailingStreet: "", mailingTown: "", mailingCountry: "", mailingPostalCode: "",
+      name: "", placeOfIncorporation: "", registrationNumber: "", street: "", town: "", state: "", country: "",
+      postalCode: "", mailingStreet: "", mailingTown: "", mailingState: "", mailingCountry: "", mailingPostalCode: "",
     },
     residence: {
       jurisdictions: [emptyTaxResidence()],
