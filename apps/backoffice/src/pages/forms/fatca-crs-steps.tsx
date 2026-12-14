@@ -1,4 +1,5 @@
 import { useFirmName } from "./firm-name";
+import { TownChain } from "./fatca-town-chain";
 import { Alert, Button, IconButton, RequiredMark, cn } from "@atomprive/ui";
 import { CircleCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -175,17 +176,31 @@ export function EntityStep({
 
       <FieldGroup title="Registered Address">
         <TextField id="entity.street" label="Street, No." value={entity.street} onChange={(street) => onChange({ street })} field={field} className="sm:col-span-2" />
-        <TextField id="entity.town" label="Town/City" value={entity.town} onChange={(town) => onChange({ town })} field={field} />
-        <CountryField id="entity.country" label="Country" value={entity.country} onChange={(country) => onChange({ country })} field={field} />
-        <TextField id="entity.postalCode" label="Postal Code/ZIP Code (if any)" value={entity.postalCode} onChange={(postalCode) => onChange({ postalCode })} field={field} optional />
+        <TownChain
+          ids={{ country: "entity.country", state: "entity.state", town: "entity.town", postalCode: "entity.postalCode" }}
+          labels={{ town: "Town/City", postalCode: "Postal Code/ZIP Code (if any)" }}
+          value={{ country: entity.country, state: entity.state ?? "", town: entity.town, postalCode: entity.postalCode }}
+          onChange={(patch) => onChange(patch)}
+          field={field}
+        />
       </FieldGroup>
 
       {/* The form heads this block "if different from the Registered Address", so nothing in it is asked for. */}
       <FieldGroup title="Mailing Address (if different from the Registered Address)">
         <TextField id="entity.mailingStreet" label="Street, No." value={entity.mailingStreet} onChange={(mailingStreet) => onChange({ mailingStreet })} field={field} optional className="sm:col-span-2" />
-        <TextField id="entity.mailingTown" label="Town/City" value={entity.mailingTown} onChange={(mailingTown) => onChange({ mailingTown })} field={field} optional />
-        <CountryField id="entity.mailingCountry" label="Country" value={entity.mailingCountry} onChange={(mailingCountry) => onChange({ mailingCountry })} field={field} optional />
-        <TextField id="entity.mailingPostalCode" label="Postal Code/ZIP Code (if any)" value={entity.mailingPostalCode} onChange={(mailingPostalCode) => onChange({ mailingPostalCode })} field={field} optional />
+        <TownChain
+          ids={{ country: "entity.mailingCountry", state: "entity.mailingState", town: "entity.mailingTown", postalCode: "entity.mailingPostalCode" }}
+          labels={{ town: "Town/City", postalCode: "Postal Code/ZIP Code (if any)" }}
+          value={{ country: entity.mailingCountry, state: entity.mailingState ?? "", town: entity.mailingTown, postalCode: entity.mailingPostalCode }}
+          onChange={(patch) => onChange({
+            ...(patch.country !== undefined && { mailingCountry: patch.country }),
+            ...(patch.state !== undefined && { mailingState: patch.state }),
+            ...(patch.town !== undefined && { mailingTown: patch.town }),
+            ...(patch.postalCode !== undefined && { mailingPostalCode: patch.postalCode }),
+          })}
+          field={field}
+          optional
+        />
       </FieldGroup>
 
       {/* The form asks these two last, under General Information, after both addresses. */}

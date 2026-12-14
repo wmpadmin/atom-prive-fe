@@ -68,6 +68,10 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
   if (agreement.isError) return <p className="text-sm text-red-700">The agreement couldn't be loaded.</p>;
   if (!view) return <p className="text-sm text-ink-muted">Loading the agreement…</p>;
   const client = view.stage === "ONBOARDED";
+  // While the Admin's final sign-off waits, Compliance have already approved (14 Dec 2026, the user asked "where is the
+  // button to send aggrement?" on Janey at Admin sign-off, then "Yes, fix it here"): the card says what it waits on.
+  const signOffWaits = view.stage === "ADMIN_REVIEW";
+  const waitsOn = signOffWaits ? "Signs after the Admin's final sign-off" : "Signs once Compliance approve";
   const sent = Boolean(view.sentAt);
   const holders = view.holders ?? [];
   const joint = holders.length > 1;
@@ -111,9 +115,11 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
             <h3 className="text-base font-bold">Signatures</h3>
             {view.preview ? (
               <ol className="mt-3 space-y-3 text-sm">
-                <SignatureStep done={false} label="Compliance"
-                  said="Approve every document, the wealth accumulation and the forms first. Signing opens after that." />
-                <SignatureStep done={false} label="The Admin, for the firm" said="Signs once Compliance approve" />
+                <SignatureStep done={signOffWaits} label="Compliance"
+                  said={signOffWaits ? "Approved"
+                    : "Approve every document, the wealth accumulation and the forms first. Signing opens after that."} />
+                <SignatureStep done={false} label="The Admin, for the firm"
+                  said={signOffWaits ? "Final sign-off first, then signs" : waitsOn} />
               </ol>
             ) : sent || client ? (
               <>
@@ -143,7 +149,7 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
             <ol className="mt-3 space-y-3 text-sm">
               {holders.map((one) => (
                 <SignatureStep key={one.holderId} done={one.state === "SIGNED"} label={one.name}
-                  said={view.preview ? "Signs once Compliance approve"
+                  said={view.preview ? waitsOn
                     : one.state === "SIGNED" ? `Signed by ${one.adminSignedBy ?? "the Admin"}, ${formatDateTime(one.adminSignedAt ?? "")}`
                     : one.state === "SENT" ? `With the Admin, sent ${formatDateTime(one.sentAt ?? "")}`
                     : HOLDER_STATE[one.state]} />

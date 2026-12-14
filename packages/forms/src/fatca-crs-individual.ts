@@ -118,6 +118,8 @@ export const CAPACITY_NOTE =
 export interface HolderAddress {
   street: string;
   town: string;
+  /** Asked on screen only, to narrow the towns (14 Dec 2026): the paper has no line for it and nothing prints it. */
+  state: string;
   country: string;
   postalCode: string;
 }
@@ -168,7 +170,7 @@ export interface FatcaCrsIndividual {
 }
 
 function emptyAddress(): HolderAddress {
-  return { street: "", town: "", country: "", postalCode: "" };
+  return { street: "", town: "", state: "", country: "", postalCode: "" };
 }
 
 export function emptyJurisdiction(): Jurisdiction {
