@@ -4,23 +4,20 @@ import type { FormReview } from "./account-opening-entity";
 /**
  * Appendix 4B, the entity customer due diligence form, part by part as the paper divides it.
  *
- * Every line here is the form's own line, word for word. The form is three sections with different people
- * behind them — the relationship manager fills in 1 and 2, the MLRO fills in 3 — so that is how it is set out,
- * and where a line asks for a document to be attached, the document is attached to that line.
+ * Every line here is the form's own line, word for word. The form is sections with different people behind
+ * them — the relationship manager fills in 1, the MLRO fills in 3 — so that is how it is set out, and where a line
+ * asks for a document to be attached, the document is attached to that line. Section 2, the money laundering risk
+ * rating from the AML matrix with the PEP assessment and the RM's signature, was removed with the AML matrix
+ * (13 Dec 2026, the user: "remove aml matrix everywhere"; "Whole Section 2").
  */
 
 export type Classified = "ASSESSED" | "DEEMED" | "MARKET_COUNTERPARTY" | "SERVICE_BASED";
-
-export type Rating = "LOW" | "MEDIUM" | "HIGH";
 
 export type ScreeningResult = "NO_MATCH" | "PEP" | "OTHER";
 
 export type ScreenedAs = "CUSTOMER" | "DIRECTOR" | "OWNER";
 
 export type CddLevel = "LOW_SIMPLIFIED" | "LOW_STANDARD" | "MEDIUM_STANDARD" | "HIGH_ENHANCED";
-
-/** The line of the form that asks for the signed Sheet 1 of the AML Risk Rating Matrix. */
-export const RISK_MATRIX_SHEET = "risk.amlRiskRatingMatrix";
 
 /** Where a row's attached copy is kept, so it stays against the line that asked for it. */
 export function evidenceField(index: number) {
@@ -43,7 +40,6 @@ export const classifiedLabels: Record<Classified, string> = {
 export const EVIDENCE_ON_FILE =
   "Appropriate and sufficient evidence of net assets is on file (i.e. recent bank statements, statements evidencing previous/current investments).";
 
-export const ratingLabels: Record<Rating, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High" };
 
 /** The form prints the result as "Result: (No match / PEP / Other)". */
 export const screeningResultLabels: Record<ScreeningResult, string> = {
@@ -67,23 +63,12 @@ export const cddLevelLabels: Record<CddLevel, string> = {
   HIGH_ENHANCED: "High MLRR – enhanced due diligence required",
 };
 
-/** The rows of the PEP risk assessment, as the form lists them. */
 /**
  * The line the form prints at its head. Unlike the rest of the pack this one leaves the firm's name as a rule
  * to be written on rather than printing it, so that is what it is here: a blank on the line.
  */
 export const NAME_OF_THE_FIRM =
   "NAME OF THE FIRM: ________________________________ (hereinafter referred to as \u201CFirm\u201D)";
-
-export const pepRows = [
-  { id: "transparency", label: "Transparency" },
-  { id: "jurisdictionRisk", label: "Jurisdiction risk" },
-  { id: "natureOfThePep", label: "Nature of the PEP" },
-  { id: "adverseNews", label: "Adverse news" },
-  { id: "politicalInfluence", label: "Political influence" },
-  { id: "sowCommercialInterest", label: "SOW/Commercial interest" },
-  { id: "overall", label: "Overall PEP risk rating" },
-] as const;
 
 /** The rows of the net worth calculation, under the two headings the form groups them by. */
 export const netWorthRows = [
@@ -169,12 +154,6 @@ export interface NetWorthLine {
   usd: string;
 }
 
-/** One row of the PEP risk assessment. */
-export interface PepLine {
-  details: string;
-  rating: Rating | null;
-}
-
 export interface DueDiligenceEntity {
   business: {
     legalName: string;
@@ -222,14 +201,6 @@ export interface DueDiligenceEntity {
     personalDetails: string;
     netWorth: Record<string, NetWorthLine>;
     totalNetWorth: string;
-  };
-  risk: {
-    overallMlrr: string;
-    politicallyExposed: boolean | null;
-    pep: Record<string, PepLine>;
-    relationshipManagerName: string;
-    dateAndPlace: string;
-    signature: string;
   };
   review: {
     amendedOverallRiskAssessment: string;
@@ -292,14 +263,6 @@ export function emptyDueDiligence(): DueDiligenceEntity {
       netWorth: emptyLines(netWorthRows, () => ({ details: "", usd: "" })),
       totalNetWorth: "",
     },
-    risk: {
-      overallMlrr: "",
-      politicallyExposed: null,
-      pep: emptyLines(pepRows, () => ({ details: "", rating: null })),
-      relationshipManagerName: "",
-      dateAndPlace: "",
-      signature: "",
-    },
     review: {
       amendedOverallRiskAssessment: "", overallMlrr: "", comments: "", nextReviewOn: "", level: null,
       otherMatters: "", mlro: "", mlroDate: "", mlroSignature: "", seo: "", seoDate: "", seoSignature: "",
@@ -349,7 +312,6 @@ export function toDueDiligence(saved: FormDetailAnswers | undefined): DueDiligen
       entities: held.wealth?.entities ?? [],
       netWorth: lines(held.wealth?.netWorth, empty.wealth.netWorth),
     },
-    risk: { ...empty.risk, ...held.risk, pep: lines(held.risk?.pep, empty.risk.pep) },
     review: { ...empty.review, ...held.review },
   };
 }
@@ -412,7 +374,7 @@ export function sharedDueDiligenceProblems(
   provided: ReadonlySet<string>,
   problems: Record<string, string>,
 ) {
-  const { classification, suitability, wealth, risk, review } = value;
+  const { classification, suitability, wealth, review } = value;
 
   if (!classification.classified) problems["classification.classified"] = "Tick the box that applies.";
   // The form joins the assessed criteria to the evidence box with its own "and", so both are ticked together.
@@ -451,25 +413,6 @@ export function sharedDueDiligenceProblems(
   if (!wealth.personalDetails.trim()) problems["wealth.personalDetails"] = REQUIRED;
   if (!wealth.totalNetWorth.trim()) problems["wealth.totalNetWorth"] = REQUIRED;
 
-  if (!risk.overallMlrr.trim()) problems["risk.overallMlrr"] = "Carry the rating over from the risk matrix.";
-  // The form says Sheet 1 must be signed by the RM and attached at the end of this form.
-  if (!provided.has(RISK_MATRIX_SHEET)) {
-    problems[RISK_MATRIX_SHEET] = "Attach the signed Sheet 1 of the AML Risk Rating Matrix.";
-  }
-  if (risk.politicallyExposed === null) problems["risk.politicallyExposed"] = "Say whether a PEP is involved.";
-  // The PEP assessment is only asked for where the risk identified above is medium or high.
-  if (risk.politicallyExposed === true) {
-    for (const row of pepRows) {
-      if (!risk.pep[row.id]?.rating) problems[`risk.pep.${row.id}`] = "Tick one.";
-    }
-  }
-  // The form has the RM put their name, the date and place, and their signature to the rating. Nothing takes these
-  // anywhere else — the signing pack signs as the client or the relationship manager — and the API will not call this
-  // part finished without them, so they are asked for here and insisted on here.
-  if (!risk.relationshipManagerName.trim()) problems["risk.relationshipManagerName"] = REQUIRED;
-  if (!risk.dateAndPlace.trim()) problems["risk.dateAndPlace"] = REQUIRED;
-  if (!risk.signature.trim()) problems["risk.signature"] = REQUIRED;
-
   if (!review.overallMlrr.trim()) problems["review.overallMlrr"] = REQUIRED;
   if (!review.comments.trim()) problems["review.comments"] = REQUIRED;
   if (!review.nextReviewOn) problems["review.nextReviewOn"] = "Choose a date.";
@@ -503,12 +446,6 @@ export function sharedDueDiligenceSteps(problems: Record<string, string>): FormR
         label: "Source of Wealth (SOW) / Source of Funds (SOF) Information",
         complete: none(problems, "wealth."),
       },
-      {
-        id: "risk",
-        group: "SECTION 2",
-        label: "Money laundering risk rating (MLRR)",
-        complete: none(problems, "risk."),
-      },
       { id: "compliance", group: "SECTION 3", label: "To be completed by the MLRO", complete: none(problems, "review.") },
   ];
 }
@@ -518,7 +455,6 @@ export function stepOfDueDiligenceField(field: string): string {
   if (field.startsWith("classification")) return "classification";
   if (field.startsWith("suitability") || field.startsWith("screening")) return "suitability";
   if (field.startsWith("wealth")) return "wealth";
-  if (field.startsWith("risk")) return "risk";
   if (field.startsWith("review")) return "compliance";
   return "business";
 }
@@ -526,9 +462,7 @@ export function stepOfDueDiligenceField(field: string): string {
 /** What each section of the paper form says at the top of it, shown before that section is filled in. */
 export const dueDiligenceGuidance: Record<string, string> = {
   "SECTION 1":
-    "(Details in Sections 1 & 2 to be filled by RM) In order to satisfy the Firm’s requirements for onboarding an Individual Customer, please complete the below:",
-  "SECTION 2":
-    "MONEY LAUNDERING RISK RATING (MLRR): (To be completed by the RM from the AML Risk Rating Matrix sheet)",
+    "(Details in Section 1 to be filled by RM) In order to satisfy the Firm’s requirements for onboarding an Individual Customer, please complete the below:",
   "SECTION 3": "(TO BE COMPLETED BY THE MLRO)",
 };
 
@@ -538,6 +472,5 @@ export const dueDiligenceDescriptions: Record<string, string> = {
   classification: "Client classification, and the evidence of documents obtained for Assessment as Professional Client.",
   suitability: "SUITABILITY ASSESSMENT, and SCREENING.",
   wealth: "",
-  risk: "(To be completed by the RM from the AML Risk Rating Matrix sheet)",
   compliance: "(TO BE COMPLETED BY THE MLRO)",
 };

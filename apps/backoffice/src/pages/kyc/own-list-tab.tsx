@@ -1,4 +1,5 @@
 import { ApiError } from "@atomprive/api-client";
+import { useBelowHeading } from "../../lib/below-heading";
 import {
   getGetOwnListQueryKey,
   getListOwnListPeopleQueryKey,
@@ -13,7 +14,7 @@ import {
 import { Alert, Avatar, Badge, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatDateTime } from "../../lib/labels";
 import { SECTIONS } from "../prospects/entity-checklist";
@@ -100,12 +101,16 @@ export function OwnListTab() {
           {shown.length === 0 && <li className="border-t border-line px-4 py-6 text-center text-sm text-ink-muted">Nobody found.</li>}
         </ul>
       </section>
-      <PersonList key={chosen.customerId} person={chosen} />
+      <PersonList key={chosen.customerId} person={chosen} onMoved={choose} />
     </div>
   );
 }
 
-function PersonList({ person }: { person: OwnListPerson }) {
+/**
+ * One holder's list. A holder of a prospect whose onboarding hadn't started is a client once the first list is saved
+ * (13 Dec 2026), so the screen follows them to it.
+ */
+function PersonList({ person, onMoved }: { person: OwnListPerson; onMoved: (id: string) => void }) {
   const queryClient = useQueryClient();
   const list = useGetOwnList<OwnListView, ApiError>(person.customerId);
   if (list.isPending) {
@@ -117,8 +122,9 @@ function PersonList({ person }: { person: OwnListPerson }) {
   return (
     <Editor key={list.data.savedAt ?? "default"} view={list.data}
       onSaved={(next) => {
-        queryClient.setQueryData(getGetOwnListQueryKey(person.customerId), next);
+        queryClient.setQueryData(getGetOwnListQueryKey(next.person.customerId), next);
         void queryClient.invalidateQueries({ queryKey: getListOwnListPeopleQueryKey() });
+        if (next.person.customerId !== person.customerId) onMoved(next.person.customerId);
       }} />
   );
 }
@@ -401,22 +407,4 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
       </Dialog>
     </section>
   );
-}
-
-/**
- * Where a bar sits to stay just under the screen's own heading as the page scrolls: the heading is held 5.75rem from the
- * top (index.css) and its background reaches 0.75rem below it.
- */
-function useBelowHeading() {
-  const [top, setTop] = useState<string>();
-  useEffect(() => {
-    const heading = document.querySelector<HTMLElement>("main > div > header:has(h1), main > header:has(h1)");
-    if (!heading) return;
-    const read = () => setTop(`calc(5.75rem + ${heading.offsetHeight}px + 0.75rem)`);
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(heading);
-    return () => watch.disconnect();
-  }, []);
-  return top;
 }

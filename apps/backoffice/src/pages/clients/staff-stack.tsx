@@ -150,11 +150,17 @@ export function StaffStack({ people: advisors, desk = "people", empty }: {
  * The faces with the first person's name beside them, and how many more (4 Dec 2026: the Operations column on
  * Prospective Clients and All clients reads like Assigned to).
  */
-export function StaffWithName({ people, desk, empty }: {
+export function StaffWithName({ people, desk, empty, byDefault = false }: {
   people: StaffMember[];
   desk: string;
   empty: { label: string; title: string };
+  /**
+   * The Heads of Operations there by default (11 Dec 2026), nobody assigned yet: shown as the tag alone, no names (the
+   * user: "if assigned then their name; if approved but not assigned then the text Head of Ops - default").
+   */
+  byDefault?: boolean;
 }) {
+  if (byDefault && people.length > 0) return <ByDefaultTag />;
   if (people.length === 0) return <StaffStack people={[]} desk={desk} empty={empty} />;
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
@@ -163,6 +169,15 @@ export function StaffWithName({ people, desk, empty }: {
         {people[0]!.fullName}
         {people.length > 1 && <span className="text-ink-muted"> +{people.length - 1}</span>}
       </span>
+    </span>
+  );
+}
+
+/** Beside the Heads of Operations who look after a prospect or client by default (11 Dec 2026). */
+export function ByDefaultTag() {
+  return (
+    <span className="rounded-md bg-violet-100 px-1.5 py-px text-2xs font-bold whitespace-nowrap text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+      Head of Ops · default
     </span>
   );
 }

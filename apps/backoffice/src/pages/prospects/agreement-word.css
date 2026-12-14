@@ -3,6 +3,10 @@
  * Word file drawn as pages on a grey desk, its fields light-blue boxes typed into in place.
  */
 .agreement-paper { background: #e5e9f0; border-radius: 12px; height: 72vh; overflow: auto; padding: 10px 0; }
+/* Full screen (12 Dec 2026): the agreement alone on the screen, the paper taking all the height under its heading and
+   steps, the step buttons kept at the foot. */
+section.agreement-word:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; padding: 20px 40px; }
+section.agreement-word:fullscreen .agreement-paper { flex: 1 1 0; min-height: 0; height: auto; }
 .agreement-paper .docx-wrapper { background: transparent !important; padding: 10px !important; }
 .agreement-paper .docx-wrapper > section.docx { box-shadow: 0 6px 20px -10px rgb(15 23 42 / 0.35); margin-bottom: 14px !important; }
 
@@ -42,5 +46,20 @@
 .agreement-cert textarea.op-edit { resize: vertical; min-height: 34px; }
 .agreement-cert input.op-ins.op-edit { display: inline-block; width: 14em; text-align: left; }
 .agreement-cert td > .op-edit { margin: 0; }
+/* A field the agreement fills (11 Dec 2026): shown in grey, typed on the agreement tab only. */
+.agreement-cert .op-agreed { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f1f5f9; color: #334155; }
+.agreement-cert .op-agreed-tag { flex-shrink: 0; border: 1px solid #cbd5e1; border-radius: 999px; padding: 0 8px; font-size: 10px; font-weight: 600; line-height: 16px; color: #475569; background: #fff; white-space: nowrap; }
 .agreement-cert .op-pick { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .agreement-cert .op-pick:hover .op-cb, .agreement-cert .op-pick:focus-visible .op-cb { outline: 2px solid #93c5fd; outline-offset: 1px; }
+
+/* One step of the self-certification at a time (10 Dec 2026): the desk as tall as the step, up to the old height, and
+   only the form the step is in drawn: another holder's form, empty on this step, takes no logo or dividing line. */
+.agreement-cert.agreement-cert-step { height: auto; max-height: 72vh; }
+.agreement-cert-step .op-doc > section:empty { display: none; }
+.agreement-cert-step .op-doc > section + section { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* The page as typed on the form (12 Dec 2026): read only, each blank a plain line, the one last typed in marked. */
+.agreement-read .agreement-field[contenteditable="false"] { background: none; outline: none; border-bottom: 1px solid #94a3b8; border-radius: 0; min-width: 6em; cursor: default; }
+.agreement-read .agreement-field:empty::before { content: none; }
+.agreement-read .agreement-field.agreement-hit, .agreement-read .agreement-box.agreement-hit { background: #fff7cc; outline: 2px solid #2563eb; }
+section.agreement-word:fullscreen .agreement-form { flex: 1 1 0; min-height: 0; overflow: auto; }

@@ -3,8 +3,7 @@ import { Avatar, Badge, Button, SelectInput, TextInput, cn } from "@atomprive/ui
 import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router";
-import { useStaffUser } from "../../auth/session";
+import { useNavigate } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
@@ -16,12 +15,15 @@ import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { ProspectDecisionPanel } from "./prospect-decision-panel";
 import { useKycNews } from "./kyc-news";
 import { NewTag } from "./kyc-news-marks";
+import { formsWaitingOf, prospectWaits } from "./compliance-waiting";
+import { spreadOver } from "./column-spread";
 
+/** Only what waits on Compliance's decision (12 Dec 2026); what was decided is on KYC document review. */
 const STANDINGS = [
-  { id: "", label: "Every prospect" },
-  { id: "WAITING", label: "Waiting on you" },
-  { id: "REJECTED", label: "Rejected paper" },
-  { id: "APPROVED", label: "Approved" },
+  { id: "", label: "Every prospect waiting" },
+  { id: "PAPERS", label: "Papers to check" },
+  { id: "WEALTH_FORMS", label: "Wealth or forms" },
+  { id: "READY", label: "Ready for your decision" },
 ] as const;
 
 /** What a cell may open (8 Dec 2026): one holder's KYC file, from the row's status. */
@@ -69,14 +71,18 @@ type Sent = { title: string; reviewState: string; sentAt?: string | null };
 const WEALTH_SENT = "WEALTH_SENT";
 
 function sentBy(row: ProspectReviewRow): Sent[] {
-  const papers: Sent[] = row.papers.map((paper) => ({ title: paper.title, reviewState: paper.reviewState, sentAt: paper.sentAt }));
+  // The latest sent first (13 Dec 2026, the user: "uploaded col should show the recent doc", then "Only papers, latest
+  // first"), so the two names shown are what came in last; the list behind "+N more" in the same order.
+  const papers: Sent[] = row.papers.map((paper) => ({ title: paper.title, reviewState: paper.reviewState, sentAt: paper.sentAt }))
+    .sort((one, other) => (other.sentAt ?? "").localeCompare(one.sentAt ?? ""));
   return row.wealthWaiting ? [...papers, { title: "Wealth table", reviewState: WEALTH_SENT, sentAt: null }] : papers;
 }
 
 /**
  * A small list floating over the table (24 Nov 2026), so the row keeps its height however long the list is. Fixed to the
  * page rather than to the cell, so the table's own scrolling does not cut it off; closed by a press elsewhere, Escape or
- * a scroll. Opening it does not open the row.
+ * a scroll of the page. Opening it does not open the row. Its own list scrolls (13 Dec 2026, the user: "these are not
+ * scrollable": a scroll inside it used to close it).
  */
 function Floating({ trigger, triggerClass, label, children }: {
   trigger: ReactNode;
@@ -91,13 +97,14 @@ function Floating({ trigger, triggerClass, label, children }: {
     const close = () => setAt(null);
     const away = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) close(); };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    const scrolled = (event: Event) => { if (!box.current?.contains(event.target as Node)) close(); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", scrolled, true);
     return () => {
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", key);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", scrolled, true);
     };
   }, [at]);
   return (
@@ -114,7 +121,7 @@ function Floating({ trigger, triggerClass, label, children }: {
       {at && createPortal(
         <div ref={box} role="dialog" aria-label={label} onClick={(event) => event.stopPropagation()}
           style={{ left: Math.max(8, at.left), top: at.top }}
-          className="fixed z-50 max-h-80 w-[26rem] overflow-y-auto rounded-xl border border-line bg-white p-3 shadow-lg">
+          className="fixed z-50 max-h-80 w-[26rem] overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-3 shadow-lg">
           {children}
         </div>,
         document.body,
@@ -258,19 +265,17 @@ function who(row: ProspectReviewRow) {
 }
 
 /**
- * The Prospective clients tab of the KYC review queue (24 Nov 2026), laid out exactly as the All clients tab: the four
- * counts, search and a filter, the prospects Compliance approved (waiting on the agreement), those with a paper turned
- * down, then the prospects in review with the same columns, views and column picker. A row opens the prospect's
- * Documents tab, where each paper is decided.
+ * The Prospective clients tab of the KYC review queue (24 Nov 2026), laid out exactly as the All clients tab: the
+ * counts, search and a filter, then the prospects in review with the same columns, views and column picker. A row opens
+ * the prospect's Documents tab, where each paper is decided. Since 12 Dec 2026 only the prospects waiting on
+ * Compliance's decision (the user: the queue holds what is still to decide); the approved ones and the papers turned
+ * down are on KYC document review.
  *
  * Above them (24 Nov 2026), the prospects ready for Compliance's final decision: Review and decide opens a side panel
  * with their papers, the wealth sheet and Approve everything, since Compliance do not see the prospect's own tabs.
  */
 export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; failed?: string }) {
   const navigate = useNavigate();
-  const user = useStaffUser();
-  // Compliance do not see a prospect's Agreement tab (24 Nov 2026), so for them the approved box only says what is next.
-  const compliance = user.activeRole === "COMPLIANCE";
   const [deciding, setDeciding] = useState<ProspectReviewRow | null>(null);
   // Prospects with something new to this Compliance reader (9 Dec 2026).
   const fresh = new Set(useKycNews().data?.prospects ?? []);
@@ -283,20 +288,19 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
   const drag = useColumnDrag(view);
   const byId = new Map(MOVABLE.map((one) => [one.id, one]));
   const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
+  // The first column, the ones chosen, and Open at the end (12 Dec 2026).
+  const spread = spreadOver(shownColumns.length + 2);
 
-  const all = data?.items ?? [];
+  const all = (data?.items ?? []).filter(prospectWaits);
   const words = typed.trim().toLowerCase();
   const matches = all.filter((row) =>
     (!words || row.fullName.toLowerCase().includes(words) || row.reference.toLowerCase().includes(words))
-    && (standing === "" || (standing === "WAITING" ? row.toCheck > 0 || row.wealthWaiting
-      : standing === "REJECTED" ? row.papers.some((paper) => paper.reviewState === "REJECTED")
-      : row.caseState === "APPROVED")));
-  const approved = matches.filter((row) => row.caseState === "APPROVED");
+    && (standing === "" || (standing === "PAPERS" ? row.toCheck > 0
+      : standing === "WEALTH_FORMS" ? row.wealthWaiting || formsWaitingOf(row) > 0
+      : row.readyToDecide)));
   // Every paper approved and the wealth sent (24 Nov 2026): the server says so, by the rule Approve everything checks.
   const ready = matches.filter((row) => row.readyToDecide);
-  const turnedDown = matches.filter((row) => row.caseState !== "APPROVED"
-    && row.papers.some((paper) => paper.reviewState === "REJECTED"));
-  const inReview = matches.filter((row) => row.caseState !== "APPROVED" && !row.readyToDecide);
+  const inReview = matches.filter((row) => !row.readyToDecide);
   const rows = inReview.slice(page * size, page * size + size);
 
   return (
@@ -304,11 +308,11 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
       {failed && <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">{failed}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Pending review" count={data ? all.filter((row) => row.caseState !== "APPROVED").length : undefined}
-          hint={data ? `${data.waiting} waiting on your decision` : ""} />
+        <Tile label="Waiting" count={data ? all.length : undefined} hint="On your decision" />
         <Tile label="Papers to check" count={data?.toCheck} hint="Sent and not decided yet" />
-        <Tile label="Rejected" count={data?.rejected} hint="A paper turned down, not replaced" />
-        <Tile label="Approved" count={data?.approved} hint="On to the agreement" />
+        <Tile label="Wealth or forms" count={data ? all.filter((row) => row.wealthWaiting || formsWaitingOf(row) > 0).length : undefined}
+          hint="Sent and not decided yet" />
+        <Tile label="Ready" count={data ? all.filter((row) => row.readyToDecide).length : undefined} hint="For your final decision" />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -326,10 +330,8 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
       {ready.length > 0 && (
         <section className="rounded-2xl border-2 border-primary-300 bg-white" aria-labelledby="ready-to-decide">
           <div className="px-5 pt-5">
-            <h2 id="ready-to-decide" className="text-base font-bold">Ready for your decision</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              Every paper approved. Check the wealth sheet, then approve everything, ask for documents or reject.
-            </p>
+            {/* No line under the heading (10 Dec 2026): it still offered "ask for documents", gone from the decision box since 8 Dec. */}
+            <h2 id="ready-to-decide" className="text-sm font-bold">Ready for your decision</h2>
           </div>
           <ul className="mt-3 divide-y divide-line">
             {ready.map((row) => (
@@ -351,82 +353,10 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
         </section>
       )}
 
-      {approved.length > 0 && (
-        <section className="rounded-2xl border border-amber-300 bg-amber-50/60">
-          <div className="px-5 pt-5">
-            <h2 className="text-base font-bold">Approved, waiting on the agreement</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              {approved.length === 1
-                ? "One prospect has every paper approved, and is waiting on the signed agreement that makes them a client."
-                : `${approved.length} prospects have every paper approved, and are waiting on the signed agreement that makes them clients.`}
-            </p>
-          </div>
-          <ul className="mt-3 divide-y divide-amber-200/70">
-            {approved.map((row) => (
-              <li key={row.prospectId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={row.fullName} />
-                  <div className="min-w-0">
-                    <span className="block font-semibold">{row.fullName}</span>
-                    <span className="block text-xs text-ink-muted">{row.reference} · {who(row)}</span>
-                  </div>
-                </div>
-                {compliance ? (
-                  <span className="text-sm text-ink-soft">Waiting on the Admin's signature</span>
-                ) : (
-                  <Link to={`/prospective-clients/${row.prospectId}?tab=agreement`} className="text-sm font-semibold text-primary-700 hover:underline">
-                    Open the agreement
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {turnedDown.length > 0 && (
-        <section className="rounded-2xl border border-red-200 bg-red-50/60">
-          <div className="px-5 pt-5">
-            <h2 className="text-base font-bold">Paper rejected</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              {turnedDown.length === 1
-                ? "One prospect has a paper you turned down. They need a new copy before you can approve."
-                : `${turnedDown.length} prospects have a paper you turned down. They need a new copy before you can approve.`}
-            </p>
-          </div>
-          <ul className="mt-3 divide-y divide-red-200/70">
-            {turnedDown.map((row) => (
-              <li key={row.prospectId} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <div className="flex min-w-0 items-center gap-3 sm:w-80">
-                  <Avatar name={row.fullName} />
-                  <div className="min-w-0">
-                    <span className="block font-semibold">{row.fullName}</span>
-                    <span className="block truncate text-xs text-ink-muted">{who(row)}</span>
-                  </div>
-                </div>
-                <div className="min-w-48 flex-1 text-sm">
-                  {row.papers.filter((paper) => paper.reviewState === "REJECTED").map((paper, at) => (
-                    <span key={`${paper.title}-${at}`} className="block"><span className="font-semibold text-red-700">{paper.title}</span> rejected</span>
-                  ))}
-                </div>
-                <Link to={documentsOf(row)} className="inline-flex items-center gap-0.5 text-sm font-semibold text-primary-700 hover:underline">
-                  Open<ChevronRight aria-hidden="true" className="size-4" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <section className="rounded-2xl border border-line bg-white">
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
           <div>
-            <h2 className="text-base font-bold">Prospects in review</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              {data
-                ? `${inReview.length} prospect${inReview.length === 1 ? "" : "s"} pending. A prospect is ready to decide on once every paper on their checklist is in and approved.`
-                : "A prospect is ready to decide on once every paper on their checklist is in and approved."}
-            </p>
+            <h2 className="text-sm font-bold">Waiting on your decision</h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <ViewTabs
@@ -453,20 +383,21 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
             />
           </div>
         </div>
-        <div className="mt-4 overflow-x-auto">
+        <div className="@container mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-                <th scope="col" className="py-3 pr-4 pl-5">Prospect</th>
+              <tr className="border-b border-line text-left text-xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className="py-3 pr-4 pl-5" style={spread}>Prospect</th>
                 {shownColumns.map((column, at) => (
-                  <th key={column.id} scope="col" {...drag.headingProps(column.id)} title={`Drag to move ${column.label}`}
+                  <th key={column.id} scope="col" {...drag.headingProps(column.id)} style={spread} title={`Drag to move ${column.label}`}
                     className={cn("cursor-grab touch-none px-4 py-3 select-none", column.nowrap && "whitespace-nowrap",
                       drag.dragging === column.id && "cursor-grabbing opacity-40", drag.over === column.id && "bg-primary-50")}>
                     {column.label}
                     <span className="sr-only">, column {at + 1} of {shownColumns.length}. Use the Columns button to move or hide it.</span>
                   </th>
                 ))}
-                <th scope="col" className="py-3 pr-5 pl-4"><span className="sr-only">Open</span></th>
+                {/* The spare width goes to this last column, so the others keep their own width instead of spreading out (12 Dec 2026, the user: "why is it too wide?" → "Columns too spread out"); each column about 14rem wide (less when they would not fit), so the headings read as columns, not run together (same day: "yeh sab ek sath kyu hai yeh col hai" → "Wider gaps, from the left"). */}
+                <th scope="col" className="w-full py-3 pr-5 pl-4"><span className="sr-only">Open</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -476,7 +407,7 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
               {data && rows.length === 0 && (
                 <tr><td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">
                   {words || standing ? "No prospect matches that."
-                    : "No prospect's papers are pending. They arrive here once the desk sends something to Compliance."}
+                    : "No prospect is waiting on your decision."}
                 </td></tr>
               )}
               {rows.map((row) => (

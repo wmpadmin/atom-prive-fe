@@ -1,6 +1,7 @@
 import { ApiError } from "@atomprive/api-client";
 import {
   getGetProspectDocumentsQueryKey,
+  getGetProspectReviewHistoryQueryKey,
   sendProspectToCompliance,
   uploadKycDocument,
   useGetProspectDocuments,
@@ -11,12 +12,14 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Send } from "lucide-react";
+import { Download, Plus, Send } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { documentsZipName, saveLockedFile } from "../../lib/download";
 import { FileViewer } from "../../components/file-viewer";
 import { useAfterCompliance } from "./compliance-review";
+import { DeskPaperDialog } from "./desk-paper-dialog";
 import { EntityChecklist } from "./entity-checklist";
 
 export const api = (url: string) => `/api${url.replace("/api", "")}`;
@@ -48,18 +51,32 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   const [sending, setSending] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
   const [problem, setProblem] = useState<string>();
+  const [addingPaper, setAddingPaper] = useState(false);
+  const role = useStaffUser().activeRole;
   const view = documents.data;
   if (documents.isError) return <p className="text-sm text-red-700">The documents couldn't be loaded.</p>;
   if (!view) return <p className="text-sm text-ink-muted">Loading the documents…</p>;
   const refresh = (next?: DocumentsView) => {
     if (next) queryClient.setQueryData(getGetProspectDocumentsQueryKey(prospectId), next);
-    else void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
+    else {
+      void queryClient.invalidateQueries({ queryKey: getGetProspectDocumentsQueryKey(prospectId) });
+      // A file on a paper Compliance asked for by a date goes to them as it is uploaded (13 Dec 2026): in the history too.
+      void queryClient.invalidateQueries({ queryKey: getGetProspectReviewHistoryQueryKey(prospectId) });
+    }
   };
   const holder = view.holders[Math.min(holderAt, view.holders.length - 1)];
   // Open until Compliance approve everything, or reject it (23 Nov 2026).
   const closed = view.stage === "AGREEMENT_PENDING" || view.stage === "REJECTED" || view.stage === "ONBOARDED"
     || (view.stage as string) === "ADMIN_REVIEW";
-  const editable = mayChange && !closed;
+  // Nothing more on a holder's tab once Compliance approved every paper on their list (12 Dec 2026, the user: "if
+  // somehting is pporved by comp after that it shoulfd not let me edit or upload any doc in doc tab"; 13 Dec: "Yes, lock
+  // per holder"): no upload, folder upload, mark or remark, the server's reading; another holder's tab stays open until
+  // theirs are, and it opens again when a paper is asked for again.
+  const holderApproved = Boolean(holder && view.approvedHolders.includes(holder.customerId));
+  const editable = mayChange && !closed && !view.allApproved && !holderApproved;
+  // A paper Compliance asked for by a date (13 Dec 2026) holds nothing up, so no lock holds it back: uploaded and decided
+  // until they are a client, whatever stage the profile is at.
+  const stillProspect = view.stage !== "ONBOARDED" && view.stage !== "REJECTED";
   // Each document goes to Compliance on its own, from its row (23 Nov 2026).
   async function send(documentId: string) {
     setProblem(undefined);
@@ -95,13 +112,33 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   // A file on this holder's tab that Compliance haven't turned down: what Download all puts in its zip (9 Dec 2026).
   const zipHolds = Boolean(holder?.papers.some((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")));
 
-  // In the holder tabs' row when there are several holders (8 Dec 2026), beside the heading when there is one.
+  // In the holder tabs' row when there are several holders (8 Dec 2026), beside the heading when there is one; Download
+  // all right after it (12 Dec 2026, the user: "downlaod all ka button send to comp k baad rkho upar").
   const sendAllButton = editable && unsent > 0 && (
     <Button size="sm" disabled={sending !== null} onClick={() => void sendAll()}>
       <Send aria-hidden="true" />
       {sending === "ALL" ? "Sending…" : several && holder ? `Send ${holder.name}'s to Compliance (${unsent})` : `Send all to Compliance (${unsent})`}
     </Button>
   );
+  // Every paper on this holder's tab as one locked zip (9 Dec 2026): the latest copy of each, by section.
+  const zipButton = holder && (
+    <Button size="sm" variant="secondary" disabled={!zipHolds}
+      onClick={() => {
+        const name = documentsZipName(holder.name);
+        protect({ name, of: { customerId: holder.customerId },
+          save: () => saveLockedFile(`/api/backoffice/prospects/${prospectId}/documents/zip?holder=${holder.customerId}`, name) });
+      }}>
+      <Download aria-hidden="true" />Download all (.zip)
+    </Button>
+  );
+  // A paper beyond the list for Compliance (13 Dec 2026, the user: "give option to rm and op to add any mis doc if they
+  // want comp to review"): the relationship manager and Operations, while this holder's papers take files.
+  const addPaperButton = editable && holder && (role === "ADVISOR" || role === "OPERATIONS") && (
+    <Button size="sm" variant="secondary" onClick={() => setAddingPaper(true)}><Plus aria-hidden="true" />Add a paper</Button>
+  );
+  // One more paper by a date (13 Dec 2026, the user: "comp can also ask any additon doc with btheir deadline"): Compliance,
+  // at any stage until they are a client.
+  const topButtons = <div className="flex flex-wrap items-center gap-2">{addPaperButton}{sendAllButton}{zipButton}</div>;
 
   return (
     <div className="space-y-4">
@@ -109,38 +146,32 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
         <section className="rounded-2xl border border-line bg-white px-5 py-4" aria-labelledby="kyc-papers-title">
           {/* One tab per account holder (8 Dec 2026): the main holder first, then each joint holder, every one with the
               whole checklist of their own, uploaded and sent from their own tab. */}
-          {view.holders.length > 1 && <HolderTabs holders={view.holders} chosen={holder} onChoose={setHolderAt} action={sendAllButton} />}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 id="kyc-papers-title" className="text-base font-bold">
-                Documents · {holder.name}
-                {!holder.entity && view.holders.length > 1 && (
-                  <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "main holder" : "joint holder"}</span>
-                )}
-              </h3>
-              {/* Compliance's own list for this holder (10 Dec 2026) in place of the firm's default one. */}
-              {holder.ownList && (
-                <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Compliance's list</span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Every paper on this holder's tab as one locked zip (9 Dec 2026): the latest copy of each, by section. */}
-              <Button size="sm" variant="secondary" disabled={!zipHolds}
-                onClick={() => {
-                  const name = documentsZipName(holder.name);
-                  protect({ name, of: { customerId: holder.customerId },
-                    save: () => saveLockedFile(`/api/backoffice/prospects/${prospectId}/documents/zip?holder=${holder.customerId}`, name) });
-                }}>
-                <Download aria-hidden="true" />Download all (.zip)
-              </Button>
-              {view.holders.length <= 1 && sendAllButton}
-            </div>
-          </div>
+          {view.holders.length > 1 && <HolderTabs holders={view.holders} chosen={holder} onChoose={setHolderAt} action={topButtons} />}
           {/* A person's documents in the same design as an entity's (24 Nov 2026): the firm's sheet row by row, by
-              section, each row with its availability, remark and files, uploaded and decided on the row. */}
+              section, each row with its availability, remark and files, uploaded and decided on the row. The heading
+              shares its line with Total sections (12 Dec 2026). */}
           <EntityChecklist prospectId={prospectId} holder={holder} checks={view.checks} editable={editable}
-            mayDecide={mayDecide && !closed} sending={sending} onSend={(id) => void send(id)} onChanged={refresh} />
+            mayDecide={mayDecide && !closed} mayDecideAsked={mayDecide && stillProspect}
+            mayUploadAsked={mayChange && stillProspect} sending={sending} onSend={(id) => void send(id)} onChanged={refresh}
+            actions={view.holders.length <= 1 ? topButtons : undefined}
+            title={
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 id="kyc-papers-title" className="text-base font-bold">
+                  Documents · {holder.name}
+                  {!holder.entity && view.holders.length > 1 && (
+                    <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "main holder" : "joint holder"}</span>
+                  )}
+                </h3>
+                {/* Compliance's own list for this holder (10 Dec 2026) in place of the firm's default one. */}
+                {holder.ownList && (
+                  <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Compliance's list</span>
+                )}
+              </div>
+            } />
         </section>
+      )}
+      {addingPaper && editable && holder && (
+        <DeskPaperDialog holder={holder} onClose={() => setAddingPaper(false)} onDone={() => { setAddingPaper(false); refresh(); }} />
       )}
       {adding && editable && holder && (
         <AddDocumentDialog holder={holder} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(); }} />
@@ -160,14 +191,15 @@ function HolderTabs({ holders, chosen, onChoose, action }: {
   holders: HolderPapers[];
   chosen: HolderPapers;
   onChoose: (index: number) => void;
-  /** On the right of the tabs' row (8 Dec 2026): Send all to Compliance. */
+  /** On the right of the tabs' row (8 Dec 2026): Send all to Compliance, then Download all (12 Dec 2026). */
   action?: ReactNode;
 }) {
   return (
     <div className="-mx-5 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line px-5">
       <div role="tablist" aria-label="Whose documents" className="flex flex-wrap">
         {holders.map((one, i) => {
-          const owed = one.papers.filter((paper) => !paper.afterOnboarding && !paper.offList);
+          const owed = one.papers.filter((paper) => !paper.afterOnboarding && !paper.offList && !paper.addedBy
+            && paper.section !== "ASKED");
           const inHand = owed.filter((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")).length;
           const on = one.customerId === chosen.customerId;
           return (

@@ -1,6 +1,5 @@
 import { ApiError } from "@atomprive/api-client";
 import {
-  useGetAmlClientSheet,
   useGetClientAttribution,
   useGetClientKycFile,
   useGetClientOverview,
@@ -14,7 +13,6 @@ import {
   type ClientChecklist,
   type ClientKycFile,
   type ClientOverview,
-  type ClientSheet,
   type CustomerDetail,
   type ExportSheet,
   type OverviewReportRequest,
@@ -47,9 +45,10 @@ import { useStaffUser } from "../../auth/session";
 import { useBookPanel } from "../../components/book-panel";
 import { opens } from "../portfolios/figure-opens";
 import { countryName } from "../../lib/countries";
+import { ProfileTabs } from "./client-profile";
+import { useProfileTabs } from "./client-profile-data";
 import { formatDate } from "../../lib/labels";
 import { formatMobileNumber } from "../../lib/mobile-numbers";
-import { hasAnyAuthority, READS_AML_RISK } from "../../lib/permissions";
 import { isoDay, short, signedPercent } from "../book/book-figures";
 import { CategoryChart } from "../book/overview-charts";
 import { column, downloadWorkbook, row, workbookName } from "../book/overview-export";
@@ -61,6 +60,7 @@ import {
 } from "../../lib/download-passwords";
 import { reviewStateLabels } from "../kyc/kyc-labels";
 import { AssignOperationsDialog } from "./assign-operations-dialog";
+import { ByDefaultTag } from "./staff-stack";
 import { accountTypeLabels, bankAccountStatus } from "./bank-account-labels";
 import { clientTypeLabels, kycStatusLabels, kycStatusTones, oneLine } from "./client-labels";
 import {
@@ -112,7 +112,6 @@ function ageOn(birth: string, today: Date) {
  */
 function useOverviewFacts(detail: CustomerDetail) {
   const { client, family, application } = detail;
-  const user = useStaffUser();
   const today = new Date();
   const todayIso = isoDay(today);
   const yearStart = isoDay(new Date(today.getFullYear(), 0, 1));
@@ -121,8 +120,6 @@ function useOverviewFacts(detail: CustomerDetail) {
   const year = useGetClientOverview<ClientOverview, ApiError>(client.id, { from: yearStart, to: todayIso }, quiet);
   const attribution = useGetClientAttribution<Attribution, ApiError>(client.id, { from: yearStart }, quiet);
   const standing = useGetClientPortfolio<PortfolioStanding, ApiError>(client.id, quiet);
-  const readsAml = hasAnyAuthority(user, ...READS_AML_RISK);
-  const aml = useGetAmlClientSheet<ClientSheet, ApiError>(client.id, { query: { retry: false, enabled: readsAml } });
   const kyc = useGetClientKycFile<ClientKycFile, ApiError>(client.id, quiet);
   const forms = useListClientChecklist<ClientChecklist, ApiError>(client.id, quiet);
   const banks = useListClientBankAccounts<BankAccountRow[], ApiError>(client.id, quiet);
@@ -145,8 +142,9 @@ function useOverviewFacts(detail: CustomerDetail) {
   const me = family.find((one) => one.id === client.id);
   const linked = new Set([...family.map((one) => one.id), ...client.heldWith.map((one) => one.id)]);
   linked.delete(client.id);
-  const amlStanding = aml.data?.standing ?? null;
-  const riskProfile = standing.data?.riskMatch?.clientProfile ?? null;
+  // The portfolio's reading where they have one; otherwise their own profile, the one Compliance approved on the
+  // prospect's Forms tab included (13 Dec 2026), so a client with no portfolio yet isn't "Not set".
+  const riskProfile = standing.data?.riskMatch?.clientProfile ?? review.data?.profile ?? null;
   const documents = [
     ...(kyc.data?.documents ?? []).map((one) => ({
       id: one.id,
@@ -165,14 +163,21 @@ function useOverviewFacts(detail: CustomerDetail) {
   ].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""));
   const accounts = banks.data ?? [];
   return {
-    today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile,
+    today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, riskProfile,
     documents, accounts, kyc, forms, banks, application, taxResidency, riskReview: review.data ?? null,
   };
 }
 
-/** Where the onboarding stands, in the words its badge uses. */
-function onboardingWords(onboarding: CustomerDetail["onboarding"]): { label: string; tone: "success" | "info" | "warning" | "neutral" } {
-  if (onboarding === null || onboarding.signOff === "APPROVED") return { label: "Completed", tone: "success" };
+/**
+ * Where the onboarding stands, in the words its badge uses. A client who came from a prospect is Completed (13 Dec 2026,
+ * the user picked "Completed"): Compliance approved them and the Admin signed their agreement there, and the old
+ * onboarding form under them is never sent, so it would read Draft for good.
+ */
+function onboardingWords(
+  onboarding: CustomerDetail["onboarding"],
+  onboardedFrom: string | null,
+): { label: string; tone: "success" | "info" | "warning" | "neutral" } {
+  if (onboarding === null || onboardedFrom !== null || onboarding.signOff === "APPROVED") return { label: "Completed", tone: "success" };
   if (onboarding.signOff === "AWAITING") return { label: "With Compliance", tone: "info" };
   if (onboarding.signOff === "RETURNED") return { label: "Sent back", tone: "warning" };
   return { label: onboarding.submitted ? onboarding.currentStage : "Draft", tone: "neutral" };
@@ -211,9 +216,9 @@ export function ClientOverviewTab({
 }) {
   const { client, advisors, portfolioManagers, family, familyGroup, activity, onboarding } = detail;
   const facts = useOverviewFacts(detail);
-  const { today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, readsAml, riskProfile } = facts;
+  const { today, year, overview, ccy, attribution, gained, gainedShare, me, linked, riskProfile } = facts;
   const riskReview = facts.riskReview;
-  const { documents, accounts, kyc, forms, banks, taxResidency } = facts;
+  const { documents, accounts, kyc, forms, banks } = facts;
   const panel = useBookPanel();
   const name = client.fullName;
   const shareOf = (value: number) => (overview && overview.marketValue !== 0 ? `${((value / overview.marketValue) * 100).toFixed(2)}%` : "—");
@@ -356,22 +361,7 @@ export function ClientOverviewTab({
           ) : undefined
         }
       >
-        <dl className="divide-y divide-line text-sm">
-          <Fact label="Full name">{client.fullName}</Fact>
-          <Fact label="Client code">
-            <span className="font-mono text-xs">{client.code}</span>
-          </Fact>
-          <Fact label="Client type">{clientTypeLabels[client.type]}</Fact>
-          <Fact label="Date of birth">
-            {holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null}
-          </Fact>
-          <Fact label="Nationality">{holder?.nationality ? countryName(holder.nationality) : null}</Fact>
-          <Fact label="Tax residency">{taxResidency}</Fact>
-          <Fact label="Email">{client.email}</Fact>
-          <Fact label="Mobile">{formatMobileNumber(client.phone)}</Fact>
-          <Fact label="Address">{oneLine(client.address)}</Fact>
-          <DownloadPasswordFact customerId={client.id} />
-        </dl>
+        <ClientProfileBody detail={detail} />
       </Card>
 
       <Card
@@ -434,17 +424,10 @@ export function ClientOverviewTab({
       <Card id="compliance" title="Onboarding & compliance">
         <ul className="divide-y divide-line text-sm">
           <Row icon={ShieldCheck} label="Onboarding status">
-            <Badge tone={onboardingWords(onboarding).tone}>{onboardingWords(onboarding).label}</Badge>
+            <Badge tone={onboardingWords(onboarding, detail.onboardedFrom).tone}>{onboardingWords(onboarding, detail.onboardedFrom).label}</Badge>
           </Row>
           <Row icon={ShieldCheck} label="KYC status">
             <Badge tone={kycStatusTones[client.kycStatus]}>{kycStatusLabels[client.kycStatus]}</Badge>
-          </Row>
-          <Row icon={ShieldCheck} label="AML status">
-            {amlStanding ? (
-              <Badge tone={amlStanding.dueDiligence === "ENHANCED" ? "warning" : "success"}>{amlStanding.bandName}</Badge>
-            ) : (
-              <Missing>{readsAml ? "Not rated" : "Not shown to you"}</Missing>
-            )}
           </Row>
           <Row icon={ShieldCheck} label="Risk profile">
             {riskProfile ? <Badge tone="info">{PROFILES[riskProfile] ?? riskProfile}</Badge> : <Missing>Not set</Missing>}
@@ -457,13 +440,6 @@ export function ClientOverviewTab({
               </span>
             ) : (
               <Missing>Not profiled</Missing>
-            )}
-          </Row>
-          <Row icon={CalendarDays} label="AML review date">
-            {amlStanding ? (
-              <span className={cn("font-semibold", amlStanding.overdue && "text-danger")}>{formatDate(amlStanding.nextReviewOn)}</span>
-            ) : (
-              <Missing>Not set</Missing>
             )}
           </Row>
         </ul>
@@ -699,13 +675,13 @@ function ViewAll({ onClick }: { onClick: () => void }) {
  * choose the password type from a dropdown"): their date of birth or trade licence number, read from their onboarding
  * form. Operations or an Admin choose it here; everyone else reads it.
  */
-function DownloadPasswordFact({ customerId }: { customerId: string }) {
+function DownloadPasswordChoice({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient();
   const choice = useClientDownloadPassword(customerId);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string>();
   const data = choice.data;
-  if (!data) return <Fact label="Download password">{choice.isError ? "Couldn't be read" : "…"}</Fact>;
+  if (!data) return <>{choice.isError ? "Couldn't be read" : "…"}</>;
   const onFile = data.kind === "DATE_OF_BIRTH" ? data.dateOfBirthOnFile : data.tradeLicenceOnFile;
   async function choose(kind: DownloadPasswordKind) {
     setSaving(true);
@@ -719,7 +695,7 @@ function DownloadPasswordFact({ customerId }: { customerId: string }) {
     }
   }
   return (
-    <Fact label="Download password">
+    <>
       {data.mayChange ? (
         <SelectInput id="download-password" aria-label="Download password" value={data.kind} disabled={saving}
           className="h-8 w-56 max-w-full px-2.5 text-[0.8125rem]"
@@ -730,17 +706,17 @@ function DownloadPasswordFact({ customerId }: { customerId: string }) {
       ) : DOWNLOAD_PASSWORD_LABELS[data.kind]}
       {!onFile && <span className="mt-1 block text-xs text-amber-700">Not on file</span>}
       {problem && <span role="alert" className="mt-1 block text-xs text-danger">{problem}</span>}
-    </Fact>
+    </>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 py-1">
-      <dt className="text-[0.8125rem] text-ink-muted">{label}</dt>
-      <dd className="text-[0.8125rem] break-words text-ink">{children ?? <span className="text-ink-muted/80">Not on file</span>}</dd>
-    </div>
-  );
+/**
+ * The Client profile's body (12 Dec 2026): everything filled in while they were a prospect, a tab for each holder of a
+ * joint account, with each holder's download password in the Client section of their tab.
+ */
+function ClientProfileBody({ detail }: { detail: CustomerDetail }) {
+  const tabs = useProfileTabs(detail, (customerId) => [["Download password", <DownloadPasswordChoice key={customerId} customerId={customerId} />]]);
+  return <ProfileTabs tabs={tabs} />;
 }
 
 function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
@@ -803,6 +779,7 @@ function Relation({
 function OperationsRelation({ client }: { client: { id: string; fullName: string } }) {
   const queryClient = useQueryClient();
   const assigned = useOperationsAssigned({ customerIds: [client.id] });
+  const byDefault = assigned.data?.byDefault?.includes(client.id) ?? false;
   const people = assigned.data?.clients[client.id] ?? [];
   const mayAssign = assigned.data?.mayAssign ?? false;
   const [adding, setAdding] = useState(false);
@@ -818,7 +795,9 @@ function OperationsRelation({ client }: { client: { id: string; fullName: string
         <span className="flex-1">Operations</span>
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {people.length === 0 && <span className="text-ink-muted">{assigned.isPending ? "…" : "Not assigned"}</span>}
-          {people.map((one) => (
+          {/* The Heads of Operations by default (11 Dec 2026): the tag alone, no names, until somebody is assigned. */}
+          {byDefault && people.length > 0 && <ByDefaultTag />}
+          {!byDefault && people.map((one) => (
             <span key={one.id} className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
               <StaffAvatar name={one.fullName} photo={one.photo} className="size-5 text-3xs" />
               {one.fullName}
@@ -848,7 +827,7 @@ function OperationsRelation({ client }: { client: { id: string; fullName: string
       {notice && <p className="mt-1 text-right text-xs text-emerald-700" role="status">{notice}</p>}
       <AssignOperationsDialog
         open={adding}
-        records={[{ id: client.id, fullName: client.fullName, people }]}
+        records={[{ id: client.id, fullName: client.fullName, people, byDefault }]}
         kind="client"
         onClose={() => setAdding(false)}
         onAssigned={(result) => {
@@ -879,7 +858,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
   const [busy, setBusy] = useState<"PDF" | "EXCEL" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { client, advisors, portfolioManagers, family, familyGroup, activity, onboarding } = detail;
-  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, amlStanding, riskProfile, documents, accounts, taxResidency } = facts;
+  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, riskProfile, documents, accounts, taxResidency } = facts;
 
   const make = async (as: "PDF" | "EXCEL") => {
     setBusy(as);
@@ -937,12 +916,10 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
         {
           name: "Onboarding & compliance",
           ...pairs([
-            ["Onboarding status", onboardingWords(onboarding).label],
+            ["Onboarding status", onboardingWords(onboarding, detail.onboardedFrom).label],
             ["KYC status", kycStatusLabels[client.kycStatus]],
-            ["AML status", amlStanding?.bandName ?? "Not rated"],
             ["Risk profile", riskProfile ? (PROFILES[riskProfile] ?? riskProfile) : "Not set"],
             ["Risk profile review", facts.riskReview?.nextReviewOn ? formatDate(facts.riskReview.nextReviewOn) : "Not profiled"],
-            ["AML review date", amlStanding ? formatDate(amlStanding.nextReviewOn) : "Not set"],
           ]),
         },
         {
@@ -1016,13 +993,11 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
               pair("Operations", "Operations team"),
             ] },
             { ...empty, title: "Onboarding & compliance", place: "RIGHT", pairs: [
-              pair("Onboarding", onboardingWords(onboarding).label, toneOf(onboardingWords(onboarding).tone)),
+              pair("Onboarding", onboardingWords(onboarding, detail.onboardedFrom).label, toneOf(onboardingWords(onboarding, detail.onboardedFrom).tone)),
               pair("KYC", kycStatusLabels[client.kycStatus], toneOf(kycStatusTones[client.kycStatus])),
-              pair("AML", amlStanding?.bandName ?? null, amlStanding ? "GOOD" : "MUTED"),
               pair("Risk profile", riskProfile ? (PROFILES[riskProfile] ?? riskProfile) : null),
               pair("Profile review", facts.riskReview?.nextReviewOn ? formatDate(facts.riskReview.nextReviewOn) : null,
                 facts.riskReview?.standing === "OVERDUE" || facts.riskReview?.standing === "DUE_SOON" ? "PENDING" : "PLAIN"),
-              pair("AML review", amlStanding ? formatDate(amlStanding.nextReviewOn) : null),
             ] },
             { ...empty, title: "Family & access", place: "RIGHT", pairs: [
               pair("Family group", familyGroup?.name ?? "None"), pair("Members", String(familyGroup?.members ?? family.length)),
@@ -1065,12 +1040,13 @@ function Cell({ children }: { id: string; children: ReactNode }) {
  */
 const ROWS: { ids: string[]; className: string; boxed?: string }[] = [
   { ids: ["kpis"], className: "grid grid-cols-1" },
-  { ids: ["profile", "allocation"], className: "grid grid-cols-1 gap-4" },
-  { ids: ["relations", "compliance", "family"], className: "grid grid-cols-1 gap-4" },
-  { ids: ["banks", "activity", "documents"], className: "grid grid-cols-1 gap-4" },
+  // The Client profile across the page (12 Dec 2026): it holds everything filled in as a prospect.
+  { ids: ["profile"], className: "grid grid-cols-1" },
+  { ids: ["allocation", "relations", "compliance"], className: "grid grid-cols-1 gap-4" },
+  { ids: ["family", "banks"], className: "grid grid-cols-1 gap-4" },
+  { ids: ["activity", "documents"], className: "grid grid-cols-1 gap-4" },
   { ids: ["kyc-papers"], className: "grid grid-cols-1" },
   { ids: ["proposals"], className: "grid grid-cols-1 items-start gap-4", boxed: "h-[24rem]" },
-  { ids: ["application"], className: "grid grid-cols-1" },
 ];
 
 /** How a row of so many cards is split: the first row on the widest screens, the rest from a laptop up. */

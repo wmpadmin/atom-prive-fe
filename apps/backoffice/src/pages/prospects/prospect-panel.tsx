@@ -6,11 +6,6 @@ import {
   getGetProspectQueryKey,
   getListProspectsQueryKey,
   useConvertProspect,
-  useEmailProspect,
-  useGetProspectEmailDraft,
-  saveProspectEmailDraft,
-  getGetProspectEmailDraftQueryKey,
-  type EmailDraft,
   useGetProspect,
   useLogProspectFollowUp,
   useMarkProspectLost,
@@ -20,9 +15,9 @@ import {
   type LostRequestReason,
   type ProspectDetail,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Button, DateInput, Dialog, describedBy, Field, SelectInput, TextArea, TextInput, cn } from "@atomprive/ui";
+import { Alert, Button, DateInput, Dialog, Field, SelectInput, TextArea, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutGrid, Mail, X } from "lucide-react";
+import { LayoutGrid, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { PanelEdge } from "../../components/panel-edge";
@@ -45,13 +40,13 @@ import {
   statusLabel,
 } from "./prospect-labels";
 
-type Section = "details" | "people" | "email" | "follow-ups";
+// No email section (12 Dec 2026): prospects are no longer emailed from the platform.
+type Section = "details" | "people" | "follow-ups";
 
 /** The panel's sections, moved or hidden by each reader for every prospect they open. */
 const SECTIONS: Record<Section, LayoutMeta> = {
   details: { title: "Details", area: "side" },
   people: { title: "Stakeholders", area: "side" },
-  email: { title: "Send follow-up email", area: "side" },
   "follow-ups": { title: "Follow-ups", area: "side" },
 };
 
@@ -198,9 +193,6 @@ export function ProspectPanel({ id, onClose, onEdit }: {
                 people: row.clientType === "ENTITY" ? <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && open} /> : (
                   <p className="text-xs text-ink-muted">Directors, owners and signatories are kept for entity prospects.</p>
                 ),
-                email: detail.mayChange && open ? <EmailBox detail={detail} /> : (
-                  <p className="text-xs text-ink-muted">Follow-up emails can be sent while the prospect is open.</p>
-                ),
                 "follow-ups": (
                   <section>
                     <h3 className="mb-3 text-2xs font-bold tracking-wider text-ink-muted uppercase">Follow-ups</h3>
@@ -316,115 +308,6 @@ export function LogFollowUp({ detail, onDone }: { detail: ProspectDetail; onDone
         <span className="mr-auto"><SigningAs name={me.fullName} /></span>
         <Button variant="secondary" onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={log.isPending}>Sign and save</Button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * A follow-up email, sent from the portal's own address; the prospect's reply goes to whoever wrote it. Off
- * when they have no email address or asked not to be emailed.
- */
-export function EmailBox({ detail }: { detail: ProspectDetail }) {
-  const settled = useSettled();
-  const row = detail.prospect;
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
-  const [next, setNext] = useState("");
-  const [sent, setSent] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveProblem, setSaveProblem] = useState<string | null>(null);
-  const queryClient = useQueryClient();
-  // The reader's own unsent email to them, if they saved one (23 Nov 2026), put back in the boxes once.
-  const draft = useGetProspectEmailDraft<EmailDraft, ApiError>(row.id);
-  const [restored, setRestored] = useState(false);
-  useEffect(() => {
-    if (restored || !draft.data) return;
-    setRestored(true);
-    setSubject(draft.data.subject ?? "");
-    setMessage(draft.data.message ?? "");
-    setNext(draft.data.nextFollowUp ?? "");
-    setSavedAt(draft.data.savedAt ?? null);
-  }, [draft.data, restored]);
-  const saveDraft = async () => {
-    setSaving(true);
-    setSaveProblem(null);
-    setSent(false);
-    try {
-      const kept = await saveProspectEmailDraft(row.id, { subject: subject || null, message: message || null, nextFollowUp: next || null });
-      setSavedAt(kept.savedAt ?? null);
-      queryClient.setQueryData(getGetProspectEmailDraftQueryKey(row.id), kept);
-    } catch (problem) {
-      setSaveProblem(problem instanceof Error ? problem.message : "The draft couldn't be saved. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
-  // Set when Send is pressed with the subject or message empty; each stays red until it is written.
-  const [tried, setTried] = useState(false);
-  const email = useEmailProspect<ApiError>({
-    mutation: {
-      onSuccess: (saved) => {
-        settled(saved);
-        setSubject("");
-        setMessage("");
-        setNext("");
-        setTried(false);
-        setSent(true);
-        setSavedAt(null);
-        void queryClient.invalidateQueries({ queryKey: getGetProspectEmailDraftQueryKey(row.id) });
-      },
-    },
-  });
-
-  if (!row.email || row.doNotEmail) {
-    return (
-      <p className="flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm text-ink-muted">
-        <Mail className="size-4" aria-hidden="true" />
-        {row.doNotEmail ? "They asked not to be emailed." : "No email address."}
-      </p>
-    );
-  }
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    setSent(false);
-    if (!subject.trim() || !message.trim()) {
-      setTried(true);
-      document.getElementById(!subject.trim() ? "email-subject" : "email-message")?.focus();
-      return;
-    }
-    email.mutate({ id: row.id, data: { subject, message, nextFollowUp: next || null } });
-  };
-  const subjectError = tried && !subject.trim() ? "Enter a subject." : undefined;
-  const messageError = tried && !message.trim() ? "Write the message." : undefined;
-  return (
-    <form id="prospect-email" onSubmit={onSubmit} className="space-y-3">
-      <h3 className="text-2xs font-bold tracking-wider text-ink-muted uppercase">Send follow-up email</h3>
-      <div className="space-y-3 rounded-xl border border-primary-100 bg-white p-4">
-        <p className="text-sm text-ink-muted">To <span className="font-semibold text-ink">{row.email}</span></p>
-        <Field id="email-subject" label="Subject" required error={subjectError}>
-          <TextInput {...describedBy("email-subject", subjectError)} id="email-subject" value={subject} onChange={(event) => setSubject(event.target.value)} />
-        </Field>
-        <Field id="email-message" label="Message" required error={messageError}>
-          <TextArea {...describedBy("email-message", messageError)} id="email-message" rows={5} value={message} onChange={(event) => setMessage(event.target.value)} />
-        </Field>
-        <Field id="email-next" label="Next follow up">
-          <DateInput id="email-next" name="nextFollowUp" value={next} min={new Date()} max={FAR_AHEAD} clearable onChange={setNext} />
-        </Field>
-        {email.error && <Alert tone="danger">{email.error.problem?.errors ? "Give the email a subject and a message." : email.error.message}</Alert>}
-        {sent && <Alert tone="success">Sent.</Alert>}
-        {saveProblem && <Alert tone="danger">{saveProblem}</Alert>}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {savedAt && <span className="mr-auto text-xs text-ink-muted">Draft saved {formatDateTime(savedAt)}</span>}
-          <Button type="button" variant="secondary" onClick={() => void saveDraft()}
-            disabled={saving || email.isPending || (!subject.trim() && !message.trim() && !next)}>
-            {saving ? "Saving…" : "Save as draft"}
-          </Button>
-          <Button type="submit" disabled={email.isPending}>
-            {email.isPending ? "Sending…" : "Send"}
-          </Button>
-        </div>
       </div>
     </form>
   );

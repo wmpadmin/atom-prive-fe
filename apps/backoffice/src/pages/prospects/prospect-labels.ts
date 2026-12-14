@@ -3,7 +3,6 @@ import type {
   FollowUpMethod,
   ProspectDetailLostReason,
   ProspectRowOnboardingStage,
-  ProspectRowSource,
   ProspectRowStatus,
 } from "@atomprive/api-client/backoffice";
 
@@ -75,14 +74,6 @@ export const STATUS_PILLS: Record<ProspectRowStatus, string> = {
   LOST: "bg-red-50 text-red-700",
 };
 
-export const SOURCE_LABELS: Record<NonNullable<ProspectRowSource>, string> = {
-  REFERRAL: "Referral",
-  WEBSITE: "Website",
-  EVENT: "Event",
-  WALK_IN: "Walk-in",
-  OTHER: "Other",
-};
-
 export const METHOD_LABELS: Record<FollowUpMethod, string> = {
   CALL: "Call",
   EMAIL: "Email",
@@ -103,7 +94,19 @@ export function statusLabel(status: ProspectRowStatus | FollowUpStatusAfter) {
   return STATUS_LABELS[status];
 }
 
+/**
+ * The status a prospect shows on the list and its own page (11 Dec 2026, the user: "instead of new make it world check
+ * approved / rejected / pending"): New reads as the World-Check result, prospects added before World-Check began
+ * included; every later step shows as before.
+ */
+export function shownStatus(status: ProspectRowStatus, worldCheck?: string | null): { label: string; pill: string } {
+  if (worldCheck === "PENDING") return { label: "World-Check pending", pill: "bg-amber-100 text-amber-800" };
+  if (worldCheck === "STOPPED") return { label: "World-Check rejected", pill: "bg-red-100 text-red-800" };
+  if (status === "NEW") return { label: "World-Check approved", pill: "bg-emerald-50 text-emerald-700" };
+  return { label: STATUS_LABELS[status], pill: STATUS_PILLS[status] };
+}
+
 /** Said when a prospect has just gone to Compliance for World-Check (10 Dec 2026). */
 export function withCompliance(name: string) {
-  return `${name} is with Compliance for World-Check and opens once Compliance gives the go-ahead.`;
+  return `${name} is with Compliance for World-Check and opens once Compliance approves them.`;
 }

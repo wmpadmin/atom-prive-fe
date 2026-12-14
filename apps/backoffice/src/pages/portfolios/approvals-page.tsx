@@ -1,9 +1,7 @@
 import { ApiError } from "@atomprive/api-client";
 import {
   useListClientRequests,
-  useListModelChanges,
   useListProposalsAwaitingMyAnswer,
-  type ModelChangePage,
   type MovePlanQueue,
   type ProposalPage,
 } from "@atomprive/api-client/backoffice";
@@ -15,7 +13,6 @@ import {
   ANSWERS_CLIENT_REQUESTS,
   ANSWERS_MOVE_PLANS,
   APPROVES_PROPOSALS,
-  READS_CLIENT_PORTFOLIOS,
   READS_CLIENT_REQUESTS,
   hasAnyAuthority,
   hasAuthority,
@@ -25,11 +22,10 @@ import {
 } from "../../lib/permissions";
 import { ProposalsPage } from "../advisor/proposals-page";
 import { ClientRequestsPage } from "./client-requests-page";
-import { ModelChangesPage } from "./model-changes-page";
 
 /** Which queue is being read. The value is in the address, so a link can point at one. */
 export type ApprovalTab =
-  | "proposals" | "client-requests" | "model-changes";
+  | "proposals" | "client-requests";
 
 type TabSpec = {
   id: ApprovalTab;
@@ -71,16 +67,9 @@ const TABS: TabSpec[] = [
     authority: READS_CLIENT_REQUESTS,
     Panel: ClientRequestsPage,
   },
-  {
-    id: "model-changes",
-    label: "Model switch",
-    // Shown to both desks: the portfolio desk asks for a client to be moved and wants to see what became
-    // of it, and the relationship manager is the one who answers. Whether a row carries a button is the
-    // row's own answer, worked out by the rule the answering applies — so the desk that asked reads its
-    // own request here and finds nothing to press on it.
-    authority: READS_CLIENT_PORTFOLIOS,
-    Panel: ModelChangesPage,
-  },
+  // The "Model switch" queue (a PM's ask to move a client to another model, answered by the RM) is gone for now
+  // (13 Dec 2026, the user: "remove the model change request and flow for now"); its screen, model-changes-page.tsx,
+  // is kept for when it comes back. An old ?queue=model-changes link opens the first queue.
 ];
 
 /**
@@ -107,17 +96,9 @@ function useHowManyAreWaiting(mine: TabSpec[]) {
     { query: { enabled: offered("proposals") && answersAny && !admin, refetchOnWindowFocus: true } });
   const clientRequests = useListClientRequests<MovePlanQueue, ApiError>(
     { query: { enabled: offered("client-requests") && !admin, refetchOnWindowFocus: true } });
-  const modelChanges = useListModelChanges<ModelChangePage, ApiError>({ status: "PENDING", page: 0, size: 1 },
-    { query: { enabled: offered("model-changes"), refetchOnWindowFocus: true } });
   return {
     proposals: proposals.data?.totalItems ?? 0,
     "client-requests": (clientRequests.data?.waiting ?? []).length,
-    // What is waiting on THIS reader, not what they can see. The total counted every pending request
-    // their scope reached, including ones somebody else answers — so a tab read "1" over a row the
-    // reader had no button on.
-    "model-changes": modelChanges.data?.waitingOnYou ?? 0,
-    // What this reader may actually answer, not what is waiting: the desk that raises these reads its own
-    // asks here, and a tab counting those would send somebody to a row with no button on it.
   } as Record<ApprovalTab, number>;
 }
 

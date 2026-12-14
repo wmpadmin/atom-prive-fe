@@ -8,7 +8,7 @@ import {
 import { Badge, Button } from "@atomprive/ui";
 import { Eye, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { ApiError } from "@atomprive/api-client";
 import { formatDate } from "../../lib/labels";
 import { fileMark, reviewStateLabels, reviewStateTones } from "../kyc/kyc-labels";
@@ -23,6 +23,9 @@ import { kycStatusLabels, kycStatusTones } from "./client-labels";
  */
 export function KycPapersPanel({ clientId }: { clientId: string }) {
   const file = useGetClientKycFile<ClientKycFile, ApiError>(clientId);
+  // Which client screen the paper is opened from, so it is read under that screen's access and Back returns
+  // here (13 Dec 2026): the Admin could not open one, because a bare /kyc address is the KYC review queue's.
+  const from = useLocation().pathname.startsWith("/my-clients") ? "my-clients" : "clients";
   const [showing, setShowing] = useState(false);
 
   // A relationship manager reads only their own clients' papers; on anyone else's the server says no, and the
@@ -55,7 +58,7 @@ export function KycPapersPanel({ clientId }: { clientId: string }) {
           {papers.map((paper) => (
             <li key={paper.id}>
               <Link
-                to={`/kyc/${clientId}/documents/${paper.id}`}
+                to={`/kyc/${clientId}/documents/${paper.id}?from=${from}`}
                 className="group block rounded-xl border border-line p-2 hover:border-primary-300 focus-visible:outline-2 focus-visible:outline-primary-600"
               >
                 <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-slate-50">

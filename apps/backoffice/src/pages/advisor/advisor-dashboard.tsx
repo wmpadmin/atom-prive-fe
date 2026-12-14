@@ -93,7 +93,6 @@ const WORKED_FROM: Record<string, string[]> = {
   "papers-expiring": ["/my-clients"],
   "follow-ups": ["/prospective-clients"],
   "off-plan": ["/my-clients"],
-  "model-changes": ["/approvals?queue=model-changes"],
 };
 
 const ICON_FOR: Record<string, LucideIcon> = {
@@ -104,7 +103,6 @@ const ICON_FOR: Record<string, LucideIcon> = {
   "papers-expiring": CalendarClock,
   "follow-ups": PhoneCall,
   "off-plan": TrendingUp,
-  "model-changes": Layers,
 };
 
 const LINKS: { label: string; to: string }[] = [
@@ -265,7 +263,6 @@ export function AdvisorDashboard() {
                   facts: [
                     { label: "Off plan (drift)", value: String(data.portfolios.offPlan) },
                     { label: "Proposals in draft", value: String(data.portfolios.drafts) },
-                    { label: "Model switches waiting", value: String(data.portfolios.modelChanges) },
                   ],
                   link: listLink,
                   more: <DriftClients linkFor={clientLink} />,
@@ -274,7 +271,6 @@ export function AdvisorDashboard() {
             <Counts linkFor={linkFor} iconFor={ICON_FOR} rows={[
               { key: "off-plan", label: "Clients off plan (drift)", count: data.portfolios.offPlan },
               { key: "proposals", label: "Proposals in draft", count: data.portfolios.drafts },
-              { key: "model-changes", label: "Model switches waiting", count: data.portfolios.modelChanges },
             ]} />
           </div>
         ) : <Loading />}

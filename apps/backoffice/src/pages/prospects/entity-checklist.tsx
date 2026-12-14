@@ -6,9 +6,10 @@ import {
   type KycCheck,
   type PaperLine,
 } from "@atomprive/api-client/backoffice";
+import { http } from "@atomprive/api-client";
 import { Button, SelectInput, cn, useProtectFile } from "@atomprive/ui";
-import { ChevronDown, CircleCheck, CircleDashed, CircleMinus, ClipboardList, Clock, Download, FileText, Landmark, RefreshCw, Send, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CalendarClock, ChevronDown, CircleCheck, CircleDashed, CircleMinus, ClipboardList, Clock, Download, FilePlus, FileText, Landmark, RefreshCw, Send, ShieldCheck, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { FileViewer } from "../../components/file-viewer";
@@ -16,7 +17,8 @@ import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { DecideDocument } from "./compliance-review";
 import { AddDocumentDialog, FileStatus, api } from "./prospect-documents";
 import { UploadFolderButton } from "./folder-upload";
-import { paperDone, sectionState, type SectionStatus as Status } from "./section-status";
+import { daysLeft, paperDone, sectionState, type SectionStatus as Status } from "./section-status";
+import { formatDate } from "../../lib/labels";
 
 /**
  * The sections of the firm's entity sheet, in its order, each folded into one bar (24 Nov 2026). Since 24 Nov 2026 the
@@ -31,7 +33,14 @@ export const SECTIONS: { id: string; title: string; icon: LucideIcon }[] = [
   { id: "SYSTEM", title: "System and records update confirmation", icon: RefreshCw },
   { id: "POST", title: "Documents post submission / on-boarding", icon: FileText },
   { id: "OTHER", title: "Asked for by Compliance", icon: ClipboardList },
+  // What Compliance asked for by a date (13 Dec 2026), holding nothing up.
+  { id: "ASKED", title: "Asked by Compliance by a date", icon: CalendarClock },
+  // What the relationship manager or Operations added beyond the list (13 Dec 2026), last.
+  { id: "DESK", title: "Added by the desk", icon: FilePlus },
 ];
+
+/** Asked for by Compliance, by a date, then Added by the desk: after the checklist's sections and the holder's own. */
+const LAST = ["OTHER", "ASKED", "DESK"];
 
 const AVAILABILITY: { id: string; label: string }[] = [
   { id: "OK", label: "OK" },
@@ -44,21 +53,45 @@ const AVAILABILITY: { id: string; label: string }[] = [
  * cover, its availability and a remark, and its files: uploaded on the row, sent to Compliance from the row, approved or
  * rejected there by Compliance. The System rows are the firm's own checks: marked, not uploaded.
  */
-export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, sending, onSend, onChanged }: {
+export function EntityChecklist({ prospectId, holder, checks, editable, mayDecide, mayDecideAsked = false,
+  mayUploadAsked = false, sending, onSend, onChanged, title, actions }: {
   prospectId: string;
   holder: HolderPapers;
   checks: KycCheck[];
   editable: boolean;
   mayDecide: boolean;
+  /** A paper Compliance asked for by a date (13 Dec 2026) is decided at any stage until they are a client. */
+  mayDecideAsked?: boolean;
+  /** And takes its files whatever locks the tab. */
+  mayUploadAsked?: boolean;
   sending: string | null;
   onSend: (documentId: string) => void;
   onChanged: (next?: DocumentsView) => void;
+  /** The tab's heading, on the line of Total sections (12 Dec 2026, the user: "total sections ko bhi roger wali line me"). */
+  title?: ReactNode;
+  /** After Total sections on that line: the tab's buttons when there is one holder. */
+  actions?: ReactNode;
 }) {
   const [uploading, setUploading] = useState<PaperLine | null>(null);
   const byPaper = new Map(checks.map((one) => [one.paperId, one]));
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // One document open at a time (24 Nov 2026), anywhere in the list.
   const [openItem, setOpenItem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string>();
+  const role = useStaffUser().activeRole;
+  // A paper the desk added, taken off again by the relationship manager or Operations until it is sent (13 Dec 2026, the
+  // user: "Until it's sent").
+  const removable = (paper: PaperLine) => editable && Boolean(paper.addedBy && paper.paperId)
+    && (role === "ADVISOR" || role === "OPERATIONS") && !paper.files.some((file) => file.sentAt);
+  async function remove(paper: PaperLine) {
+    setProblem(undefined);
+    try {
+      await http(`/api/backoffice/kyc/clients/${holder.customerId}/desk-papers/${paper.paperId}`, { method: "DELETE" });
+      onChanged();
+    } catch (caught) {
+      setProblem(toFormErrors(caught).form ?? `${paper.title} couldn't be taken off.`);
+    }
+  }
   // A section Compliance made for this holder on their own list (10 Dec 2026) comes after the checklist's own, before
   // Asked for by Compliance.
   const ownSections = [...new Set(holder.papers.flatMap((paper) => (paper.ownSection ? [paper.ownSection] : [])))];
@@ -66,17 +99,22 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
     .filter((paper) => !paper.ownSection && (paper.section ?? "OTHER") === id)
     .sort((x, y) => (x.serial ?? 999) - (y.serial ?? 999));
   const sections = [
-    ...SECTIONS.filter((section) => section.id !== "OTHER").map((section) => ({ ...section, rows: inSection(section.id) })),
+    ...SECTIONS.filter((section) => !LAST.includes(section.id)).map((section) => ({ ...section, rows: inSection(section.id) })),
     ...ownSections.map((name, i) => ({ id: `own-${i}`, title: name, icon: FileText,
       rows: holder.papers.filter((paper) => paper.ownSection === name) })),
-    ...SECTIONS.filter((section) => section.id === "OTHER").map((section) => ({ ...section, rows: inSection(section.id) })),
+    ...SECTIONS.filter((section) => LAST.includes(section.id)).map((section) => ({ ...section, rows: inSection(section.id) })),
   ].filter((section) => section.rows.length > 0);
   return (
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
       {/* The line explaining the rows taken away (8 Dec 2026, the user: "remove this line"). */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {title}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700">Total sections: {sections.length}</span>
+          {actions}
+        </div>
       </div>
+      {problem && <p className="text-sm text-red-700">{problem}</p>}
       {sections.map((section) => {
         const Icon = section.icon;
         const shown = Boolean(open[section.id]);
@@ -96,7 +134,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
                   {section.rows.length} {section.rows.length === 1 ? "item" : "items"}
                 </span>
               </button>
-              {editable && (
+              {editable && section.id !== "DESK" && section.id !== "ASKED" && (
                 <UploadFolderButton holder={holder} rows={section.rows} sectionTitle={section.title}
                   sectionTitleOf={(id) => SECTIONS.find((one) => one.id === (id ?? "OTHER"))?.title ?? id ?? "another section"}
                   onDone={() => onChanged()} />
@@ -115,9 +153,11 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
                   const key = paper.paperId ?? paper.title;
                   return (
                     <Item key={key} prospectId={prospectId} paper={paper} index={i + 1}
-                      check={paper.paperId ? byPaper.get(paper.paperId) : undefined} editable={editable}
-                      mayDecide={mayDecide} sending={sending} onSend={onSend} onChanged={onChanged}
+                      check={paper.paperId ? byPaper.get(paper.paperId) : undefined}
+                      editable={editable || (paper.section === "ASKED" && mayUploadAsked)}
+                      mayDecide={mayDecide || (paper.section === "ASKED" && mayDecideAsked)} sending={sending} onSend={onSend} onChanged={onChanged}
                       onUpload={() => setUploading(paper)} withFiles={paper.uploads}
+                      onRemove={removable(paper) ? () => void remove(paper) : undefined}
                       opened={openItem === key} onToggle={() => setOpenItem((was) => (was === key ? null : key))} />
                   );
                 })}
@@ -152,7 +192,7 @@ export function SectionStatus({ status, done, owed }: { status: Status; done: nu
  * One document as a line of the checklist (24 Nov 2026): its state at a glance, opened in place to show what it must
  * cover, its availability and remark, and its files with Upload and Send to Compliance.
  */
-function Item({ prospectId, paper, index, check, editable, mayDecide, sending, onSend, onChanged, onUpload, withFiles, opened, onToggle }: {
+function Item({ prospectId, paper, index, check, editable, mayDecide, sending, onSend, onChanged, onUpload, onRemove, withFiles, opened, onToggle }: {
   prospectId: string;
   paper: PaperLine;
   index: number;
@@ -163,6 +203,8 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   onSend: (documentId: string) => void;
   onChanged: (next?: DocumentsView) => void;
   onUpload: () => void;
+  /** Takes a paper the desk added off again (13 Dec 2026); only while it is theirs to take off. */
+  onRemove?: () => void;
   withFiles: boolean;
   opened: boolean;
   onToggle: () => void;
@@ -182,6 +224,9 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   const unsent = paper.files.filter((file) => editable && !file.sentAt && file.reviewState === "AWAITING_REVIEW");
   const latest = paper.files[paper.files.length - 1];
   const availability = check?.availability ?? null;
+  // Approved, its availability and remarks stay as they were (13 Dec 2026, the user: "ek baar comp ne kuch app kiya to
+  // dubara upload ya change nhi hoga kuch"); the server refuses once every holder's is approved.
+  const marksOpen = editable && !approved;
   // The same rule as its section and Approve everything (8 Dec 2026): Not applicable no longer ticks a paper with no file.
   const done = paperDone(paper, availability);
   const started = paper.files.length > 0 || availability != null;
@@ -220,6 +265,17 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
             Not on Compliance's list · not needed
           </span>
         )}
+        {/* Asked for by Compliance by a date (13 Dec 2026): the date, while no file is on it; red from the day it is due. */}
+        {paper.section === "ASKED" && paper.dueOn && (
+          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold",
+            daysLeft(paper.dueOn) <= 0 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800")}>
+            Upload by {formatDate(paper.dueOn)}
+          </span>
+        )}
+        {/* Added by the desk beyond the list (13 Dec 2026): who added it, from which desk. */}
+        {paper.addedBy && (
+          <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-2xs font-bold text-primary-700">Added by {paper.addedBy}</span>
+        )}
         {withFiles && (
           <span className="shrink-0 text-sm text-ink-muted">
             {paper.files.length === 0 ? "No file" : paper.files.length === 1 ? "1 file" : `${paper.files.length} files`}
@@ -234,6 +290,12 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
         {!opened && paper.files.length === 0 && mayUpload && (
           <span data-own-click><Button size="sm" variant="secondary" onClick={onUpload}><Upload aria-hidden="true" />Upload</Button></span>
         )}
+        {onRemove && (
+          <span data-own-click>
+            <button type="button" aria-label={`Take off ${paper.title}`} title="Take off" onClick={onRemove}
+              className="rounded p-1 text-ink-muted hover:bg-canvas hover:text-red-700"><Trash2 aria-hidden="true" className="size-4" /></button>
+          </span>
+        )}
         <button type="button" aria-label={opened ? `Close ${paper.title}` : `Open ${paper.title}`}
           className="shrink-0 rounded p-1 text-ink-muted hover:bg-canvas">
           <ChevronDown aria-hidden="true" className={cn("size-5 transition-transform", opened && "rotate-180")} />
@@ -243,16 +305,17 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
         <div className="space-y-4 pb-4 pl-[3.75rem]">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <div>
-              <p className="mb-1.5 text-xs font-semibold tracking-wider text-ink-muted uppercase">What it must cover</p>
+              <p className="mb-1.5 text-xs font-semibold tracking-wider text-ink-muted uppercase">{paper.addedBy ? "Note from the desk" : "What it must cover"}</p>
               {paper.instructions
                 ? <p className="text-sm leading-6 whitespace-pre-line text-ink-soft">{paper.instructions}</p>
                 : <p className="text-sm text-ink-muted">Nothing more said.</p>}
               {paper.requested && paper.dueOn && <p className="mt-1 text-xs text-orange-700">Asked for by Compliance · due {paper.dueOn}</p>}
             </div>
-            <div className="space-y-3">
+            {/* A paper the desk added carries its note only (13 Dec 2026, mockup approved), as one Compliance asked by a date. */}
+            {!paper.addedBy && paper.section !== "ASKED" && <div className="space-y-3">
               <div>
                 <label htmlFor={`kyc-availability-${key(paper)}`} className="mb-1.5 block text-xs font-semibold tracking-wider text-ink-muted uppercase">Availability</label>
-                {editable && paper.paperId ? (
+                {marksOpen && paper.paperId ? (
                   <SelectInput id={`kyc-availability-${key(paper)}`} value={availability ?? ""}
                     onChange={(event) => void mark(event.target.value || null, remark)} className="h-10 text-sm">
                     <option value="">Not said</option>
@@ -264,7 +327,7 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
               </div>
               <div>
                 <label htmlFor={`kyc-remark-${key(paper)}`} className="mb-1.5 block text-xs font-semibold tracking-wider text-ink-muted uppercase">Remarks</label>
-                {editable && paper.paperId ? (
+                {marksOpen && paper.paperId ? (
                   <textarea id={`kyc-remark-${key(paper)}`} rows={2} maxLength={1000} value={remark}
                     onChange={(event) => setRemark(event.target.value)}
                     onBlur={() => { if ((check?.remark ?? "") !== remark.trim()) void mark(availability, remark); }}
@@ -274,7 +337,7 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
                 )}
               </div>
               {problem && <p className="text-xs text-red-700">{problem}</p>}
-            </div>
+            </div>}
           </div>
           {withFiles && (
             <div>

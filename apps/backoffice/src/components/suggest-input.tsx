@@ -1,5 +1,6 @@
 import { cn, TextInput } from "@atomprive/ui";
 import { useId, useState, type KeyboardEvent } from "react";
+import { suggestMatches } from "./suggest-match";
 
 /** One thing offered: what goes in the box, and what else to show beside it, such as the area a postal code covers. */
 export interface Offered {
@@ -34,17 +35,16 @@ export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder
   // Narrowed only by what is typed now: a box opened with something already in it offers everything, so what
   // was there can be changed by picking.
   const [narrowing, setNarrowing] = useState(false);
-  const typed = narrowing ? value.trim().toLowerCase() : "";
-  const exact = offered.some((one) => one.value.toLowerCase() === typed);
-  const matching = (typed && !exact
-    ? offered.filter((one) => one.value.toLowerCase().includes(typed) || one.detail?.toLowerCase().includes(typed))
-    : offered).slice(0, SHOWN);
+  // A name typed in full now lists itself first, not the whole list (14 Dec 2026, "Yes, fix 2").
+  const matching = suggestMatches(offered, narrowing ? value : "", SHOWN);
   const showing = open && !disabled && matching.length > 0;
 
   const take = (one: Offered) => {
     onChange(one.value);
     setOpen(false);
     setAt(-1);
+    // Opened again after a pick, it offers everything, so the pick can be changed.
+    setNarrowing(false);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {

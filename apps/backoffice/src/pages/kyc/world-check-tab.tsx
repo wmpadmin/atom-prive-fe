@@ -1,223 +1,215 @@
-import { http } from "@atomprive/api-client";
-import { Alert, Button, Field, TextArea, cn } from "@atomprive/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { FileText, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { toFormErrors } from "../../lib/api-errors";
+import { Alert, Avatar, Badge, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { ChevronRight, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { ColumnPicker } from "../../components/column-picker";
+import { ViewTabs } from "../../components/view-tabs";
+import { useColumnDrag } from "../../lib/column-drag";
 import { countryName } from "../../lib/countries";
-import { formatDate, formatDateTime } from "../../lib/labels";
-import { KYC_NEWS_KEY } from "./kyc-news";
+import { formatDate } from "../../lib/labels";
+import { defaultPageSize } from "../../lib/page-sizes";
+import { PagedFooter } from "../../lib/paged-rows";
+import { useTableView } from "../../lib/table-view";
 import { NewTag } from "./kyc-news-marks";
-import { WAITING, WORLD_CHECK_KEY, type WorldCheckWaiting } from "./world-check";
+import { linesOf, useWorldCheckDecided, waitedFor, type WorldCheckLine as Line, type WorldCheckWaiting } from "./world-check";
+import type { WorldCheckNotice } from "./world-check-page";
+import { spreadOver } from "./column-spread";
 
-/** @param onUsed told when a row is opened, so the queue keeps this tab after the last one is decided */
-export function WorldCheckTab({ rows, failed, onUsed }: {
+/** Only what waits on Compliance (12 Dec 2026); the decisions taken are on KYC document review's World-Check tab. */
+const STANDINGS = [
+  { id: "", label: "Every prospect waiting" },
+  { id: "WAITING", label: "Waiting" },
+  { id: "FILES", label: "Files waiting" },
+] as const;
+
+type Column = { id: string; label: string; cell: (line: Line) => ReactNode };
+
+const MOVABLE: Column[] = [
+  { id: "reference", label: "P-Number", cell: ({ row }) => <span className="font-mono text-xs text-ink-soft">{row.reference}</span> },
+  {
+    id: "worldCheck",
+    label: "World-Check",
+    cell: ({ decided, filesWaiting }) => decided ? (
+      <span className="inline-flex items-center gap-1.5">
+        <Badge tone={decided.decision === "GO_AHEAD" ? "success" : "danger"}>{decided.decision === "GO_AHEAD" ? "Approved" : "Rejected"}</Badge>
+        <span className="text-ink-muted">· {formatDate(decided.decidedAt)}</span>
+        {(filesWaiting ?? 0) > 0 && <Badge tone="warning">{filesWaiting === 1 ? "1 file waiting" : `${filesWaiting} files waiting`}</Badge>}
+      </span>
+    ) : <Badge tone="warning">Waiting</Badge>,
+  },
+  { id: "country", label: "Country", cell: ({ row }) => row.country ? countryName(row.country) : <span className="text-ink-muted">—</span> },
+  { id: "addedBy", label: "Added by", cell: ({ row }) => row.addedBy },
+  { id: "addedOn", label: "Added on", cell: ({ row }) => formatDate(row.addedAt) },
+];
+
+/**
+ * The World-Check tab of the KYC review queue (10 Dec 2026), laid out as the prospects in review are (11 Dec 2026, the
+ * user, mockup approved): the counts, search and a filter, then one table with its views and column picker. The
+ * prospects waiting come first, the one added last first (13 Dec 2026, the user: "Yes, newest first"; until then the
+ * one waiting longest); then those cleared whose files from the desk wait for an answer, the latest decision first (12
+ * Dec 2026: only what waits; the decisions taken are on KYC document review). A row opens the prospect's World-Check on
+ * a page of its own (11 Dec 2026).
+ */
+export function WorldCheckTab({ rows, failed }: {
   rows: WorldCheckWaiting[] | undefined;
   failed?: string;
-  onUsed?: () => void;
 }) {
-  const [opened, setOpened] = useState<WorldCheckWaiting | null>(null);
-  const [notice, setNotice] = useState<string>();
-  const queryClient = useQueryClient();
+  const decidedOnes = useWorldCheckDecided(true);
+  const navigate = useNavigate();
+  // Said once a decision brings Compliance back here from the prospect's page.
+  const notice = (useLocation().state as WorldCheckNotice | null)?.worldCheckNotice;
+  const [typed, setTyped] = useState("");
+  const [standing, setStanding] = useState("");
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState<number>(defaultPageSize);
+  const view = useTableView("kyc-world-check", MOVABLE.map((one) => one.id));
+  const drag = useColumnDrag(view);
+  const byId = new Map(MOVABLE.map((one) => [one.id, one]));
+  const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
+  // The first column, the ones chosen, and Open at the end (12 Dec 2026).
+  const spread = spreadOver(shownColumns.length + 2);
+  const open = (line: Line) => void navigate(`/kyc/world-check/${line.row.id}`);
 
-  const open = (row: WorldCheckWaiting) => {
-    onUsed?.();
-    setNotice(undefined);
-    setOpened(row);
-    if (row.isNew) {
-      void http(`${WAITING}/${row.id}/opened`, { method: "POST" })
-        .then(() => Promise.all([
-          queryClient.invalidateQueries({ queryKey: WORLD_CHECK_KEY }),
-          queryClient.invalidateQueries({ queryKey: KYC_NEWS_KEY }),
-        ]))
-        .catch(() => {
-          // Only the New tag hangs on it.
-        });
-    }
-  };
+  // The server sends the one waiting longest first; newest first here (13 Dec 2026).
+  const waiting = [...(rows ?? [])].reverse();
+  const loaded = rows !== undefined && decidedOnes.data !== undefined;
+  const all: Line[] = linesOf(waiting, (decidedOnes.data ?? []).filter((one) => one.filesWaiting > 0));
+  const words = typed.trim().toLowerCase();
+  const matches = all.filter(({ row, decided: decision, filesWaiting }) =>
+    (!words || row.fullName.toLowerCase().includes(words) || row.reference.toLowerCase().includes(words))
+    && (standing === "" || (standing === "WAITING" ? !decision : (filesWaiting ?? 0) > 0)));
+  const shown = matches.slice(page * size, page * size + size);
+  const oldest = waiting.at(-1);
+  const wrong = failed ?? (decidedOnes.isError ? decidedOnes.error.message : undefined);
 
   return (
-    <div className="space-y-4">
-      {failed && <Alert tone="danger">{failed}</Alert>}
+    <div className="space-y-6">
+      {wrong && <Alert tone="danger">{wrong}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="overflow-hidden rounded-2xl border border-line bg-white">
-        <table className="w-full text-sm">
-          <caption className="sr-only">Prospects waiting for World-Check, oldest first</caption>
-          <thead className="bg-canvas text-xs text-ink-muted">
-            <tr>
-              <th scope="col" className="px-5 py-3 text-left font-semibold">P-Number</th>
-              <th scope="col" className="px-4 py-3 text-left font-semibold">Name</th>
-              <th scope="col" className="px-4 py-3 text-left font-semibold">Type</th>
-              <th scope="col" className="px-4 py-3 text-left font-semibold">Country</th>
-              <th scope="col" className="px-4 py-3 text-left font-semibold">Added by</th>
-              <th scope="col" className="px-4 py-3 text-left font-semibold">Added on</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows === undefined ? (
-              <tr><td colSpan={6} className="px-5 py-6 text-ink-muted">Loading…</td></tr>
-            ) : rows.length === 0 ? (
-              <tr><td colSpan={6} className="px-5 py-6 text-ink-muted">No prospect is waiting for World-Check.</td></tr>
-            ) : rows.map((row) => (
-              <tr key={row.id} onClick={() => open(row)}
-                className={cn("cursor-pointer border-t border-line hover:bg-slate-50/60", opened?.id === row.id && "bg-primary-50/60")}>
-                <td className="px-5 py-3 font-mono text-xs whitespace-nowrap text-ink-soft">{row.reference}</td>
-                <td className="px-4 py-3 font-semibold text-ink">
-                  <span className="inline-flex items-center gap-2">
-                    <button type="button" className="text-left hover:underline" onClick={(event) => { event.stopPropagation(); open(row); }}>
-                      {row.fullName}
-                    </button>
-                    {row.isNew && <NewTag />}
-                  </span>
-                </td>
-                <td className="px-4 py-3">{row.clientType === "ENTITY" ? "Entity" : "Individual"}</td>
-                <td className="px-4 py-3">{row.country ? countryName(row.country) : <span className="text-ink-muted">—</span>}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{row.addedBy}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(row.addedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Tile label="Waiting" count={rows?.length} hint={rows ? `${waiting.filter((row) => row.isNew).length} new to you` : ""} />
+        <Tile label="Oldest waiting" count={rows ? (oldest ? waitedFor(oldest.addedAt) : "—") : undefined}
+          hint={oldest ? `Added ${formatDate(oldest.addedAt)}` : rows ? "Nobody waiting" : ""} />
+        <Tile label="Files waiting" count={decidedOnes.data?.filter((one) => one.filesWaiting > 0).length}
+          hint="Approved, the desk sent more files" />
       </div>
-      {opened && (
-        <WorldCheckPanel
-          row={opened}
-          onClose={() => setOpened(null)}
-          onDecided={(said) => {
-            setOpened(null);
-            setNotice(said);
-          }}
-        />
-      )}
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative min-w-64 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <TextInput aria-label="Search prospects" placeholder="Search prospects" value={typed}
+            onChange={(event) => { setTyped(event.target.value); setPage(0); }} className="pl-9" />
+        </div>
+        <SelectInput aria-label="Which prospects" value={standing} className="w-56"
+          onChange={(event) => { setStanding(event.target.value); setPage(0); }}>
+          {STANDINGS.map((one) => <option key={one.id} value={one.id}>{one.label}</option>)}
+        </SelectInput>
+      </div>
+
+      <section className="rounded-2xl border border-line bg-white">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+          <div>
+            <h2 className="text-sm font-bold">Waiting on your decision</h2>
+            {rows && <p className="mt-0.5 text-xs text-ink-muted">{waiting.length} waiting, newest first.</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ViewTabs
+              views={view.views}
+              current={view.current}
+              edited={view.current === null ? view.arranged : view.changed}
+              onPick={(name) => (name === null ? view.reset() : view.apply(name))}
+              onSave={view.saveAs}
+              onDelete={view.remove}
+              firstLabel="Everyone"
+            />
+            <ColumnPicker
+              columns={MOVABLE.map((one) => ({ id: one.id, label: one.label }))}
+              shown={new Set(view.shown)}
+              order={view.order}
+              arranged={view.arranged}
+              onChange={(next) => {
+                for (const one of MOVABLE) {
+                  if (next.has(one.id) === view.hidden.includes(one.id)) view.toggle(one.id);
+                }
+              }}
+              onMove={view.move}
+              onReset={view.reset}
+            />
+          </div>
+        </div>
+        <div className="@container mt-4 overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <caption className="sr-only">Prospects for World-Check: those waiting, newest first, then those with files waiting</caption>
+            <thead>
+              <tr className="border-b border-line text-left text-xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className="py-3 pr-4 pl-5" style={spread}>Prospect</th>
+                {shownColumns.map((column, at) => (
+                  <th key={column.id} scope="col" {...drag.headingProps(column.id)} style={spread} title={`Drag to move ${column.label}`}
+                    className={cn("cursor-grab touch-none px-4 py-3 whitespace-nowrap select-none",
+                      drag.dragging === column.id && "cursor-grabbing opacity-40", drag.over === column.id && "bg-primary-50")}>
+                    {column.label}
+                    <span className="sr-only">, column {at + 1} of {shownColumns.length}. Use the Columns button to move or hide it.</span>
+                  </th>
+                ))}
+                {/* The spare width goes to this last column, so the others keep their own width instead of spreading out (12 Dec 2026, the user: "why is it too wide?" → "Columns too spread out"); each column about 14rem wide (less when they would not fit), so the headings read as columns, not run together (same day: "yeh sab ek sath kyu hai yeh col hai" → "Wider gaps, from the left"). */}
+                <th scope="col" className="w-full py-3 pr-5 pl-4"><span className="sr-only">Open</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {!loaded && !wrong && (
+                <tr><td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">Loading…</td></tr>
+              )}
+              {loaded && shown.length === 0 && (
+                <tr><td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">
+                  {words || standing ? "No prospect matches that." : "No prospect is waiting for World-Check."}
+                </td></tr>
+              )}
+              {loaded && shown.map((line) => (
+                <tr key={line.row.id} onClick={() => open(line)} className="cursor-pointer align-middle hover:bg-canvas/60">
+                  <td className="py-3 pr-4 pl-5">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={line.row.fullName} />
+                      <div className="min-w-0">
+                        <span className="flex items-center gap-2 font-semibold whitespace-nowrap">
+                          {line.row.fullName}
+                          {line.row.isNew && <NewTag />}
+                        </span>
+                        <span className="block text-xs text-ink-muted">{line.row.clientType === "ENTITY" ? "Entity" : "Individual"}</span>
+                      </div>
+                    </div>
+                  </td>
+                  {shownColumns.map((column) => (
+                    <td key={column.id} className="px-4 py-3 whitespace-nowrap">{column.cell(line)}</td>
+                  ))}
+                  <td className="py-3 pr-5 pl-4 text-right">
+                    <button type="button" onClick={(event) => { event.stopPropagation(); open(line); }}
+                      className="inline-flex items-center gap-0.5 text-sm font-semibold whitespace-nowrap text-primary-700 hover:underline">
+                      Open<ChevronRight aria-hidden="true" className="size-4" />
+                      <span className="sr-only"> {line.row.fullName}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {matches.length > 0 && (
+          <PagedFooter noun={["prospect", "prospects"]}
+            paged={{ page, size, total: matches.length, onPage: setPage, onSize: (next) => { setSize(next); setPage(0); } }} />
+        )}
+      </section>
+
     </div>
   );
 }
 
-function WorldCheckPanel({ row, onClose, onDecided }: {
-  row: WorldCheckWaiting;
-  onClose: () => void;
-  onDecided: (notice: string) => void;
-}) {
-  const [decision, setDecision] = useState<"GO_AHEAD" | "STOP" | null>(null);
-  const [remark, setRemark] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  // A message goes once its box is filled in.
-  const filled = (field: string) => setErrors(({ [field]: _gone, ...rest }) => rest);
-  const [busy, setBusy] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  async function save() {
-    const missing: Record<string, string> = {};
-    if (!decision) missing.decision = "Choose Go-ahead or Stop.";
-    if (!remark.trim()) missing.remark = "Write a remark.";
-    if (!file) missing.file = "Attach the World-Check report.";
-    setErrors(missing);
-    if (Object.keys(missing).length > 0 || !decision || !file) return;
-    setBusy(true);
-    try {
-      const form = new FormData();
-      form.append("decision", decision);
-      form.append("remark", remark.trim());
-      form.append("file", file);
-      await http(`${WAITING}/${row.id}`, { method: "POST", body: form });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: WORLD_CHECK_KEY }),
-        queryClient.invalidateQueries({ queryKey: KYC_NEWS_KEY }),
-      ]);
-      onDecided(decision === "GO_AHEAD"
-        ? `World-Check go-ahead given for ${row.fullName}.`
-        : `${row.fullName} stopped at World-Check and moved to Inactive.`);
-    } catch (caught) {
-      const said = toFormErrors(caught);
-      setErrors({ ...said.fields, ...(said.form ? { form: said.form } : {}) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const people = row.people.length > 0 ? row.people.map((one) => `${one.fullName} (${one.role})`).join(", ") : "None";
-  const details: [string, string][] = [
-    ["Client type", row.clientType === "ENTITY" ? "Entity" : "Individual"],
-    ["Country", row.country ? countryName(row.country) : "—"],
-    ["Email", row.email ?? "—"],
-    ["Phone", row.phone ?? "—"],
-    [row.clientType === "ENTITY" ? "People" : "Other holders", people],
-    ["Relationship managers", row.relationshipManagers.length > 0 ? row.relationshipManagers.join(", ") : "—"],
-    ["Added", `${formatDateTime(row.addedAt)} by ${row.addedBy}`],
-  ];
-
+function Tile({ label, count, hint }: { label: string; count?: number | string; hint: string }) {
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
-      <section role="dialog" aria-modal="true" aria-label={`${row.fullName} World-Check`}
-        className="absolute inset-y-0 right-0 flex w-[30rem] max-w-full flex-col bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-3 border-b border-line px-6 pt-5 pb-4">
-          <div className="min-w-0">
-            <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">World-Check · {row.reference}</p>
-            <h2 className="mt-1 truncate text-xl font-bold">{row.fullName}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-md p-1.5 text-ink-muted hover:bg-canvas hover:text-ink" aria-label="Close">
-            <X className="size-5" aria-hidden="true" />
-          </button>
-        </header>
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-          <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
-            {details.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-ink-muted">{label}</dt>
-                <dd className="break-words text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {errors.form && <Alert tone="danger">{errors.form}</Alert>}
-
-          <Field id="world-check-decision" label="Decision" required error={errors.decision}>
-            <div id="world-check-decision" role="radiogroup" aria-label="Decision"
-              className="grid grid-cols-2 overflow-hidden rounded-lg border border-line text-sm font-semibold">
-              {([["GO_AHEAD", "Go-ahead"], ["STOP", "Stop"]] as const).map(([id, label]) => (
-                <button key={id} type="button" role="radio" aria-checked={decision === id} onClick={() => { setDecision(id); filled("decision"); }}
-                  className={cn("px-4 py-2", decision === id
-                    ? (id === "GO_AHEAD" ? "bg-emerald-600 text-white" : "bg-red-600 text-white")
-                    : "text-ink-soft hover:bg-canvas")}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </Field>
-
-          <Field id="world-check-remark" label="Remark" required error={errors.remark}>
-            <TextArea id="world-check-remark" rows={4} maxLength={1000} value={remark} onChange={(event) => { setRemark(event.target.value); filled("remark"); }} />
-          </Field>
-
-          <Field id="world-check-file" label="World-Check report" required error={errors.file}>
-            <div className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm">
-              <FileText aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-              <span className={cn("min-w-0 flex-1 truncate", !file && "text-ink-muted")}>{file ? file.name : "No file chosen"}</span>
-              <Button variant="ghost" size="sm" onClick={() => picker.current?.click()}>{file ? "Change" : "Choose file"}</Button>
-              <input ref={picker} id="world-check-file" type="file" className="sr-only"
-                accept=".pdf,.jpg,.jpeg,.png,.xlsx,.docx,application/pdf,image/jpeg,image/png"
-                onChange={(event) => { setFile(event.target.files?.[0] ?? null); filled("file"); }} />
-            </div>
-          </Field>
-        </div>
-        <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant={decision === "STOP" ? "danger" : "primary"} onClick={() => void save()} disabled={busy}>
-            {decision === "STOP" ? "Stop" : "Give go-ahead"}
-          </Button>
-        </footer>
-      </section>
+    <div className="rounded-2xl border border-line bg-white px-5 py-4">
+      <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
+      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
     </div>
   );
 }

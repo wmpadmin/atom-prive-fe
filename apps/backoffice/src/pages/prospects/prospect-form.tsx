@@ -12,7 +12,6 @@ import {
   useUpdateProspect,
   type ProspectDetail,
   type ProspectRequest,
-  type ProspectRequestSource,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn, DateInput, Dialog, Field, TextArea, TextInput } from "@atomprive/ui";
 import {
@@ -30,6 +29,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { saveStaged, StagedParties, type StagedParty } from "./entity-parties";
 import { useStaffUser } from "../../auth/session";
 import { CountrySelect } from "../../components/country-select";
+import { mobileNumberMessage } from "../../lib/mobile-numbers";
 
 type Draft = {
   fullName: string;
@@ -39,13 +39,13 @@ type Draft = {
   /** ISO two-letter code, or empty when not said (scope §10). */
   country: string;
   /** Empty until chosen: a draft may be kept without it (22 Nov 2026). */
-  source: NonNullable<ProspectRequestSource> | "";
-  referredBy: string;
   /** Every relationship manager on them, in order, the first leading (29 Nov 2026). */
   relationshipManagers: string[];
   nextFollowUp: string;
   notes: string;
-  doNotEmail: boolean;
+  /** An individual's, yyyy-mm-dd, or empty (11 Dec 2026). */
+  dateOfBirth: string;
+  passportNumber: string;
 };
 
 function draftOf(detail: ProspectDetail | null, me: string | null): Draft {
@@ -56,12 +56,11 @@ function draftOf(detail: ProspectDetail | null, me: string | null): Draft {
     email: prospect?.email ?? "",
     phone: prospect?.phone ?? "",
     country: prospect?.country ?? "",
-    source: prospect?.source ?? "",
-    referredBy: detail?.referredBy ?? "",
     relationshipManagers: prospect ? rmsOf(prospect).map((one) => one.id) : me ? [me] : [],
     nextFollowUp: prospect?.nextFollowUp ?? "",
     notes: detail?.notes ?? "",
-    doNotEmail: prospect?.doNotEmail ?? false,
+    dateOfBirth: detail?.dateOfBirth ?? "",
+    passportNumber: detail?.passportNumber ?? "",
   };
 }
 
@@ -97,9 +96,20 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   // Asked as they type, so a lead who is already a client — or already a prospect — is caught before saving.
   const email = draft.email.trim();
   const phone = draft.phone.trim();
+  // An individual's date of birth and passport number, together nobody else's (11 Dec 2026).
+  const individual = draft.clientType === "INDIVIDUAL";
+  const dateOfBirth = individual ? draft.dateOfBirth : "";
+  const passport = individual ? draft.passportNumber.trim() : "";
+  const personGiven = Boolean(dateOfBirth) && passport.replace(/[^A-Za-z0-9]/g, "").length > 2;
   const duplicates = useCheckProspectDuplicates(
-    { email: email || undefined, phone: phone || undefined, except: editing?.prospect.id },
-    { query: { enabled: open && (email.length > 4 || phone.replace(/\D/g, "").length > 6) } },
+    {
+      email: email || undefined,
+      phone: phone || undefined,
+      except: editing?.prospect.id,
+      dateOfBirth: personGiven ? dateOfBirth : undefined,
+      passportNumber: personGiven ? passport : undefined,
+    },
+    { query: { enabled: open && (email.length > 4 || phone.replace(/\D/g, "").length > 6 || personGiven) } },
   );
 
   // Who in Operations looks after them (29 Nov 2026): chosen here by the Head of Operations or the Admin, greyed for
@@ -186,14 +196,11 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       email: email || null,
       phone: phone || null,
       country: draft.country || null,
-      source: draft.source || null,
-      referredBy: draft.referredBy.trim() || null,
       // Every one of them, the first leading (read by cast until the API client is next generated).
       ...{ relationshipManagers: draft.relationshipManagers },
       assignedTo: draft.relationshipManagers[0] ?? null,
       nextFollowUp: draft.nextFollowUp || null,
       notes: draft.notes.trim() || null,
-      doNotEmail: draft.doNotEmail,
       // Money comes in only through the wealth accumulation (23 Nov 2026), so no expected amount is asked here.
       expectedAum: null,
       expectedCurrency: null,
@@ -202,6 +209,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       meetingStage: null,
       plannedMeeting: null,
       firstMeeting: null,
+      dateOfBirth: dateOfBirth || null,
+      passportNumber: passport || null,
   });
   // A draft (22 Nov 2026): kept with a name at least, finished later. Only a new prospect or a draft can be one.
   const mayDraft = !editing || editing.prospect.status === "DRAFT";
@@ -223,8 +232,28 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
     }
     onClose();
   };
+  // An email somebody already uses can't be given (11 Dec 2026); an edit keeping the prospect's own is let be.
+  const emailGiven = !editing || editing.prospect.status === "DRAFT"
+    || email.toLowerCase() !== (editing.prospect.email ?? "").trim().toLowerCase();
+  const emailTaken = emailGiven ? (duplicates.data?.emailUsedBy ?? null) : null;
+  // So are a date of birth and passport number somebody else has (11 Dec 2026); an edit keeping its own is let be.
+  const samePassport = (one: string, other: string) =>
+    one.replace(/[^A-Za-z0-9]/g, "").toUpperCase() === other.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const personChanged = !editing || editing.prospect.status === "DRAFT"
+    || dateOfBirth !== (editing.dateOfBirth ?? "") || !samePassport(passport, editing.passportNumber ?? "");
+  const personTaken = personGiven && personChanged ? (duplicates.data?.personUsedBy ?? null) : null;
+  const today = new Date();
+  // An individual's phone is a mobile number for its country, as their Onboard details' Telephone takes it (14 Dec
+  // 2026, the user: "Yes, same check"); an entity's goes to the company's Telephone, which takes landlines too.
+  const phoneProblem = () => (individual && phone ? mobileNumberMessage(phone) : undefined);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (emailTaken || personTaken) return;
+    const badPhone = phoneProblem();
+    if (badPhone) {
+      setErrors((was) => ({ ...was, phone: badPhone }));
+      return;
+    }
     if (duplicates.data?.prospectName && !duplicates.data.clientName && askedAboutClash !== "yes") {
       setAskedAboutClash("asking");
       return;
@@ -265,17 +294,11 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
         </Field>
         )}
 
-        {/* Wide rather than long (23 Nov 2026): name beside country, email beside phone. */}
+        {/* Name, email, date of birth, passport number, country, phone (11 Dec 2026); an entity has no birth date or passport. */}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="prospect-name" label={draft.clientType === "ENTITY" ? "Entity name" : "Name"} required error={errors.fullName}>
             <TextInput id="prospect-name" value={draft.fullName} onChange={(event) => set("fullName", event.target.value)} />
           </Field>
-          <Field id="prospect-country" label="Country" error={errors.country}>
-            <CountrySelect id="prospect-country" value={draft.country || null} placeholder="Not said" onChange={(code) => set("country", code)} />
-          </Field>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <Field id="prospect-email" label="Email" error={errors.email}>
             <TextInput
               id="prospect-email"
@@ -284,22 +307,66 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
               onChange={(event) => set("email", event.target.value)}
             />
           </Field>
-          <Field id="prospect-phone" label="Phone" error={errors.phone}>
+          {individual && (
+            <>
+              {/* Needed of every individual (Save as draft may skip them): one added before they were asked gives them at
+                  the next Edit (12 Dec 2026, the user: "ask dob and pn", answering "Required in Edit"). */}
+              <Field id="prospect-birth" label="Date of birth" required error={errors.dateOfBirth}>
+                <DateInput
+                  id="prospect-birth"
+                  name="dateOfBirth"
+                  value={draft.dateOfBirth}
+                  min={new Date(1900, 0, 1)}
+                  max={new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)}
+                  clearable
+                  aria-invalid={Boolean(personTaken || errors.dateOfBirth)}
+                  onChange={(value) => set("dateOfBirth", value)}
+                />
+              </Field>
+              <Field id="prospect-passport" label="Passport number" required error={errors.passportNumber}>
+                <TextInput
+                  id="prospect-passport"
+                  value={draft.passportNumber}
+                  maxLength={40}
+                  aria-invalid={Boolean(personTaken) || undefined}
+                  onChange={(event) => set("passportNumber", event.target.value)}
+                />
+              </Field>
+            </>
+          )}
+        </div>
+        {personTaken && (
+          <Alert tone="danger">{personTaken} already has this passport number and date of birth.</Alert>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="prospect-country" label="Country" error={errors.country}>
+            <CountrySelect id="prospect-country" value={draft.country || null} placeholder="Not said" onChange={(code) => set("country", code)} />
+          </Field>
+          <Field id="prospect-phone" label="Phone number" error={errors.phone}>
             <MobileNumberInput id="prospect-phone" value={draft.phone} onChange={(value) => set("phone", value)}
-              followCountry={draft.country || null} />
+              followCountry={draft.country || null}
+              onBlur={() => setErrors(({ phone: _was, ...rest }) => {
+                const badPhone = phoneProblem();
+                return badPhone ? { ...rest, phone: badPhone } : rest;
+              })} />
           </Field>
         </div>
 
         {clash?.clientName && (
           <Alert tone="danger">{clash.clientName} is already a client with these details, so they can't be added as a prospect.</Alert>
         )}
-        {!clash?.clientName && clash?.prospectName && (
+        {!clash?.clientName && emailTaken && (
+          <Alert tone="danger">{emailTaken} already uses this email, so it can't be used again.</Alert>
+        )}
+        {!clash?.clientName && !emailTaken && clash?.prospectName && (
           <Alert tone="warning">
             Another prospect, {clash.prospectName} ({clash.prospectReference}), has these details. You can still save.
           </Alert>
         )}
 
-        {/* Source and Referred by are no longer asked (23 Nov 2026); an RM adding one is its relationship manager. */}
+        {/* Source and Referred by are not asked (23 Nov 2026) and were taken off the server too (12 Dec 2026); an RM
+            adding one is its relationship manager. */}
         <div className="grid gap-4 sm:grid-cols-3">
           <Field id="prospect-assigned" label="Relationship managers" error={errors.relationshipManagers ?? errors.assignedTo}>
             <StaffPicker
@@ -353,25 +420,14 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
           <p className="text-xs text-ink-muted">Directors, owners, UBOs and signatories are kept in the prospect's Stakeholders section.</p>
         )}
 
-        <label className="flex items-center gap-2.5 text-sm">
-          <input
-            id="prospect-do-not-email"
-            type="checkbox"
-            checked={draft.doNotEmail}
-            onChange={(event) => set("doNotEmail", event.target.checked)}
-            className="size-4 rounded border-line"
-          />
-          They asked not to be emailed
-        </label>
-
         {problem && <Alert tone="danger">{problem}</Alert>}
 
         <div className="flex justify-end gap-3 border-t border-line pt-4">
           <Button variant="secondary" onClick={close}>Cancel</Button>
           {mayDraft && (
-            <Button variant="secondary" disabled={busy} onClick={() => saveDraft()}>Save as draft</Button>
+            <Button variant="secondary" disabled={busy || Boolean(emailTaken) || Boolean(personTaken)} onClick={() => saveDraft()}>Save as draft</Button>
           )}
-          <Button type="submit" disabled={busy || Boolean(clash?.clientName)}>
+          <Button type="submit" disabled={busy || Boolean(clash?.clientName) || Boolean(emailTaken) || Boolean(personTaken)}>
             {savingPeople ? "Saving people…" : editing?.prospect.status === "DRAFT" ? "Complete and save" : editing ? "Save changes" : "Add prospect"}
           </Button>
         </div>

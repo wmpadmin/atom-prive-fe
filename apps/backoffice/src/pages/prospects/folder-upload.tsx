@@ -1,5 +1,5 @@
 import { uploadKycDocument, type HolderPapers, type PaperLine, type UploadKycDocumentKind } from "@atomprive/api-client/backoffice";
-import { Alert, Button, Dialog, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { Alert, Button, Dialog, RequiredMark, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { FolderUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useStaffUser } from "../../auth/session";
@@ -190,9 +190,15 @@ function FolderCheck({ holder, rows, sectionTitle, sectionTitleOf, folder, files
                       )}
                     </td>
                     <td className="px-2 py-2">
-                      {row?.expiryRequired && (
-                        <TextInput type="date" min={today} aria-label={`Expiry of ${one.file.name}`} className="h-9 w-full"
-                          value={one.expiresOn} onChange={(event) => set(one.at, { expiresOn: event.target.value })} />
+                      {/* A date for every file going to a row, as Upload one by one asks (14 Dec 2026, the user: "when we
+                          upload the folder directly why is it not asking for all?"); needed only where the row says so. */}
+                      {row && one.leftOut === null && (
+                        <span className="flex items-center">
+                          <TextInput type="date" min={today} aria-label={`Expiry of ${one.file.name}`} className="h-9 w-full"
+                            required={row.expiryRequired}
+                            value={one.expiresOn} onChange={(event) => set(one.at, { expiresOn: event.target.value })} />
+                          {row.expiryRequired && <RequiredMark />}
+                        </span>
                       )}
                     </td>
                     <td className="truncate px-2 py-2 text-xs font-semibold" title={failed[one.at] ?? one.leftOut ?? undefined}>

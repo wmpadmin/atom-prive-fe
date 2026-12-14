@@ -7,14 +7,11 @@ import {
   cddLevelLabels,
   classifiedLabels,
   netWorthRows,
-  pepRows,
-  ratingLabels,
   screenedAsLabels,
   screeningResultLabels,
   type DueDiligenceEntity,
   type DueDiligenceShared,
 } from "./customer-due-diligence";
-import { signatureText } from "./made-signature";
 
 const MISSING = "—";
 
@@ -78,7 +75,7 @@ export function SharedDueDiligenceSummary({
   value: DueDiligenceShared;
   onEdit?: (stepId: string) => void;
 }) {
-  const { classification, suitability, wealth, risk, review } = value;
+  const { classification, suitability, wealth, review } = value;
   return (
     <>
       <Part title="Client classification" stepId="classification" onEdit={onEdit}>
@@ -125,21 +122,6 @@ export function SharedDueDiligenceSummary({
           />
         ))}
         <Fact label="TOTAL Net Worth - (Assets Less Liabilities)" value={shown(wealth.totalNetWorth)} wide />
-      </Part>
-
-      <Part title="MONEY LAUNDERING RISK RATING (MLRR)" stepId="risk" onEdit={onEdit}>
-        <Fact label="OVERALL MLRR RISK ASSESSMENT" value={shown(risk.overallMlrr)} wide />
-        <Fact label="PEP risk (if applicable):" value={yesNo(risk.politicallyExposed)} />
-        <Fact label="Relationship Manager Name" value={`${shown(risk.relationshipManagerName)} · ${shown(risk.dateAndPlace)} · ${signatureText(shown(risk.signature))}`} />
-        {risk.politicallyExposed === true &&
-          pepRows.map((row) => (
-            <Fact
-              key={row.id}
-              label={row.label}
-              value={`${risk.pep[row.id]?.rating ? ratingLabels[risk.pep[row.id]!.rating!] : MISSING} · ${shown(risk.pep[row.id]?.details)}`}
-              wide
-            />
-          ))}
       </Part>
 
       <Part title="To be completed by the MLRO" stepId="compliance" onEdit={onEdit}>

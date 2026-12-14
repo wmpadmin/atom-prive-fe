@@ -10,6 +10,7 @@ import type {
 } from "@atomprive/api-client/backoffice";
 import { countries } from "../../lib/countries";
 import { mobileNumberMessage } from "../../lib/mobile-numbers";
+import { postalCodeProblem } from "./postal-formats";
 import { emptyRiskProfile, reviewEntityRisk, reviewRiskProfiles, riskProfileOf, riskStepOfField, tidyRiskProfile, type FormRiskProfile } from "./risk-profiling";
 
 // The onboarding rules. The API checks the same ones with the same messages (OnboardingReview.java), so change
@@ -89,11 +90,12 @@ export const organisationTypeLabels: Record<OrganisationType, string> = {
   OTHER: "Other",
 };
 
-export type Gender = "MALE" | "FEMALE";
+/** With Other since 14 Dec 2026 (the user: "give a option of other in gender"). */
+export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type MaritalStatus = "SINGLE" | "MARRIED" | "DIVORCED" | "WIDOWED";
 export type EmploymentStatus = "EMPLOYED" | "SELF_EMPLOYED" | "RETIRED" | "NOT_EMPLOYED";
 
-export const genderLabels: Record<Gender, string> = { MALE: "Male", FEMALE: "Female" };
+export const genderLabels: Record<Gender, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other" };
 
 export const maritalStatusLabels: Record<MaritalStatus, string> = {
   SINGLE: "Single",
@@ -1128,9 +1130,15 @@ export function reviewApplication(application: FormApplication, managers: StaffM
     else if (value >= todayIso || value < "1900-01-01") problem(field, notPast);
   };
   // A person's address as Schedule 2 asks it (24 Nov 2026): one line, the postal code or P.O. box and the country.
+  // A postal code of the wrong shape for its country (13 Dec 2026); `PostalCodes.java` asks the same.
+  const postalShape = (value: Address | null | undefined, at: string) => {
+    const wrong = postalCodeProblem(value?.country, value?.postalCode);
+    if (wrong) problem(`${at}postalCode`, wrong);
+  };
   const paperAddress = (value: Address | null, at: string) => {
     required(value?.line1, `${at}line1`, "Enter the address.");
     required(value?.postalCode, `${at}postalCode`, "Enter the postal code or P.O. box.");
+    postalShape(value, at);
     country(value?.country, `${at}country`, "Choose the country.");
   };
   const phoneNumber = (value: string | null | undefined, field: string) => {
@@ -1276,6 +1284,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
       required(value.line1, `${at}line1`, "Enter the building name.");
       required(value.line2, `${at}line2`, "Enter the address.");
       required(value.postalCode, `${at}postalCode`, "Enter the postal code.");
+      postalShape(value, at);
       country(value.country, `${at}country`, "Choose the country.");
     };
     const validEmail = (value: string | null, field: string, needed: boolean) => {
@@ -1421,6 +1430,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
         required(value.city, `${prefix}city`, "Enter the city or town.");
         required(value.state, `${prefix}state`, "Enter the province, state or county.");
         required(value.postalCode, `${prefix}postalCode`, "Enter the postal code or ZIP code.");
+        postalShape(value, prefix);
         country(value.country, `${prefix}country`, "Choose the country or jurisdiction.");
       };
       step(`cp-${place}-identification`, group, annex("identification"), () => {
@@ -1515,7 +1525,7 @@ export function reviewApplication(application: FormApplication, managers: StaffM
 const holderSections: Record<string, string> = {
   fullName: "name", forenames: "name", surname: "name", previousNames: "name", otherNames: "name", title: "name", middleNames: "name",
   relationshipToPrimary: "name",
-  gender: "birth", dateOfBirth: "birth", placeOfBirth: "birth", countryOfBirth: "birth", maritalStatus: "birth", spouseName: "birth",
+  gender: "birth", dateOfBirth: "birth", idNumber: "birth", placeOfBirth: "birth", countryOfBirth: "birth", maritalStatus: "birth", spouseName: "birth",
   nationality: "nationality", otherNationalities: "nationality", citizenship: "nationality", legalDomicile: "nationality",
   fiscalResidence: "nationality",
   residentialAddress: "address", mailingAddress: "address", emirate: "address", mailingEmirate: "address",

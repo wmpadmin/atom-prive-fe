@@ -123,7 +123,8 @@ export function RecordList({
           <div className="flex flex-wrap items-start gap-3">
             <div>
               <h2 className="text-base font-bold">{caption}</h2>
-              <p className="text-xs text-ink-muted">{subtitle}</p>
+              {/* An empty subtitle leaves the line out (12 Dec 2026, Prospective clients). */}
+              {subtitle && <p className="text-xs text-ink-muted">{subtitle}</p>}
             </div>
             {(filters || (filtered && onClear)) && (
               <div className="ml-auto flex flex-wrap items-end justify-end gap-2">

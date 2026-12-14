@@ -1,7 +1,13 @@
-import { Alert, cn } from "@atomprive/ui";
+import { Alert, SelectInput, TextInput, cn } from "@atomprive/ui";
+import { Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { ColumnPicker } from "../../components/column-picker";
+import { useColumnDrag } from "../../lib/column-drag";
 import { formatDate } from "../../lib/labels";
+import { useTableView } from "../../lib/table-view";
 import { dueStatus, HOW_OFTEN, type FreshCopy } from "./fresh-copies";
+import { spreadOver } from "./column-spread";
 
 const TONE: Record<FreshCopy["due"], string> = {
   NONE: "",
@@ -11,69 +17,171 @@ const TONE: Record<FreshCopy["due"], string> = {
   AFTER_ONBOARDING: "bg-primary-50 text-primary-700",
 };
 
+type Standing = "" | "OVERDUE" | "SOON" | "AFTER_ONBOARDING";
+
+/** What the dropdown and the cards count by (12 Dec 2026). */
+const STANDINGS: { id: Standing; label: string }[] = [
+  { id: "", label: "Every paper due" },
+  { id: "OVERDUE", label: "Overdue" },
+  { id: "SOON", label: "Due in 30 days" },
+  { id: "AFTER_ONBOARDING", label: "After onboarding" },
+];
+
+function stands(line: FreshCopy, standing: Standing) {
+  if (standing === "") return true;
+  if (standing === "SOON") return line.due === "DUE_SOON" || line.due === "UPCOMING";
+  return line.due === standing;
+}
+
+type Column = { id: string; label: string; nowrap?: boolean; cell: (line: FreshCopy) => ReactNode };
+
+/** Every column but the client's, shown, hidden and moved with the Columns button (12 Dec 2026). */
+const MOVABLE: Column[] = [
+  { id: "paper", label: "Paper", cell: (line) => line.paper },
+  { id: "often", label: "How often", nowrap: true, cell: (line) => HOW_OFTEN[line.frequency] },
+  { id: "approved", label: "Last approved", nowrap: true, cell: (line) => (line.lastApproved ? formatDate(line.lastApproved) : "—") },
+  { id: "due", label: "Due", nowrap: true, cell: (line) => (line.dueOn ? formatDate(line.dueOn) : "—") },
+  {
+    id: "status",
+    label: "Status",
+    cell: (line) => (
+      <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap", TONE[line.due])}>
+        {dueStatus(line)}
+      </span>
+    ),
+  },
+  { id: "rm", label: "RM", nowrap: true, cell: (line) => line.rms.join(", ") || "—" },
+  {
+    id: "reminded",
+    label: "RM reminded",
+    nowrap: true,
+    cell: (line) => (
+      <span className="text-ink-soft">{line.reminded.length > 0 ? line.reminded.map((one) => formatDate(one)).join(", ") : "Not yet"}</span>
+    ),
+  },
+];
+
 /**
- * The KYC review queue's third tab (26 Nov 2026): every client's paper due again within 30 days or overdue, and every
+ * The KYC review queue's Due again tab (26 Nov 2026): every client's paper due again within 30 days or overdue, and every
  * paper asked once a client is onboarded and not yet in, soonest first. The RM is told 30 days before and again on the
- * day; nothing is blocked. A row opens the client's KYC file.
+ * day; nothing is blocked. A client's name opens their KYC file.
+ *
+ * Laid out as the Prospective clients tab since 12 Dec 2026 (the user: "make due again tab also like this"; chose the
+ * count cards, search box, status dropdown and Columns button): the table always shows, the empty line inside it, and
+ * the spare width goes to an empty last column so the others keep their own width.
  */
 export function DueAgainTab({ lines, failed }: { lines: FreshCopy[] | undefined; failed?: string }) {
-  if (failed) {
-    return <Alert tone="danger">{failed}</Alert>;
-  }
-  if (!lines) {
-    return <p className="text-sm text-ink-muted">Reading what is due again…</p>;
-  }
+  const [typed, setTyped] = useState("");
+  const [standing, setStanding] = useState<Standing>("");
+  const view = useTableView("kyc-queue-due-again", MOVABLE.map((one) => one.id));
+  const drag = useColumnDrag(view);
+  const byId = new Map(MOVABLE.map((one) => [one.id, one]));
+  const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);
+  const spread = spreadOver(shownColumns.length + 1);
+
+  const all = lines ?? [];
+  const count = (one: Standing) => (lines ? all.filter((line) => stands(line, one)).length : undefined);
+  const words = typed.trim().toLowerCase();
+  const rows = all.filter((line) => stands(line, standing)
+    && (!words || line.clientName.toLowerCase().includes(words) || line.clientCode.toLowerCase().includes(words)
+      || line.paper.toLowerCase().includes(words)));
+
   return (
-    <section className="rounded-2xl border border-line bg-white" aria-labelledby="due-again-title">
-      <div className="px-5 pt-5">
-        <h2 id="due-again-title" className="text-base font-bold">Due again</h2>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          Papers whose fresh copy is due within 30 days (7 for a monthly paper) or overdue, as Compliance set on How often
-          it's asked. The RM is reminded then and again on the day; nothing is blocked.
-        </p>
+    <div className="space-y-6">
+      {failed && <Alert tone="danger">{failed}</Alert>}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label="Overdue" count={count("OVERDUE")} hint="Past the day it was due" />
+        <Tile label="Due in 30 days" count={count("SOON")} hint="Not overdue yet" />
+        <Tile label="After onboarding" count={count("AFTER_ONBOARDING")} hint="Asked once onboarded" />
+        <Tile label="All" count={count("")} hint="Every paper due" />
       </div>
-      {lines.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-ink-muted">Nothing is due again in the next 30 days.</p>
-      ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative min-w-64 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <TextInput aria-label="Search papers due again" placeholder="Search client, code or paper" value={typed}
+            onChange={(event) => setTyped(event.target.value)} className="pl-9" />
+        </div>
+        <SelectInput aria-label="Which papers" value={standing} className="w-56"
+          onChange={(event) => setStanding(event.target.value as Standing)}>
+          {STANDINGS.map((one) => <option key={one.id} value={one.id}>{one.label}</option>)}
+        </SelectInput>
+      </div>
+
+      <section className="rounded-2xl border border-line bg-white" aria-labelledby="due-again-title">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+          <h2 id="due-again-title" className="text-sm font-bold">Due again</h2>
+          <ColumnPicker
+            columns={MOVABLE.map((one) => ({ id: one.id, label: one.label }))}
+            shown={new Set(view.shown)}
+            order={view.order}
+            arranged={view.arranged}
+            onChange={(next) => {
+              for (const one of MOVABLE) {
+                if (next.has(one.id) === view.hidden.includes(one.id)) view.toggle(one.id);
+              }
+            }}
+            onMove={view.move}
+            onReset={view.reset}
+          />
+        </div>
+        <div className="@container mt-4 overflow-x-auto">
+          <table className="min-w-full text-sm">
             <thead>
-              <tr className="text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-                {["Client", "Paper", "How often", "Last approved", "Due", "Status", "RM", "RM reminded"].map((one) => (
-                  <th key={one} className="px-4 py-2 whitespace-nowrap first:pl-5">{one}</th>
+              <tr className="border-b border-line text-left text-xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className="py-3 pr-4 pl-5" style={spread}>Client</th>
+                {shownColumns.map((column, at) => (
+                  <th key={column.id} scope="col" {...drag.headingProps(column.id)} style={spread} title={`Drag to move ${column.label}`}
+                    className={cn("cursor-grab touch-none px-4 py-3 whitespace-nowrap select-none",
+                      drag.dragging === column.id && "cursor-grabbing opacity-40", drag.over === column.id && "bg-primary-50")}>
+                    {column.label}
+                    <span className="sr-only">, column {at + 1} of {shownColumns.length}. Use the Columns button to move or hide it.</span>
+                  </th>
                 ))}
+                {/* The spare width, so the columns keep their own width instead of spreading out; each column about 14rem wide (less when they would not fit), so the headings read as columns (12 Dec 2026). */}
+                <th scope="col" className="w-full py-3 pr-5" aria-hidden="true" />
               </tr>
             </thead>
-            <tbody>
-              {lines.map((line) => (
-                <tr key={`${line.customerId}/${line.paperId}`} className="border-t border-line hover:bg-slate-50">
+            <tbody className="divide-y divide-line">
+              {!lines && !failed && (
+                <tr><td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">Reading what is due again…</td></tr>
+              )}
+              {lines && rows.length === 0 && (
+                <tr><td colSpan={shownColumns.length + 2} className="px-5 py-10 text-center text-ink-muted">
+                  {words || standing ? "No paper matches that." : "Nothing is due again in the next 30 days."}
+                </td></tr>
+              )}
+              {rows.map((line) => (
+                <tr key={`${line.customerId}/${line.paperId}`} className="hover:bg-slate-50">
                   <td className="py-2.5 pr-4 pl-5">
-                    <Link to={`/kyc/${line.customerId}`} className="font-semibold text-ink hover:text-primary-700 hover:underline">
+                    <Link to={`/kyc/${line.customerId}`} className="font-semibold whitespace-nowrap text-ink hover:text-primary-700 hover:underline">
                       {line.clientName}
                     </Link>
-                    <span className="block text-xs text-ink-muted">
+                    <span className="block text-xs whitespace-nowrap text-ink-muted">
                       {line.clientCode} · {line.clientType === "ENTITY" ? "Company or trust" : "Individual"}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5">{line.paper}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{HOW_OFTEN[line.frequency]}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{line.lastApproved ? formatDate(line.lastApproved) : "—"}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{line.dueOn ? formatDate(line.dueOn) : "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap", TONE[line.due])}>
-                      {dueStatus(line)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{line.rms.join(", ") || "—"}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap text-ink-soft">
-                    {line.reminded.length > 0 ? line.reminded.map((one) => formatDate(one)).join(", ") : "Not yet"}
-                  </td>
+                  {shownColumns.map((column) => (
+                    <td key={column.id} className={cn("px-4 py-2.5", column.nowrap && "whitespace-nowrap")}>{column.cell(line)}</td>
+                  ))}
+                  <td aria-hidden="true" />
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
-    </section>
+      </section>
+    </div>
+  );
+}
+
+function Tile({ label, count, hint }: { label: string; count?: number; hint: string }) {
+  return (
+    <div className="rounded-2xl border border-line bg-white px-5 py-4">
+      <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
+      <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
+      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
+    </div>
   );
 }

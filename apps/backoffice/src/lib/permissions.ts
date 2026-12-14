@@ -141,18 +141,6 @@ export function readsEveryAdvisors(user: StaffProfile) {
   return hasAnyAuthority(user, "SEND_PROPOSALS:VIEW", "SEND_PROPOSALS:CHANGE", "APPROVE_PROPOSALS:CHANGE");
 }
 
-/** Whoever writes the firm's money-laundering risk sheet: its lines, their weights and its bands. */
-export const WRITES_AML_MATRIX: Authority[] = ["MANAGE_AML_MATRIX:CHANGE"];
-
-/** Anyone who may look at the sheet. Whoever scores against it has to be able to read what they score on. */
-export const READS_AML_MATRIX: Authority[] = ["MANAGE_AML_MATRIX:VIEW", ...WRITES_AML_MATRIX];
-
-/** Whoever scores a client against it. */
-export const RATES_AML_RISK: Authority[] = ["RATE_AML_RISK:CHANGE", "RATE_AML_RISK:OWN_CLIENTS"];
-
-/** Anyone who may see where clients sit, whichever of the two jobs is theirs. */
-export const READS_AML_RISK: Authority[] = ["RATE_AML_RISK:VIEW", ...RATES_AML_RISK];
-
 /**
  * Whoever answers a proposal on a client's behalf.
  *

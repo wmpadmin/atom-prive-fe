@@ -1,10 +1,12 @@
 import type { Address } from "@atomprive/api-client/backoffice";
 import { cn, describedBy, Field, RequiredMark, TextArea, TextInput } from "@atomprive/ui";
-import { Fragment, type ReactNode } from "react";
-import { CountriesField, CountryField, DateField, TextField, type FieldFor, type FieldState } from "../../components/form-fields";
+import { Fragment, useEffect, type ReactNode } from "react";
+import { useAddressSuggestions } from "../../components/address-suggestions";
+import { CountriesField, CountryField, DateField, SuggestField, TextField, type FieldFor, type FieldState } from "../../components/form-fields";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import {
   activityLabels,
+  addressGiven,
   asksControllingPersons,
   capitalSourceLabels,
   classificationLabels,
@@ -500,6 +502,7 @@ export function TaxTable({ at, who, subject = who, rows, explanation, onRows, on
 }) {
   const set = (place: number, patch: Partial<TaxLine>) => onRows(rows.map((row, i) => (i === place ? { ...row, ...patch } : row)));
   const explain = rows.some((row) => !row.tin?.trim() && (row.reason === "B" || row.reason === "C"));
+  const picked = new Set(rows.filter((row) => !row.tin?.trim() && row.reason).map((row) => row.reason));
   const whole = field(`${at}taxResidences`);
   return (
     <Fields>
@@ -511,8 +514,12 @@ export function TaxTable({ at, who, subject = who, rows, explanation, onRows, on
         <p>If the {subject} is a resident for tax purposes in more than three countries, please use a separate sheet.</p>
         <p>If no TIN is available, please indicate Reason A, B or C as appropriate:</p>
       </div>
+      {/* A reason picked on any line reads in bold (13 Dec 2026, the user: "ifi i select a,b,c in tax reside then atlead
+          hightlight the def of a,b,c little bold krdo"). */}
       <div className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-ink-soft sm:col-span-2">
-        {(Object.keys(noTinReasonText) as NoTinReason[]).map((reason) => <p key={reason}>{noTinReasonText[reason].replaceAll("{who}", who)}</p>)}
+        {(Object.keys(noTinReasonText) as NoTinReason[]).map((reason) => (
+          <p key={reason} className={cn(picked.has(reason) && "font-bold text-ink")}>{noTinReasonText[reason].replaceAll("{who}", who)}</p>
+        ))}
       </div>
       <div className="space-y-3 sm:col-span-2">
         {rows.map((row, place) => {
@@ -521,7 +528,9 @@ export function TaxTable({ at, who, subject = who, rows, explanation, onRows, on
             <div key={place} className="grid gap-x-4 gap-y-3 rounded-xl border border-line px-4 py-3 sm:grid-cols-[2rem_1fr_1fr_16rem] sm:items-start">
               <p className="pt-8 font-semibold text-ink-muted max-sm:pt-0">{place + 1}</p>
               <CountryField id={`${line}country`} label="Country/Jurisdiction of tax residence" value={row.country} onChange={(country) => set(place, { country })} field={field} optional={place > 0} />
-              <TextField id={`${line}tin`} label="TIN" value={row.tin} onChange={(tin) => set(place, { tin, reason: tin.trim() ? null : row.reason })} field={field} optional={place > 0} />
+              {/* The TIN's star only while no reason is picked: with A, B or C it isn't needed (14 Dec 2026, the user: "if no
+                  tin is availble then only i can select na a,b or c but tin is still must to enter how come?"). */}
+              <TextField id={`${line}tin`} label="TIN" value={row.tin} onChange={(tin) => set(place, { tin, reason: tin.trim() ? null : row.reason })} field={field} optional={place > 0 || Boolean(row.reason)} />
               <RadioPills<NoTinReason> name={`${line}reason`} legend="If no TIN is available, please indicate Reason A, B or C" columns="grid-cols-3" value={row.tin?.trim() ? null : row.reason}
                 legendClassName="text-2xs tracking-wider text-ink-muted uppercase"
                 disabled={Boolean(row.tin?.trim())} onChange={(reason) => set(place, { reason })} choices={[{ value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }]} />
@@ -701,16 +710,33 @@ function setPerson(entity: FormEntity, onChange: EntityStepProps["onChange"], pl
 }
 
 /** An address as the self-certification asks it: two lines, the city or town, the province, the postal code and the country. */
+/**
+ * An address as the self-certification asks it. On screen the country comes first (13 Dec 2026, the user: "either it
+ * should come directly from the city they choose", then "Lookup + format check"): its states, then the state's towns,
+ * then the town's postal codes are offered, India and the US only for the codes, and a town with one code has it filled
+ * in. Everything can still be typed. The printed form keeps the paper's order.
+ */
 export function CertAddress({ at, value, onChange, field, optional }: { at: string; value: Address; onChange: (address: Address) => void; field: FieldFor; optional?: boolean }) {
   const set = (patch: Partial<Address>) => onChange({ ...value, ...patch });
+  const offered = useAddressSuggestions(value);
+  useEffect(() => {
+    if (offered.postalCodes.length === 1 && !value.postalCode?.trim()) set({ postalCode: offered.postalCodes[0]!.value });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offered.postalCodesAnswer]);
   return (
     <>
       <TextField id={`${at}line1`} label="Address Line 1" value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} />
       <TextField id={`${at}line2`} label="Address Line 2" value={value.line2} onChange={(line2) => set({ line2 })} field={field} optional />
-      <TextField id={`${at}city`} label="City/Town" value={value.city} onChange={(city) => set({ city })} field={field} optional={optional} />
-      <TextField id={`${at}state`} label="Province/State/County" value={value.state} onChange={(state) => set({ state })} field={field} optional={optional} />
-      <TextField id={`${at}postalCode`} label="Postal Code/ZIP Code" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
-      <CountryField id={`${at}country`} label="Country/Jurisdiction" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
+      {/* Another country starts the state, town and code again; a first one keeps what was typed before it. */}
+      <CountryField id={`${at}country`} label="Country/Jurisdiction" value={value.country} field={field} optional={optional}
+        onChange={(country) => set(!value.country || country === value.country ? { country } : { country, state: "", city: "", postalCode: "" })} />
+      <SuggestField id={`${at}state`} label="Province/State/County" value={value.state} onChange={(state) => set({ state })} field={field}
+        offered={offered.states} placeholder={value.country ? "Choose or type the state" : undefined} optional={optional} />
+      <SuggestField id={`${at}city`} label="City/Town" value={value.city} onChange={(city) => set({ city })} field={field}
+        offered={offered.cities} placeholder={value.state ? "Choose or type the town" : undefined} optional={optional} />
+      <SuggestField id={`${at}postalCode`} label="Postal Code/ZIP Code" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field}
+        offered={offered.postalCodes} optional={optional}
+        placeholder={offered.lookingUpPostalCodes ? "Looking up postal codes…" : offered.postalCodes.length > 0 ? "Choose or type the postal code" : undefined} />
     </>
   );
 }
@@ -738,7 +764,9 @@ function AnnexIdentification({ entity, onChange, field, place }: AnnexProps) {
       <Sub>D) Current Residence Address</Sub>
       <CertAddress at={`${at}residenceAddress.`} value={person.residenceAddress} onChange={(residenceAddress) => set({ residenceAddress })} field={field} />
       <Sub>E) Mailing Address (complete only if different from Section D)</Sub>
-      <CertAddress at={`${at}mailingAddress.`} value={person.mailingAddress} onChange={(mailingAddress) => set({ mailingAddress })} field={field} optional />
+      {/* Starred once any of it is given, the boxes the check then asks (13 Dec 2026, the user: "Yes, show the star"). */}
+      <CertAddress at={`${at}mailingAddress.`} value={person.mailingAddress} onChange={(mailingAddress) => set({ mailingAddress })} field={field}
+        optional={!(addressGiven(person.mailingAddress) || Boolean(person.mailingAddress.city?.trim()))} />
     </Fields>
   );
 }

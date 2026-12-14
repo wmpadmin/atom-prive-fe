@@ -54,6 +54,8 @@ export const personalQuestions: Question[] = [
     options: [
       { value: "MALE", text: "Male" },
       { value: "FEMALE", text: "Female" },
+      // 14 Dec 2026, the user: "give a option of other in gender".
+      { value: "OTHER", text: "Other" },
     ],
   },
   { id: "personal.dateOfBirth", label: "Date of Birth (DD/MM/YYYY)", kind: "date" },

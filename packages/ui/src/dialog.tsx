@@ -40,7 +40,7 @@ export function Dialog({ open, size = "md", tall, title, description, onClose, c
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
-      className={`m-auto flex max-h-[calc(100dvh-3rem)] w-full flex-col ${tall ? "h-[calc(100dvh-3rem)]" : ""} ${WIDTHS[size]} overflow-hidden rounded-2xl bg-white p-0 font-sans text-ink shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-[2px]`}
+      className={`m-auto open:flex max-h-[calc(100dvh-3rem)] w-full flex-col ${tall ? "h-[calc(100dvh-3rem)]" : ""} ${WIDTHS[size]} overflow-hidden rounded-2xl bg-white p-0 font-sans text-ink shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-[2px]`}
     >
       {open && (
         <>

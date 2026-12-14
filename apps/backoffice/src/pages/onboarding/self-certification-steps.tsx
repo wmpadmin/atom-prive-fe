@@ -1,5 +1,9 @@
+import { Button } from "@atomprive/ui";
+import { Copy } from "lucide-react";
+import type { ReactNode } from "react";
 import { CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
-import type { FormHolder, HolderDetails } from "./application";
+import type { Address } from "@atomprive/api-client/backoffice";
+import { addressGiven, type FormHolder, type HolderDetails } from "./application";
 import { CertAddress, TaxTable } from "./entity-steps";
 import { daysFromToday, Fields } from "./onboarding-steps";
 
@@ -18,15 +22,35 @@ interface HolderCertProps {
   holder: FormHolder;
   onChange: (patch: Partial<FormHolder>) => void;
   field: FieldFor;
+  /** The main holder, by name, on a joint holder's form: their addresses can be copied in one click (13 Dec 2026). */
+  main?: { name: string; holder: FormHolder };
 }
 
-/** A sub-heading as the paper sets its lettered parts off. */
-function Sub({ children }: { children: string }) {
-  return <p className="border-t border-line pt-4 text-xs font-semibold tracking-wider text-ink-muted uppercase sm:col-span-2">{children}</p>;
+/** A sub-heading as the paper sets its lettered parts off, with any buttons for it at the right. */
+function Sub({ children, actions }: { children: string; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 sm:col-span-2">
+      <p className="text-xs font-semibold tracking-wider text-ink-muted uppercase">{children}</p>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** Nothing written in any of an address's boxes. */
+function blank(address: Address) {
+  return ![address.line1, address.line2, address.city, address.state, address.postalCode, address.country].some((one) => one?.trim());
+}
+
+function CopyButton({ disabled, onClick, children }: { disabled?: boolean; onClick: () => void; children: string }) {
+  return (
+    <Button size="sm" variant="secondary" disabled={disabled} onClick={onClick}>
+      <Copy aria-hidden="true" />{children}
+    </Button>
+  );
 }
 
 /** Part 1, Identification of Account Holder. */
-function HolderCertIdentification({ index, holder, onChange, field }: HolderCertProps) {
+function HolderCertIdentification({ index, holder, onChange, field, main }: HolderCertProps) {
   const at = `holders[${index}].`;
   const details = holder.details;
   const setDetails = (patch: Partial<HolderDetails>) => onChange({ details: { ...details, ...patch } });
@@ -42,10 +66,33 @@ function HolderCertIdentification({ index, holder, onChange, field }: HolderCert
       <Sub>C) Place of Birth</Sub>
       <TextField id={`${at}details.placeOfBirth`} label="Town or City of Birth" value={details.placeOfBirth} onChange={(placeOfBirth) => setDetails({ placeOfBirth })} field={field} />
       <CountryField id={`${at}countryOfBirth`} label="Country/Jurisdiction of Birth" value={holder.countryOfBirth} onChange={(countryOfBirth) => onChange({ countryOfBirth })} field={field} />
-      <Sub>D) Current Residence Address</Sub>
+      {/* Copied in one click (13 Dec 2026, the user: "copy from perm add ya copy from mailing add aise hi joint holder me
+          ho skta hai k per add and mail add kya ph ka hi likh du"): one address into the other, and a joint holder's
+          both from the main holder's. What is copied can still be changed. */}
+      <Sub actions={<>
+        {main && (
+          <CopyButton disabled={blank(main.holder.residentialAddress) && blank(main.holder.mailingAddress)}
+            onClick={() => onChange({ residentialAddress: structuredClone(main.holder.residentialAddress),
+              mailingAddress: structuredClone(main.holder.mailingAddress) })}>
+            {`Copy ${main.name}'s addresses`}
+          </CopyButton>
+        )}
+        <CopyButton disabled={blank(holder.mailingAddress)}
+          onClick={() => onChange({ residentialAddress: structuredClone(holder.mailingAddress) })}>
+          Copy from mailing address
+        </CopyButton>
+      </>}>D) Current Residence Address</Sub>
       <CertAddress at={`${at}residentialAddress.`} value={holder.residentialAddress} onChange={(residentialAddress) => onChange({ residentialAddress })} field={field} />
-      <Sub>E) Mailing Address (complete only if different from Section D)</Sub>
-      <CertAddress at={`${at}mailingAddress.`} value={holder.mailingAddress} onChange={(mailingAddress) => onChange({ mailingAddress })} field={field} optional />
+      <Sub actions={(
+        <CopyButton disabled={blank(holder.residentialAddress)}
+          onClick={() => onChange({ mailingAddress: structuredClone(holder.residentialAddress) })}>
+          Copy from residence address
+        </CopyButton>
+      )}>E) Mailing Address (complete only if different from Section D)</Sub>
+      {/* Once any of it is given the form asks the rest, so the boxes are starred then (13 Dec 2026, the user: "Yes, show the
+          star"): City and Province/State here, Line 1, Postal Code and Country on Onboard details. */}
+      <CertAddress at={`${at}mailingAddress.`} value={holder.mailingAddress} onChange={(mailingAddress) => onChange({ mailingAddress })} field={field}
+        optional={!addressGiven(holder.mailingAddress)} />
     </Fields>
   );
 }
