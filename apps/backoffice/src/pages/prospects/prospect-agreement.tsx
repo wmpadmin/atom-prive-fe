@@ -9,7 +9,7 @@ import {
 import { SignaturePad } from "@atomprive/forms/signature-pad";
 import { Alert, Button, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, PenLine } from "lucide-react";
+import { Download, Lock, PenLine } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { LeaveAsk } from "../../components/save-or-discard";
@@ -85,6 +85,21 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
       setPicked(id);
     });
   };
+  // Opens only once Compliance have approved everything (15 Dec 2026, the user: "aggrement should only open if all the
+  // deatils/ flow is done everything is approved by comp"): till then, what is still with them.
+  const waiting = client ? [] : (view.waitingOnCompliance ?? []);
+  if (waiting.length > 0) {
+    return (
+      <section className="rounded-2xl border border-line bg-white px-5 py-4">
+        <h3 className="flex items-center gap-2 text-base font-bold">
+          <Lock aria-hidden="true" className="size-4 text-ink-muted" />Opens once Compliance have approved everything
+        </h3>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-soft">
+          {waiting.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      </section>
+    );
+  }
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {/* The firm's Word agreement (25 Nov 2026) in place of the typed template, a page at a time (10 Dec 2026); the open

@@ -6,14 +6,14 @@ import { riskResult, type PartResult } from "./risk-result";
 /**
  * The client's risk result in three cards above the questionnaire's steps (13 Dec 2026, mockup
  * 4 Mockups/Relationship Manager/risk-result-cards, approved): ability and tolerance with their score, a bar, and the
- * band once the part is answered (or how many answers are left), then the profile and the client's declaration.
+ * band once the part is answered (or how many answers are left), then the profile and the client's declaration; the
+ * profile's card first since 15 Dec 2026.
  */
 export function RiskResultCards({ profile }: { profile: FormRiskProfile }) {
   const result = riskResult(profile);
   return (
-    <div className="mt-3 grid gap-3 md:grid-cols-[1fr_1fr_1.25fr]">
-      <PartCard title="Your risk ability" part={result.ability} />
-      <PartCard title="Your risk tolerance" part={result.tolerance} />
+    // The profile first (15 Dec 2026, the user: "keep the risk profile box first").
+    <div className="mt-3 grid gap-3 md:grid-cols-[1.25fr_1fr_1fr]">
       <div className="rounded-xl border border-line bg-slate-50 px-4 py-3">
         <p className="text-2xs font-bold tracking-wider text-ink-muted uppercase">Risk profile and client declaration</p>
         <p className={cn("mt-2 text-2xl font-bold", !result.profile && "text-ink-muted")}>{result.profile ?? "—"}</p>
@@ -24,6 +24,8 @@ export function RiskResultCards({ profile }: { profile: FormRiskProfile }) {
             : <Chip tone="amber">No{result.preferred ? ` · prefers ${result.preferred}` : ""}</Chip>}
         </p>
       </div>
+      <PartCard title="Your risk ability" part={result.ability} />
+      <PartCard title="Your risk tolerance" part={result.tolerance} />
     </div>
   );
 }
