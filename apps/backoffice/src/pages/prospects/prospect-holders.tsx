@@ -8,14 +8,16 @@ import {
   makeProspectHolderMain,
   removeProspectHolder,
   useCheckProspectHolderSamePerson,
+  useGetOnboardingCase,
   useListProspectHolders,
+  type CaseDetail,
   type HolderRow,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Button, DateInput, Dialog, Field, SelectInput, TextInput } from "@atomprive/ui";
 import { formatDate } from "../../lib/labels";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { mobileNumberMessage } from "../../lib/mobile-numbers";
 import { useRelationshipTypes } from "../../lib/relationship-types";
@@ -33,8 +35,10 @@ import { FamilyStructure } from "../clients/family-group-view";
  * <p>Operations make a joint holder the main holder (13 Dec 2026, the user: "at pc level i can change who will be ph and
  * who will be jh - only op can do this"), until the agreement is sent to the Admin; the prospect takes their name.
  */
-export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, mainDateOfBirth = null, mainPassport = null, mayChange, mayMakeMain = false, onAdded }: {
+export function ProspectHolders({ prospectId, onboardingCaseId = null, mainName, mainEmail, mainPhone, mainDateOfBirth = null, mainPassport = null, mayChange, mayMakeMain = false, onAdded }: {
   prospectId: string;
+  /** Their onboarding details, once saved: the main holder's spouse name comes from them (15 Dec 2026). */
+  onboardingCaseId?: string | null;
   mainName: string;
   mainEmail: string | null;
   mainPhone: string | null;
@@ -48,11 +52,19 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
   onAdded?: (name: string) => void;
 }) {
   const holders = useListProspectHolders<HolderRow[], ApiError>(prospectId);
+  // The main holder's marital status and spouse in Onboard details, for a holder added as their spouse (15 Dec 2026).
+  const onboarding = useGetOnboardingCase<CaseDetail, ApiError>(onboardingCaseId ?? "",
+    { query: { enabled: Boolean(onboardingCaseId) && mayChange } });
+  const mainDetails = onboarding.data?.application.holders?.[0]?.details;
+  const married = mainDetails?.maritalStatus === "MARRIED";
   const queryClient = useQueryClient();
   const { labelFor } = useRelationshipTypes();
   const [editing, setEditing] = useState<HolderRow | "new" | null>(null);
   const [makingMain, setMakingMain] = useState<HolderRow | null>(null);
   const rows = holders.data ?? [];
+  const mainSpouse: Spouse = rows.some((one) => one.relationship === SPOUSE && one !== editing)
+    ? { name: null, offered: true }
+    : { name: married ? (mainDetails?.spouseName?.trim() || null) : null, offered: !mainDetails?.maritalStatus || married };
   const refresh = (next: HolderRow[]) => {
     queryClient.setQueryData(getListProspectHoldersQueryKey(prospectId), next);
     // A holder named after approval sends the profile back to the desk (10 Dec 2026): the stage, Documents and Wealth
@@ -71,15 +83,25 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
       <FamilyStructure
         title="Account structure"
         tree={
+          // The primary holder on top and every joint holder hanging from them, as each one's relationship is to the
+          // primary holder (15 Dec 2026, the user: "the sibling is of ph(test not the spuse one)", and chose "A: primary
+          // on top"); a swap of the primary holder redraws it from the new one.
           <div className="overflow-x-auto py-4">
-            <div className="mx-auto flex w-max items-center">
+            <div className="mx-auto flex w-max flex-col items-center">
               <HolderCard name={mainName} badge="Primary holder" />
-              {rows.map((one) => (
-                <Fragment key={one.id}>
-                  <JointLine label={one.relationship ? labelFor(one.relationship).toLowerCase() : "joint holder"} />
-                  <HolderCard name={one.fullName} badge="Joint holder" />
-                </Fragment>
-              ))}
+              {rows.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="h-6 w-0.5 bg-primary-600/40" />
+                  <div className="flex">
+                    {rows.map((one, at) => (
+                      <JointBranch key={one.id} first={at === 0} last={at === rows.length - 1}
+                        label={one.relationship ? labelFor(one.relationship).toLowerCase() : "joint holder"}>
+                        <HolderCard name={one.fullName} badge="Joint holder" />
+                      </JointBranch>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         }
@@ -152,6 +174,7 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
 
       {makingMain && (
         <MakeMainDialog prospectId={prospectId} holder={makingMain} mainName={mainName}
+          others={rows.filter((one) => one.id !== makingMain.id)}
           onClose={() => setMakingMain(null)}
           onSaved={(next) => {
             refresh(next);
@@ -161,6 +184,7 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
       )}
       {editing && (
         <HolderDialog prospectId={prospectId} editing={editing === "new" ? null : editing}
+          spouse={mainSpouse}
           onClose={() => setEditing(null)} onSaved={(next) => {
             const added = editing === "new" ? next.find((one) => !rows.some((was) => was.id === one.id)) : undefined;
             refresh(next);
@@ -175,23 +199,34 @@ export function ProspectHolders({ prospectId, mainName, mainEmail, mainPhone, ma
 /** What the main holder is to the one made main, read back from what that one was to them: a child's parent, and so on. */
 const REVERSED: Record<string, string> = { CHILD: "PARENT", PARENT: "CHILD" };
 
-/** Makes a joint holder the main holder (13 Dec 2026, mockup approved): the two swap, the old main related as chosen. */
-function MakeMainDialog({ prospectId, holder, mainName, onClose, onSaved }: {
+/**
+ * Makes a joint holder the main holder (13 Dec 2026, mockup approved): the two swap, the old main related as chosen.
+ * Every other joint holder is asked for too, as each relationship is to the main holder (15 Dec 2026, the user: "if
+ * change the PH it should chnage the chart accordxinly", and chose "Ask each in the swap pop-up"); they start at Not
+ * said, as nothing tells what they are to the new one.
+ */
+function MakeMainDialog({ prospectId, holder, mainName, others, onClose, onSaved }: {
   prospectId: string;
   holder: HolderRow;
   mainName: string;
+  others: HolderRow[];
   onClose: () => void;
   onSaved: (next: HolderRow[]) => void;
 }) {
   const { inUse } = useRelationshipTypes();
   const [relationship, setRelationship] = useState(holder.relationship ? (REVERSED[holder.relationship] ?? holder.relationship) : "");
+  const [theirs, setTheirs] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // One spouse among them: Spouse is offered only where nobody else has it.
+  const spouseAt = relationship === SPOUSE ? "main" : Object.entries(theirs).find(([, code]) => code === SPOUSE)?.[0];
+  const choices = (at: string) => inUse.filter((one) => one.code !== SPOUSE || spouseAt === undefined || spouseAt === at);
   async function save() {
     setError(undefined);
     setSaving(true);
     try {
-      onSaved(await makeProspectHolderMain(prospectId, holder.id, { relationship: relationship || null }));
+      const given = Object.fromEntries(Object.entries(theirs).filter(([, code]) => code !== ""));
+      onSaved(await makeProspectHolderMain(prospectId, holder.id, { relationship: relationship || null, others: given }));
     } catch (caught) {
       const said = toFormErrors(caught);
       setError(said.form ?? Object.values(said.fields)[0] ?? "Couldn't swap them. Try again.");
@@ -217,9 +252,18 @@ function MakeMainDialog({ prospectId, holder, mainName, onClose, onSaved }: {
         <Field id="make-main-relationship" label={`${mainName} is ${holder.fullName}'s`}>
           <SelectInput id="make-main-relationship" value={relationship} onChange={(event) => setRelationship(event.target.value)}>
             <option value="">Not said</option>
-            {inUse.map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
+            {choices("main").map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
           </SelectInput>
         </Field>
+        {others.map((one) => (
+          <Field key={one.id} id={`make-main-other-${one.id}`} label={`${one.fullName} is ${holder.fullName}'s`}>
+            <SelectInput id={`make-main-other-${one.id}`} value={theirs[one.id] ?? ""}
+              onChange={(event) => setTheirs((was) => ({ ...was, [one.id]: event.target.value }))}>
+              <option value="">Not said</option>
+              {choices(one.id).map((type) => <option key={type.code} value={type.code}>{type.name}</option>)}
+            </SelectInput>
+          </Field>
+        ))}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button disabled={saving} onClick={() => void save()}>Make main holder</Button>
@@ -261,9 +305,26 @@ function HolderRowLine({ name, note, relationship, email, phone, dateOfBirth, pa
   );
 }
 
-function HolderDialog({ prospectId, editing, onClose, onSaved }: {
+/** The relationship code for the main holder's husband or wife. */
+const SPOUSE = "SPOUSE";
+
+/**
+ * The main holder's spouse as Onboard details has them (15 Dec 2026, the user: "if i select spouse the name comes auto
+ * and it should not give me rifht to change put the valdiation"; of a main holder not married: "the spouse should go
+ * from dropdown"). The server holds the same rule.
+ */
+type Spouse = {
+  /** Married with a spouse name saved: the only name a holder added as the spouse may have. */
+  name: string | null;
+  /** False once Onboard details says single, divorced or widowed. */
+  offered: boolean;
+};
+
+function HolderDialog({ prospectId, editing, spouse, onClose, onSaved }: {
   prospectId: string;
   editing: HolderRow | null;
+  /** Null name and Spouse offered when nothing is saved yet or a spouse is already a holder. */
+  spouse: Spouse;
   onClose: () => void;
   onSaved: (next: HolderRow[]) => void;
 }) {
@@ -286,6 +347,10 @@ function HolderDialog({ prospectId, editing, onClose, onSaved }: {
   const today = new Date();
   // A mobile number for its country, as Onboard details' Telephone takes it (14 Dec 2026, the user: "Holder form checks mobile").
   const phoneProblem = () => (phone ? mobileNumberMessage(phone) : undefined);
+  // Spouse picked: Full name is the spouse Onboard details names, and can't be changed; picked away again, what was
+  // typed comes back.
+  const lockedName = relationship === SPOUSE ? spouse.name : null;
+  const name = lockedName ?? fullName;
   async function save() {
     if (taken) return;
     const badPhone = phoneProblem();
@@ -294,7 +359,7 @@ function HolderDialog({ prospectId, editing, onClose, onSaved }: {
       return;
     }
     setErrors({});
-    const body = { fullName, relationship: relationship || null, email: email || null, phone: phone || null,
+    const body = { fullName: name, relationship: relationship || null, email: email || null, phone: phone || null,
       dateOfBirth: dateOfBirth || null, passportNumber: passport.trim() || null };
     try {
       onSaved(editing ? await changeProspectHolder(prospectId, editing.id, body) : await addProspectHolder(prospectId, body));
@@ -304,33 +369,34 @@ function HolderDialog({ prospectId, editing, onClose, onSaved }: {
     }
   }
   return (
-    <Dialog open onClose={onClose} title={editing ? "Change the holder" : "Add a joint holder"}>
+    // A little wider than the usual form, so the phone number has room beside its country code (15 Dec 2026, the user:
+    // "can you make this box little big").
+    <Dialog open size="md-wide" onClose={onClose} title={editing ? "Change the holder" : "Add a joint holder"}>
       <div className="space-y-4">
         {errors.form && <Alert tone="danger">{errors.form}</Alert>}
         <Field id="holder-name" label="Full name" required error={errors.fullName}>
-          <TextInput id="holder-name" value={fullName} maxLength={200} onChange={(event) => setFullName(event.target.value)} />
+          <TextInput id="holder-name" value={name} maxLength={200} disabled={lockedName !== null}
+            onChange={(event) => setFullName(event.target.value)} />
         </Field>
         <Field id="holder-relationship" label="Relationship to the main holder">
           <SelectInput id="holder-relationship" value={relationship} onChange={(event) => setRelationship(event.target.value)}>
             <option value="">Not said</option>
-            {inUse.map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
+            {inUse.filter((one) => one.code !== SPOUSE || spouse.offered || editing?.relationship === SPOUSE)
+              .map((one) => <option key={one.code} value={one.code}>{one.name}</option>)}
           </SelectInput>
         </Field>
-        {/* A way to reach them is required (24 Nov 2026): either one, so both carry the mark and the line says so. */}
-        <div className="space-y-1.5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="holder-email" label="Email" required error={errors.email}>
-              <TextInput id="holder-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-            </Field>
-            <Field id="holder-phone" label="Phone" required error={errors.phone}>
-              <MobileNumberInput id="holder-phone" value={phone} onChange={setPhone}
-                onBlur={() => setErrors(({ phone: _was, ...rest }) => {
-                  const badPhone = phoneProblem();
-                  return badPhone ? { ...rest, phone: badPhone } : rest;
-                })} />
-            </Field>
-          </div>
-          <p className="text-xs text-ink-muted">An email or a phone number: one of the two is enough.</p>
+        {/* Email and phone, both required (15 Dec 2026, the user: "both are must"; was either one since 24 Nov 2026). */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="holder-email" label="Email" required error={errors.email}>
+            <TextInput id="holder-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          </Field>
+          <Field id="holder-phone" label="Phone" required error={errors.phone}>
+            <MobileNumberInput id="holder-phone" value={phone} onChange={setPhone}
+              onBlur={() => setErrors(({ phone: _was, ...rest }) => {
+                const badPhone = phoneProblem();
+                return badPhone ? { ...rest, phone: badPhone } : rest;
+              })} />
+          </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Needed of every holder, one named before they were asked too (11 and 12 Dec 2026). */}
@@ -340,7 +406,7 @@ function HolderDialog({ prospectId, editing, onClose, onSaved }: {
               aria-invalid={Boolean(taken || errors.dateOfBirth)} onChange={setDateOfBirth} />
           </Field>
           <Field id="holder-passport" label="Passport number" required error={errors.passportNumber}>
-            <TextInput id="holder-passport" value={passport} maxLength={40} aria-invalid={Boolean(taken) || undefined}
+            <TextInput id="holder-passport" capitals value={passport} maxLength={40} aria-invalid={Boolean(taken) || undefined}
               onChange={(event) => setPassport(event.target.value)} />
           </Field>
         </div>
@@ -370,18 +436,21 @@ function HolderCard({ name, badge }: { name: string; badge: string }) {
 }
 
 /**
- * The line between two holders, named for what joins them: their relationship to the main holder, such as "sibling",
- * as the client file's family tree names its lines (12 Dec 2026, the user chose "On the line"); "joint holder" when none
- * was picked. As wide as the word needs, so a long one never runs into the cards.
+ * A joint holder under the primary holder: the bar the joint holders hang from, then their own line down, named for
+ * their relationship to the primary holder, such as "sibling" (12 Dec 2026, the user chose "On the line"); "joint
+ * holder" when none was picked. The bar runs from the first holder's line to the last one's.
  */
-function JointLine({ label }: { label: string }) {
+function JointBranch({ first, last, label, children }: { first: boolean; last: boolean; label: string; children: ReactNode }) {
   return (
-    <span aria-hidden="true" className="flex min-w-20 shrink-0 items-center self-center">
-      <span className="h-0.5 min-w-3 flex-1 bg-primary-400" />
+    <div className="relative flex flex-col items-center px-5">
+      {!first && <span aria-hidden="true" className="absolute top-0 left-0 h-0.5 w-1/2 bg-primary-600/40" />}
+      {!last && <span aria-hidden="true" className="absolute top-0 right-0 h-0.5 w-1/2 bg-primary-600/40" />}
+      <span aria-hidden="true" className="h-5 w-0.5 bg-primary-600/40" />
       <span className="rounded-full border border-line bg-white px-2 py-0.5 text-2xs font-semibold whitespace-nowrap text-ink-muted">
         {label}
       </span>
-      <span className="h-0.5 min-w-3 flex-1 bg-primary-400" />
-    </span>
+      <span aria-hidden="true" className="h-5 w-0.5 bg-primary-600/40" />
+      {children}
+    </div>
   );
 }

@@ -100,6 +100,17 @@
   }
 }
 
+/*
+ * The date in the browser's own date and time boxes, centred top to bottom as a text box's words are (15 Dec 2026, the
+ * user: "it should be centre align"). Safari drew it against the top of the box; Chrome already centred it and is
+ * unchanged.
+ */
+::-webkit-datetime-edit {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 /* The date picker's calendar (react-day-picker), in the platform's colours and sized in rem so it scales with the page. */
 .rdp-root {
   --rdp-accent-color: var(--color-primary-600);

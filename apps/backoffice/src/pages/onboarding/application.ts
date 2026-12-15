@@ -729,7 +729,7 @@ export function works(details: HolderDetails) {
 
 /** A holder with every section present, so the form never has to check for missing parts. */
 export interface FormHolder extends AccountHolder {
-  employer: Employer;
+  employer: Employer & { otherCountries: string[] };
   business: Business & { countriesOfBusiness: string[] };
   residentialAddress: Address;
   mailingAddress: Address;
@@ -780,7 +780,7 @@ export function emptyHolder(): FormHolder {
     otherNationalityCountry: null,
     occupation: null,
     occupationOther: null,
-    employer: { companyName: null, country: null, position: null },
+    employer: { companyName: null, country: null, position: null, otherCountries: [] },
     business: { companyName: null, country: null, entityType: null, natureOfBusiness: null, countriesOfBusiness: [] },
     phone: null,
     email: null,
@@ -837,7 +837,7 @@ export function toForm(saved: OnboardingApplication): FormApplication {
     return {
       ...empty,
       ...holder,
-      employer: { ...empty.employer, ...holder.employer },
+      employer: { ...empty.employer, ...holder.employer, otherCountries: holder.employer?.otherCountries ?? [] },
       business: { ...empty.business, ...holder.business, countriesOfBusiness: holder.business?.countriesOfBusiness ?? [] },
       residentialAddress: { ...emptyAddress(), ...holder.residentialAddress },
       mailingAddress: { ...emptyAddress(), ...holder.mailingAddress },
@@ -1213,6 +1213,9 @@ export function reviewApplication(application: FormApplication, managers: StaffM
         required(details.sector, `${at}details.sector`, "Enter the sector or industry.");
         required(holder.employer.companyName, `${at}employer.companyName`, "Enter the name of their employer.");
         country(holder.employer.country, `${at}employer.country`, "Choose the country of business.");
+        if (holder.employer.otherCountries.some((code) => !countryCodes.has(code))) {
+          problem(`${at}employer.country`, "Choose each country of business.");
+        }
       }
     });
     // Schedule 2's second page (24 Nov 2026), as the server reads it: a box, or "Other" written in, for each.

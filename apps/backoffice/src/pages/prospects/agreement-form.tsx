@@ -1,10 +1,10 @@
 import { RequiredMark, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { Building2, FileText, GraduationCap, Mail, PenLine, Plus, ShieldAlert, Users, Wallet, type LucideIcon } from "lucide-react";
-import { CountrySelect } from "../../components/country-select";
+import { CountriesPicker, CountrySelect } from "../../components/country-select";
 import { countryName } from "../../lib/countries";
 import type { AgreementValues } from "./agreement-docx";
-import { COUNTRY_BOXES } from "./agreement-fill";
-import { asCountry } from "./agreement-to-onboarding";
+import { COUNTRIES_BOXES, COUNTRY_BOXES } from "./agreement-fill";
+import { asCountries, asCountry } from "./agreement-to-onboarding";
 import { numberMark, openList, type FormItem, type Opened } from "./agreement-form-read";
 
 /**
@@ -29,6 +29,17 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
     // A country box (13 Dec 2026, "country bhi dropdown do"): picked from the country list and kept by its name. What was
     // typed before that the list cannot read ("Dubai") stays a typed box, so it is never hidden.
     const held = text(key);
+    // A box of several countries (15 Dec 2026, Country of business): picked one after another and kept by their names
+    // with commas between. What was typed that the list cannot read stays a typed box, as for one country.
+    const several = COUNTRIES_BOXES.has(key) ? (held.trim() === "" ? [] : asCountries(held)) : null;
+    if (several) {
+      return (
+        <div className={className} onFocusCapture={() => onFocus(key)}>
+          <CountriesPicker id={`agreement-${key}`} aria-label={said} value={several} disabled={!editable}
+            onChange={(codes) => onChange(key, codes.map(countryName).join(", "))} />
+        </div>
+      );
+    }
     const code = held.trim() === "" ? null : asCountry(held);
     if (COUNTRY_BOXES.has(key) && (held.trim() === "" || code)) {
       return (

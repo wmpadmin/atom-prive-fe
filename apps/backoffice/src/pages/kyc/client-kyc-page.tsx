@@ -278,7 +278,7 @@ export function ClientKycPage() {
             )}
             {keepsTheChecklist && onComplianceDesk && stage && stage !== "ONBOARDED" && stage !== "REJECTED" && (
               <Button variant="secondary" onClick={() => setAsking(true)}>
-                <CalendarClock aria-hidden="true" />Ask for a paper by a date
+                <CalendarClock aria-hidden="true" />Ask for a document by a date
               </Button>
             )}
             {/* Reading a client's papers and adding to them are different permissions: Operations read

@@ -107,7 +107,35 @@ describe("the agreement's country boxes (13 Dec 2026)", () => {
     expect(COUNTRY_BOXES.has("t22")).toBe(true);
     expect(COUNTRY_BOXES.has("t2")).toBe(false);
     expect(COUNTRY_BOXES.has("t145")).toBe(true);
-    expect(COUNTRY_BOXES.size).toBe(35);
+    // Country of business (t165) takes several countries since 15 Dec 2026, so it is no longer a one-country box.
+    expect(COUNTRY_BOXES.has("t165")).toBe(false);
+    expect(COUNTRY_BOXES.size).toBe(34);
+  });
+});
+
+describe("several countries of business (15 Dec 2026)", () => {
+  it("writes them in one box, in the order picked, and reads them back", async () => {
+    const { COUNTRIES_BOXES } = await import("./agreement-fill");
+    const { asCountries } = await import("./agreement-to-onboarding");
+    const { copiesFor } = await import("./agreement-copies");
+    expect([...COUNTRIES_BOXES]).toEqual(["t165"]);
+
+    const application = newApplication();
+    const holder = application.holders[0]!;
+    holder.details.employmentStatus = "EMPLOYED";
+    holder.employer = { ...holder.employer, country: "AE", otherCountries: ["IN", "GB"] };
+    expect(fillFromOnboarding(application, {}, false).t165).toBe("United Arab Emirates, India, United Kingdom");
+
+    expect(asCountries("United Arab Emirates, India; uk")).toEqual(["AE", "IN", "GB"]);
+    expect(asCountries("India, Narnia")).toBeNull();
+    const { application: copied, unread } = copyIntoOnboarding(newApplication(), { t165: "Singapore, India" }, AGREEMENT_COPIES.INDIVIDUAL);
+    expect(unread).toEqual([]);
+    expect(copied.holders[0]!.employer).toMatchObject({ country: "SG", otherCountries: ["IN"] });
+
+    // A joint holder's agreement points both halves at their own place on the onboarding details.
+    expect(copiesFor(false, 2).find((copy) => copy.key === "t165")).toMatchObject({
+      to: "holders[2].employer.country", more: "holders[2].employer.otherCountries",
+    });
   });
 });
 

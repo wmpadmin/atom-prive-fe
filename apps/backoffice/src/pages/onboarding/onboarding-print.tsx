@@ -614,7 +614,8 @@ function ClientDetails({ holder, index, first, owner }: { holder: FormHolder; in
           <Row label="Job title / Function" right><V>{working ? holder.employer.position : ""}</V></Row>
           <Row label="Sector / Industry" right><V>{working ? details.sector : ""}</V></Row>
           <Row label="Name of employer" right><V>{working ? holder.employer.companyName : ""}</V></Row>
-          <Row label="Country of business" right><V>{working ? country(holder.employer.country) : ""}</V></Row>
+          {/* Several since 15 Dec 2026: one line, in the order they were picked. */}
+          <Row label="Country of business" right><V>{working ? [holder.employer.country, ...holder.employer.otherCountries].map(country).filter(Boolean).join(", ") : ""}</V></Row>
         </tbody>
       </table>
 

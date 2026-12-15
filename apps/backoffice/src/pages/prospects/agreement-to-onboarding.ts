@@ -21,6 +21,11 @@ export type Copy =
   /** One of several lines that make up one field (a shareholder's controllers, one name a line): joined in order. */
   | { key: string; word: string; to: string; as: "line" }
   | { key: string; word: string; to: string; as: "label"; labels: string }
+  /**
+   * Several countries in one box, by name, one after another with commas (15 Dec 2026, several countries of business):
+   * the first goes to `to`, the rest to the list at `more`.
+   */
+  | { key: string; word: string; to: string; as: "countries"; more: string }
   | { key: string; word: string; to: string; as: "pick"; value: string | boolean }
   | { key: string; word: string; to: string; as: "add"; value: string };
 
@@ -118,6 +123,12 @@ export function asCountry(text: string): string | null {
   return found?.code ?? null;
 }
 
+/** Countries written one after another, by name or code, with commas (or a new line) between: their codes, once each. */
+export function asCountries(text: string): string[] | null {
+  const codes = text.split(/[,;\n]/).map((part) => part.trim()).filter((part) => part !== "").map(asCountry);
+  return codes.every((code) => code !== null) ? [...new Set(codes as string[])] : null;
+}
+
 const plain = (text: string) => text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
 /**
@@ -163,6 +174,16 @@ export function copyIntoOnboarding(application: FormApplication, values: Agreeme
       continue;
     }
     if (typeof value !== "string" || value.trim() === "") continue;
+    if (copy.as === "countries") {
+      const codes = asCountries(value);
+      if (codes === null) {
+        unread.push(copy.word);
+        continue;
+      }
+      written.add(copy.to);
+      if (setAt(draft, copy.to, codes[0] ?? null) && setAt(draft, copy.more, codes.slice(1))) copied += 1;
+      continue;
+    }
     if (copy.as === "line") {
       const held = getAt(draft, copy.to);
       const joined = begun.has(copy.to) && typeof held === "string" && held !== "" ? `${held}\n${value.trim()}` : value.trim();

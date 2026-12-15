@@ -216,7 +216,7 @@ function Checklist({ view, onChanged }: { view: ChecklistView; onChanged: () => 
             </p>
           </div>
           <Button onClick={() => setManaging(true)}>
-            Add a paper
+            Add a document
           </Button>
         </div>
 
@@ -238,7 +238,7 @@ function Checklist({ view, onChanged }: { view: ChecklistView; onChanged: () => 
               >
                 {/* The name and whether it is still in use. Nothing about who named it: the list is read
                     to see what the firm asks for, and a tag on half the rows says nothing about that. The
-                    "Add a paper" box says which are the firm's own, where it matters. */}
+                    "Add a document" box says which are the firm's own, where it matters. */}
                 <span className="flex min-w-0 items-center gap-3 py-2">
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600">
                     {createElement(PAPER_ICON[paper.kind ?? ""] ?? FileText, { "aria-hidden": true, className: "size-4" })}
@@ -427,10 +427,10 @@ function PapersTheFirmKnowsOf({ open, paper: editing, was, onClose, onChanged }:
   return (
     <Dialog
       open={open}
-      title={editing ? `Edit “${editing.name}”` : "Add a paper"}
+      title={editing ? `Edit “${editing.name}”` : "Add a document"}
       description={editing
         ? "Change which clients are asked for it. Clients no longer covered stop being asked; nothing already on a file moves."
-        : "Names a paper the firm asks for, so it can go on the checklist before anybody has sent one."}
+        : "Names a document the firm asks for, so it can go on the checklist before anybody has sent one."}
       onClose={() => {
         clear();
         onClose();

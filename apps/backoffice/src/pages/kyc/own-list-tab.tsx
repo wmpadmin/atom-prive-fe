@@ -209,6 +209,20 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
     setAdded((before) => before.map((one) => (one === paper ? { ...one, ticked: on } : one)));
   }
 
+  /** A whole section ticked or unticked at once (15 Dec 2026, the user: "give option to deselect cat whole"). */
+  function flipGroup(group: Group, on: boolean) {
+    setTicked((before) => {
+      const next = new Set(before);
+      group.rows.forEach((row) => {
+        if (row.kind !== "firm") return;
+        if (on) next.add(row.paper.paperId); else next.delete(row.paper.paperId);
+      });
+      return next;
+    });
+    const theirs = new Set(group.rows.flatMap((row) => (row.kind === "added" ? [row.paper] : [])));
+    setAdded((before) => before.map((one) => (theirs.has(one) ? { ...one, ticked: on } : one)));
+  }
+
   function openAdd() {
     setWhere(groups.find((group) => group.choosable)?.key ?? `id:${firstId}`);
     setNewSection("");
@@ -239,7 +253,7 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
       place = where.startsWith("own:") ? { ownSection: where.slice(4) } : { section: where.slice(3) };
     }
     if (!name) {
-      setNameProblem("Write the paper's name.");
+      setNameProblem("Write the document's name.");
       return;
     }
     const there = groups.find((group) => group.key !== "rest" && group.rows.some((row) =>
@@ -319,13 +333,21 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
       {problem && <div className="px-5 pt-3"><Alert tone="danger">{problem}</Alert></div>}
 
       <div className="overflow-hidden rounded-b-2xl">
-        {groups.map((group, at) => (
+        {groups.map((group, at) => {
+          const on = group.rows.filter((row) => (row.kind === "firm" ? ticked.has(row.paper.paperId) : row.paper.ticked)).length;
+          return (
           <div key={group.key}>
             <div className={cn("flex items-center justify-between bg-slate-50 px-5 py-2.5", at > 0 && "border-t border-line")}>
-              <h3 className="text-sm font-bold text-ink-soft">{group.title}</h3>
+              {/* The section's own box ticks or unticks every paper in it; half-filled while only some are ticked. */}
+              <label className="flex cursor-pointer items-center gap-3">
+                <input type="checkbox" checked={on === group.rows.length} aria-label={`Every paper in ${group.title}`}
+                  ref={(box) => { if (box) box.indeterminate = on > 0 && on < group.rows.length; }}
+                  onChange={() => flipGroup(group, on < group.rows.length)}
+                  className="size-4 shrink-0 accent-primary-600" />
+                <h3 className="text-sm font-bold text-ink-soft">{group.title}</h3>
+              </label>
               <span className="text-xs font-semibold text-ink-muted">
-                {group.rows.filter((row) => (row.kind === "firm" ? ticked.has(row.paper.paperId) : row.paper.ticked)).length}
-                {" "}of {group.rows.length} ticked
+                {on}{" "}of {group.rows.length} ticked
               </span>
             </div>
             <ul>
@@ -366,10 +388,11 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
               })}
             </ul>
           </div>
-        ))}
+          );
+        })}
       </div>
 
-      <Dialog open={naming} title={`Add a paper for ${person.name}`} onClose={() => setNaming(false)}>
+      <Dialog open={naming} title={`Add a document for ${person.name}`} onClose={() => setNaming(false)}>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); addToList(); }}>
           <Field id="own-list-section" label="Section" required>
             <SelectInput id="own-list-section" value={where}
@@ -386,7 +409,7 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
                 onChange={(event) => { setNewSection(event.target.value); setSectionProblem(undefined); }} />
             </Field>
           )}
-          <Field id="own-list-new-paper" label="Name of the paper" required error={nameProblem}>
+          <Field id="own-list-new-paper" label="Name of the document" required error={nameProblem}>
             <TextInput id="own-list-new-paper" value={typed} maxLength={120} autoFocus={where !== NEW_SECTION}
               onChange={(event) => { setTyped(event.target.value); setNameProblem(undefined); }} />
           </Field>

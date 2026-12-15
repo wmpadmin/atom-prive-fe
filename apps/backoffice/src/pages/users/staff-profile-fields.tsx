@@ -198,10 +198,10 @@ export function StaffProfileFields({
           </Field>
         )}
         <Field id="nationalId" label="PAN ID / EID" required error={fields.nationalId}>
-          <TextInput {...describedBy("nationalId", fields.nationalId)} name="nationalId" autoComplete="off" defaultValue={user?.nationalId ?? ""} className="uppercase" required />
+          <TextInput {...describedBy("nationalId", fields.nationalId)} name="nationalId" autoComplete="off" defaultValue={user?.nationalId ?? ""} capitals required />
         </Field>
         <Field id="passportNumber" label="Passport number" required error={fields.passportNumber}>
-          <TextInput {...describedBy("passportNumber", fields.passportNumber)} name="passportNumber" autoComplete="off" defaultValue={user?.passportNumber ?? ""} className="uppercase" required />
+          <TextInput {...describedBy("passportNumber", fields.passportNumber)} name="passportNumber" autoComplete="off" defaultValue={user?.passportNumber ?? ""} capitals required />
         </Field>
       </Section>
     </>
