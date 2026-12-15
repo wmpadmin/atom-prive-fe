@@ -134,7 +134,7 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   // A paper beyond the list for Compliance (13 Dec 2026, the user: "give option to rm and op to add any mis doc if they
   // want comp to review"): the relationship manager and Operations, while this holder's papers take files.
   const addPaperButton = editable && holder && (role === "ADVISOR" || role === "OPERATIONS") && (
-    <Button size="sm" variant="secondary" onClick={() => setAddingPaper(true)}><Plus aria-hidden="true" />Add a paper</Button>
+    <Button size="sm" variant="secondary" onClick={() => setAddingPaper(true)}><Plus aria-hidden="true" />Add a document</Button>
   );
   // One more paper by a date (13 Dec 2026, the user: "comp can also ask any additon doc with btheir deadline"): Compliance,
   // at any stage until they are a client.

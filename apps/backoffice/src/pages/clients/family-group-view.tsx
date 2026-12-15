@@ -249,6 +249,11 @@ const CARD_GAP = 80;
 /** Room added between account holders, so the dotted line shows either side of its label (13 Dec 2026). */
 const HOLDER_GAP = 80;
 const ROW_GAP = 96;
+/** How high the arch to a joint holder further along the row rises, and how much higher each next one does (15 Dec 2026). */
+const ARCH = 64;
+const ARCH_STEP = 20;
+/** How far from a card's centre its arch starts, clear of a sibling's bracket. */
+const ARCH_INSET = 36;
 const BRACKET = 22;
 
 type Placed = { member: FamilyMember; x: number; generation: number };
@@ -292,13 +297,16 @@ function layout(roots: Branch[], labelFor: (code: string | null | undefined) => 
     });
   };
   let x = 0;
-  roots.forEach((root, at) => {
+  const primary = roots.find((one) => one.member.primaryHolder) ?? roots[0];
+  roots.forEach((root) => {
     const units = row(root, 0);
     put(units, 0, x);
     x += units.length * (CARD_WIDTH + CARD_GAP) + HOLDER_GAP;
     // The line between holders names their relationship, "sibling" (13 Dec 2026, the user: "they both are sibling"), as
-    // the prospect's Account holders diagram does; "joint holder" when none was picked.
-    if (at > 0) edges.push({ from: roots[at - 1]!.member.id, to: root.member.id, tie: "JOINT",
+    // the prospect's Account holders diagram does; "joint holder" when none was picked. Each joint holder's line runs
+    // from the primary holder, whose relative they are (15 Dec 2026, the user: "the sibling is of ph(test not the spuse
+    // one)"), not from the holder before them.
+    if (root !== primary) edges.push({ from: primary.member.id, to: root.member.id, tie: "JOINT",
       label: labelFor(root.member.relationship).toLowerCase() || "joint holder" });
   });
   while (waiting.length > 0) {
@@ -341,8 +349,21 @@ export function FamilyTree({ roots, currency, valueOf, openTheir, clientId }: {
   const height = currency ? 124 : 80;
   const left = Math.min(...placed.map((one) => one.x));
   const top = Math.min(...placed.map((one) => one.generation));
+  // A joint holder with another holder between them and the primary holder is reached by an arch over the cards, each
+  // one further out a little higher (15 Dec 2026); the row above makes room for it, or the space above the tree does.
+  const arched = new Map<string, number>();
+  edges.filter((edge) => edge.tie === "JOINT").forEach((edge) => {
+    const a = placed.find((one) => one.member.id === edge.from);
+    const b = placed.find((one) => one.member.id === edge.to);
+    if (!a || !b) return;
+    const [lo, hi] = a.x < b.x ? [a.x, b.x] : [b.x, a.x];
+    if (placed.some((one) => one.generation === a.generation && one.x > lo && one.x < hi)) {
+      arched.set(edge.to, ARCH + ARCH_STEP * arched.size);
+    }
+  });
+  const headroom = top < 0 ? BRACKET : Math.max(BRACKET, ...[...arched.values()].map((lift) => Math.ceil(lift * 0.75) + 14));
   const at = new Map(placed.map((one) => [one.member.id, {
-    ...one, x: one.x - left, y: BRACKET + (one.generation - top) * (height + ROW_GAP),
+    ...one, x: one.x - left, y: headroom + (one.generation - top) * (height + ROW_GAP),
   }]));
   const width = Math.max(...[...at.values()].map((one) => one.x + CARD_WIDTH));
   const depth = Math.max(...[...at.values()].map((one) => one.y + height));
@@ -351,6 +372,15 @@ export function FamilyTree({ roots, currency, valueOf, openTheir, clientId }: {
     const b = at.get(edge.to);
     if (!a || !b) return [];
     const mid = (one: { x: number }) => one.x + CARD_WIDTH / 2;
+    const lift = arched.get(edge.to);
+    if (edge.tie === "JOINT" && lift !== undefined) {
+      // Off the cards' centres, where a sibling's bracket rises.
+      const toward = a.x < b.x ? 1 : -1;
+      const [ax, bx] = [mid(a) + toward * ARCH_INSET, mid(b) - toward * ARCH_INSET];
+      // The label sits on the arch near the holder it names (four fifths of the way along), not over the one passed.
+      return [{ key: edge.to, path: `M ${ax} ${a.y} C ${ax} ${a.y - lift}, ${bx} ${b.y - lift}, ${bx} ${b.y}`, tie: edge.tie,
+        label: edge.label, lx: 0.104 * ax + 0.896 * bx, ly: a.y - lift * 0.48, dots: [{ x: ax, y: a.y }, { x: bx, y: b.y }] }];
+    }
     if (edge.tie === "SPOUSE" || edge.tie === "JOINT") {
       const [l, r] = a.x < b.x ? [a, b] : [b, a];
       const y = l.y + height / 2;

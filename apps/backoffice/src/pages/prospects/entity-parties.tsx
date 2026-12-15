@@ -1,6 +1,7 @@
 import { ApiError } from "@atomprive/api-client";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { isIndianNumber } from "../../lib/mobile-numbers";
+import { inCapitals } from "../../lib/capitals";
 import { useGetPartySettings, type PartySettings } from "@atomprive/api-client/backoffice";
 import {
   addOnboardingParty,
@@ -948,7 +949,7 @@ function PartyDialog({ api, view, editing, onClose }: {
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map((one) => (
                 <Field key={one.id} id={`party-detail-${one.id}`} label={one.name} required={one.required && (!one.indiaOnly || indian)}>
-                  <TextInput id={`party-detail-${one.id}`} value={details[one.id] ?? ""} maxLength={200}
+                  <TextInput id={`party-detail-${one.id}`} capitals={inCapitals(one.name)} value={details[one.id] ?? ""} maxLength={200}
                     onChange={(event) => { setDetails((was) => ({ ...was, [one.id]: event.target.value.toUpperCase() })); cleared("details"); }} />
                 </Field>
               ))}

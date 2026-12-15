@@ -299,7 +299,7 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
           <Field id="prospect-name" label={draft.clientType === "ENTITY" ? "Entity name" : "Name"} required error={errors.fullName}>
             <TextInput id="prospect-name" value={draft.fullName} onChange={(event) => set("fullName", event.target.value)} />
           </Field>
-          <Field id="prospect-email" label="Email" error={errors.email}>
+          <Field id="prospect-email" label="Email" required error={errors.email}>
             <TextInput
               id="prospect-email"
               type="email"
@@ -326,6 +326,7 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
               <Field id="prospect-passport" label="Passport number" required error={errors.passportNumber}>
                 <TextInput
                   id="prospect-passport"
+                  capitals
                   value={draft.passportNumber}
                   maxLength={40}
                   aria-invalid={Boolean(personTaken) || undefined}
@@ -343,7 +344,7 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
           <Field id="prospect-country" label="Country" error={errors.country}>
             <CountrySelect id="prospect-country" value={draft.country || null} placeholder="Not said" onChange={(code) => set("country", code)} />
           </Field>
-          <Field id="prospect-phone" label="Phone number" error={errors.phone}>
+          <Field id="prospect-phone" label="Phone number" required error={errors.phone}>
             <MobileNumberInput id="prospect-phone" value={draft.phone} onChange={(value) => set("phone", value)}
               followCountry={draft.country || null}
               onBlur={() => setErrors(({ phone: _was, ...rest }) => {
