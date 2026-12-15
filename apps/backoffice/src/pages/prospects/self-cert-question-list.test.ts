@@ -47,4 +47,11 @@ describe("the self-certification as questions (13 Dec 2026)", () => {
     expect([fillFromOnboardDetails(one).holders[0]!.forenames, fillFromOnboardDetails(one).holders[0]!.surname]).toEqual(["Roger", null]);
     expect(fillFromOnboardDetails(newApplication())).toEqual(newApplication());
   });
+
+  it("leaves a holder's form Compliance approved as it is (15 Dec 2026)", () => {
+    const application = newApplication();
+    application.holders[0]!.fullName = "Roger Arora";
+    expect(fillFromOnboardDetails(application, new Set(["h0"]))).toBe(application);
+    expect(fillFromOnboardDetails(application, new Set(["h1"])).holders[0]!.forenames).toBe("Roger");
+  });
 });

@@ -744,13 +744,32 @@ export function ProspectSelfCertification({ prospectId, entity, locked, holderKe
   const [problem, setProblem] = useState<string>();
   // Open to type into, with no Edit (14 Dec 2026, point 9): changing a saved answer asks "Override what was saved?" first.
   const writing = mayEdit;
-  // Empty boxes filled from Onboard details for RM/Operations (13 Dec 2026), shown at once and stored on Save.
+  // Empty boxes filled from Onboard details for RM/Operations (13 Dec 2026), shown at once. Since 15 Dec 2026 also kept at
+  // once, so opening the form is no change to save or discard (the user: "Yes, fix the self-cert too", then "Save them on
+  // open"); if the server doesn't keep them they stay filled, to be kept on Save as before. Approved holders' forms aren't
+  // filled, as the server keeps them.
   const [filledFor, setFilledFor] = useState<string | null>(null);
+  const [toKeep, setToKeep] = useState<{ before: string; filled: FormApplication } | null>(null);
   if (mayEdit && draft && caseId && filledFor !== caseId) {
     setFilledFor(caseId);
-    const filled = fillFromOnboardDetails(draft);
-    if (filled !== draft) setDraft(filled);
+    const filled = fillFromOnboardDetails(draft, locked);
+    if (filled !== draft) {
+      setDraft(filled);
+      setToKeep({ before: JSON.stringify(draft), filled });
+    }
   }
+  const keptFill = useRef<FormApplication | null>(null);
+  useEffect(() => {
+    if (!toKeep || !caseId || keptFill.current === toKeep.filled) return;
+    keptFill.current = toKeep.filled;
+    const json = JSON.stringify(toKeep.filled);
+    void saveOnboardingDraft(caseId, toKeep.filled).then((detail) => {
+      queryClient.setQueryData(getGetOnboardingCaseQueryKey(caseId), detail);
+      void queryClient.invalidateQueries({ queryKey: prospectFormsKey(prospectId) });
+      // What is saved now, unless a Save of the user's own came first.
+      setSavedJson((was) => (was === toKeep.before ? json : was));
+    }, () => undefined);
+  }, [toKeep, caseId, queryClient, prospectId]);
   async function save(): Promise<boolean> {
     const now = current.current;
     if (!now || !caseId) return true;
