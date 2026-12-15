@@ -44,10 +44,12 @@ interface TextFieldProps {
    * written on if the question before it was answered one way. The rule is shown; it cannot be written on.
    */
   disabled?: boolean;
+  /** Typed in capitals, as a passport number or PAN is (15 Dec 2026). */
+  capitals?: boolean;
   className?: string;
 }
 
-export function TextField({ id, label, value, onChange, field, placeholder, type = "text", multiline, autoComplete = "off", optional, disabled: closed, className }: TextFieldProps) {
+export function TextField({ id, label, value, onChange, field, placeholder, type = "text", multiline, autoComplete = "off", optional, disabled: closed, capitals, className }: TextFieldProps) {
   const { error, onBlur, locked } = field(id);
   const disabled = closed || locked;
   const control = { ...describedBy(id, error), value: value ?? "", onBlur, placeholder, autoComplete, required: !optional && !disabled, disabled };
@@ -56,7 +58,7 @@ export function TextField({ id, label, value, onChange, field, placeholder, type
       {multiline ? (
         <TextArea {...control} rows={2} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <TextInput {...control} type={type} onChange={(event) => onChange(event.target.value)} />
+        <TextInput {...control} type={type} capitals={capitals} onChange={(event) => onChange(event.target.value)} />
       )}
     </Field>
   );
@@ -132,16 +134,19 @@ interface CountriesFieldProps {
   field: FieldFor;
   /** A list the form does not insist on, as on a holder block nobody has started. */
   optional?: boolean;
+  /** The form prints this line but the answer above it has not opened it yet. */
+  disabled?: boolean;
   className?: string;
 }
 
-export function CountriesField({ id, label, value, onChange, field, optional, className }: CountriesFieldProps) {
-  const { error, onBlur } = field(id);
+export function CountriesField({ id, label, value, onChange, field, optional, disabled, className }: CountriesFieldProps) {
+  const { error, onBlur, locked } = field(id);
   return (
-    <Field id={id} label={label} required={!optional} error={error} className={className}>
+    <Field id={id} label={label} required={!optional && !disabled && !locked} error={error} className={className}>
       <CountriesPicker
         {...describedBy(id, error)}
-        value={value}
+        value={disabled ? [] : value}
+        disabled={disabled || locked}
         onChange={(codes) => {
           onChange(codes);
           onBlur();

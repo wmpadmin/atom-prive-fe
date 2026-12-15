@@ -30,7 +30,7 @@ export function DeskPaperDialog({ holder, onClose, onDone }: {
   };
   async function save() {
     const missing: Record<string, string> = {};
-    if (!name.trim()) missing.name = "Say what the paper is.";
+    if (!name.trim()) missing.name = "Say what the document is.";
     if (!file) missing.file = "Choose a file to upload.";
     if (!file || Object.keys(missing).length > 0) {
       setErrors(missing);
@@ -54,10 +54,10 @@ export function DeskPaperDialog({ holder, onClose, onDone }: {
     }
   }
   return (
-    <Dialog open onClose={onClose} title="Add a paper for Compliance" description={`For ${holder.name}. PDF, JPEG or PNG, up to 10 MB.`}>
+    <Dialog open onClose={onClose} title="Add a document for Compliance" description={`For ${holder.name}. PDF, JPEG or PNG, up to 10 MB.`}>
       <div className="space-y-4">
         {errors.form && <Alert tone="danger">{errors.form}</Alert>}
-        <Field id="desk-paper-name" label="Paper name" required error={errors.name}>
+        <Field id="desk-paper-name" label="Document name" required error={errors.name}>
           <TextInput id="desk-paper-name" value={name} maxLength={200}
             onChange={(event) => { setName(event.target.value); setErrors(({ name: _gone, ...rest }) => rest); }} />
         </Field>
@@ -84,7 +84,7 @@ export function DeskPaperDialog({ holder, onClose, onDone }: {
         </Field>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={busy} onClick={() => void save()}>{busy ? "Adding…" : "Add paper"}</Button>
+          <Button disabled={busy} onClick={() => void save()}>{busy ? "Adding…" : "Add document"}</Button>
         </div>
       </div>
     </Dialog>

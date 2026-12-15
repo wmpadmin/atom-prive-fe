@@ -80,7 +80,8 @@ export function useSaveOrDiscard(what: string, given: SaveOrDiscardOptions) {
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" disabled={busy} onClick={stay}>Stay here</Button>
             <Button variant="secondary" disabled={busy} onClick={() => void choose(false)}>Discard changes</Button>
-            <Button disabled={busy} onClick={() => void choose(true)}>{busy ? "Saving…" : "Save and leave"}</Button>
+            {/* "Submit and next" (15 Dec 2026, the user, on every prospect tab): it saves, then goes on where the reader clicked. */}
+            <Button disabled={busy} onClick={() => void choose(true)}>{busy ? "Submitting…" : "Submit and next"}</Button>
           </div>
         </div>
       </Dialog>

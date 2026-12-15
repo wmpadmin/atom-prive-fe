@@ -52,8 +52,6 @@ export const AGREEMENT_COPIES: Copies = {
 export function copiesFor(entity: boolean, holder = 0): Copy[] {
   if (entity) return AGREEMENT_COPIES.ENTITY;
   if (holder <= 0) return AGREEMENT_COPIES.INDIVIDUAL;
-  return AGREEMENT_COPIES.INDIVIDUAL.map((copy) => ({
-    ...copy,
-    to: copy.to.replace(/^holders\[0\]/, `holders[${holder}]`).replace(/^riskProfiles\[0\]/, `riskProfiles[${holder}]`),
-  }));
+  const theirs = (path: string) => path.replace(/^holders\[0\]/, `holders[${holder}]`).replace(/^riskProfiles\[0\]/, `riskProfiles[${holder}]`);
+  return AGREEMENT_COPIES.INDIVIDUAL.map((copy) => (copy.as === "countries" ? { ...copy, to: theirs(copy.to), more: theirs(copy.more) } : { ...copy, to: theirs(copy.to) }));
 }

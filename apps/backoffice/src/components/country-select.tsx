@@ -43,18 +43,22 @@ interface CountriesPickerProps {
   /** ISO 3166 two-letter codes, in the order they were added. */
   value: string[];
   onChange: (codes: string[]) => void;
+  /** A line the form prints but an answer above has not opened yet: nothing chosen, nothing to choose. */
+  disabled?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  "aria-label"?: string;
 }
 
 /** Several countries: each one chosen from the list becomes a chip that can be removed again. */
-export function CountriesPicker({ id, value, onChange, ...aria }: CountriesPickerProps) {
+export function CountriesPicker({ id, value, onChange, disabled, ...aria }: CountriesPickerProps) {
   const notChosen = (code: string) => !value.includes(code);
   return (
     <div className="space-y-2.5">
       <SelectInput
         id={id}
         value=""
+        disabled={disabled}
         onChange={(event) => {
           if (event.target.value) onChange([...value, event.target.value]);
         }}
@@ -78,7 +82,7 @@ export function CountriesPicker({ id, value, onChange, ...aria }: CountriesPicke
           {value.map((code) => (
             <li key={code} className="inline-flex items-center gap-1 rounded-full border border-primary-100 bg-primary-50 py-1 pr-1 pl-3 text-xs font-semibold text-primary-700">
               {countryName(code)}
-              <button
+              {!disabled && <button
                 type="button"
                 aria-label={`Remove ${countryName(code)}`}
                 data-override=""
@@ -86,7 +90,7 @@ export function CountriesPicker({ id, value, onChange, ...aria }: CountriesPicke
                 className="grid size-5 place-items-center rounded-full hover:bg-primary-100"
               >
                 <X aria-hidden="true" className="size-3" />
-              </button>
+              </button>}
             </li>
           ))}
         </ul>

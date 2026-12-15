@@ -30,6 +30,13 @@ export function fillFromOnboarding(application: FormApplication, values: Agreeme
   // The ones that take a written answer.
   for (const copy of copies) {
     if (copy.as === "line" || copy.as === "pick" || copy.as === "add") continue;
+    if (copy.as === "countries") {
+      // Several countries in one box (15 Dec 2026): by name, in the order they were picked, with commas between.
+      const more = getAt(application, copy.more);
+      const codes = [getAt(application, copy.to), ...(Array.isArray(more) ? more : [])];
+      put(copy.key, codes.filter((one): one is string => typeof one === "string" && one !== "").map(countryName).join(", "));
+      continue;
+    }
     put(copy.key, shown(getAt(application, copy.to), copy));
   }
   // Several lines that make up one field (a shareholder's controllers): line by line, when all of them are empty.
@@ -93,6 +100,14 @@ export const COUNTRY_BOXES: ReadonlySet<string> = new Set([
   "t4", "t8", "t145", "t147",
   ...[...AGREEMENT_COPIES.ENTITY, ...AGREEMENT_COPIES.INDIVIDUAL].filter((copy) => copy.as === "country").map((copy) => copy.key),
 ]);
+
+/**
+ * The agreement's boxes that take several countries (15 Dec 2026, "country of business can be multiple"): picked from
+ * the country list one after another, and kept by their names with commas between.
+ */
+export const COUNTRIES_BOXES: ReadonlySet<string> = new Set(
+  [...AGREEMENT_COPIES.ENTITY, ...AGREEMENT_COPIES.INDIVIDUAL].filter((copy) => copy.as === "countries").map((copy) => copy.key),
+);
 
 /** Page 1's boxes that are always a must: the date, the client's name, address and country (13 Dec 2026). */
 const FIRST_PAGE_MUST = ["t0", "t1", "t2", "t4", "t5", "t6", "t8"];

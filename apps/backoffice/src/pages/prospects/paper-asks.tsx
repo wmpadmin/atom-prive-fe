@@ -45,7 +45,7 @@ export function AskPaperDialog({ holders, chosen, onClose, onDone, screen }: {
   const holder = holders.find((one) => one.customerId === whose) ?? chosen;
   async function save() {
     const missing: Record<string, string> = {};
-    if (!name.trim()) missing.paperName = "Say what the paper is.";
+    if (!name.trim()) missing.paperName = "Say what the document is.";
     if (!dueOn) missing.dueOn = "Choose the date it is due by.";
     if (Object.keys(missing).length > 0) {
       setErrors(missing);
@@ -64,11 +64,12 @@ export function AskPaperDialog({ holders, chosen, onClose, onDone, screen }: {
       setBusy(false);
     }
   }
+  // "Document", not "paper" (15 Dec 2026, the user: "Yes, change it", after "Add a paper" became "Add a document").
   return (
-    <Dialog open onClose={onClose} title="Ask for a paper by a date" description={chosen.name}>
+    <Dialog open onClose={onClose} title="Ask for a document by a date" description={chosen.name}>
       <div className="space-y-4">
         {errors.form && <Alert tone="danger">{errors.form}</Alert>}
-        <Field id="ask-paper-whose" label="Whose paper" required>
+        <Field id="ask-paper-whose" label="Whose document" required>
           <SelectInput id="ask-paper-whose" value={whose} onChange={(event) => setWhose(event.target.value)}>
             {holders.map((one) => (
               <option key={one.customerId} value={one.customerId}>
@@ -77,7 +78,7 @@ export function AskPaperDialog({ holders, chosen, onClose, onDone, screen }: {
             ))}
           </SelectInput>
         </Field>
-        <Field id="ask-paper-name" label="Paper name" required error={errors.paperName}>
+        <Field id="ask-paper-name" label="Document name" required error={errors.paperName}>
           <TextInput id="ask-paper-name" maxLength={200} value={name}
             onChange={(event) => { setName(event.target.value); setErrors(({ paperName: _gone, ...rest }) => rest); }} />
         </Field>
@@ -111,7 +112,7 @@ export function AskPaperButton({ prospectId }: { prospectId: string }) {
   return (
     <>
       <Button variant="secondary" onClick={() => setAsking(true)}>
-        <CalendarClock aria-hidden="true" />Ask for a paper by a date
+        <CalendarClock aria-hidden="true" />Ask for a document by a date
       </Button>
       {asking && (
         <AskPaperDialog holders={holders} chosen={holders.find((one) => one.primary) ?? holders[0]}

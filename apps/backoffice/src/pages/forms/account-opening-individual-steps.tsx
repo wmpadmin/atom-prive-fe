@@ -93,7 +93,7 @@ export function HolderStep({
         {at > 0 && (
           <TextField id={`${where}.relationshipToFirst`} label="Relationship with A/c Holder 1" value={holder.relationshipToFirst} onChange={(relationshipToFirst) => onChange({ relationshipToFirst })} field={field} optional={spare} className="sm:col-span-2" />
         )}
-        <TextField id={`${where}.passportNumber`} label="NRIC/ Passport Number" value={holder.passportNumber} onChange={(passportNumber) => onChange({ passportNumber })} field={field} optional={spare} />
+        <TextField id={`${where}.passportNumber`} label="NRIC/ Passport Number" capitals value={holder.passportNumber} onChange={(passportNumber) => onChange({ passportNumber })} field={field} optional={spare} />
         <CountryField id={`${where}.nationality`} label="Nationality" value={holder.nationality} onChange={(nationality) => onChange({ nationality })} field={field} optional={spare} />
         <CountryField id={`${where}.countryOfBirth`} label="Country of Birth" value={holder.countryOfBirth} onChange={(countryOfBirth) => onChange({ countryOfBirth })} field={field} optional={spare} />
         <div className="sm:col-span-2">
@@ -128,7 +128,7 @@ export function HolderStep({
         {holder.otherNationalityHeld === true && (
           <FollowUp title="If Yes">
             <CountryField id={`${where}.otherNationalityCountry`} label="Country" value={holder.otherNationalityCountry} onChange={(otherNationalityCountry) => onChange({ otherNationalityCountry })} field={field} optional={spare} />
-            <TextField id={`${where}.otherPassportNumber`} label="Passport Number" value={holder.otherPassportNumber} onChange={(otherPassportNumber) => onChange({ otherPassportNumber })} field={field} optional={spare} />
+            <TextField id={`${where}.otherPassportNumber`} label="Passport Number" capitals value={holder.otherPassportNumber} onChange={(otherPassportNumber) => onChange({ otherPassportNumber })} field={field} optional={spare} />
             <DateField id={`${where}.otherPassportExpiry`} label="Date of Expiry" value={holder.otherPassportExpiry} onChange={(otherPassportExpiry) => onChange({ otherPassportExpiry })} field={field} optional={spare} min={daysFromToday(0)} max={daysFromToday(0, 30)} />
           </FollowUp>
         )}

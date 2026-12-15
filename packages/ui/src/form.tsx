@@ -52,8 +52,31 @@ export function RequiredMark() {
   );
 }
 
-export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(controlClasses, className)} {...props} />;
+/**
+ * A box that types in capitals, such as a passport number or PAN (15 Dec 2026, the user: "passprot and pan should aut
+ * convert smal to capital - wherever we are aking them to fill"): small letters become capitals as they are typed or
+ * pasted, and the cursor stays where it was.
+ */
+function toCapitals(box: HTMLInputElement) {
+  const upper = box.value.toUpperCase();
+  if (upper === box.value) return;
+  const { selectionStart, selectionEnd } = box;
+  box.value = upper;
+  box.setSelectionRange(selectionStart, selectionEnd);
+}
+
+export function TextInput({ className, capitals, onChange, ...props }: InputHTMLAttributes<HTMLInputElement> & {
+  /** Small letters become capitals as they are typed. */
+  capitals?: boolean;
+}) {
+  return (
+    <input className={cn(controlClasses, className)}
+      onChange={capitals ? (event) => {
+        toCapitals(event.currentTarget);
+        onChange?.(event);
+      } : onChange}
+      {...props} />
+  );
 }
 
 export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

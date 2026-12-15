@@ -2087,6 +2087,14 @@ export interface Employer {
      * @nullable
      */
   position: string | null;
+  /**
+     * @minItems 0
+     * @maxItems 59
+     * @nullable
+     * @items.minLength 0
+     * @items.maxLength 2
+     */
+  otherCountries: string[] | null;
 }
 
 export interface Business {
@@ -6066,7 +6074,14 @@ export interface LostRequest {
 export interface MakeMainRequest {
   /** @nullable */
   relationship: string | null;
+  /** @nullable */
+  others?: MakeMainRequestOthers;
 }
+
+/**
+ * @nullable
+ */
+export type MakeMainRequestOthers = {[key: string]: string} | null;
 
 export interface FormFile {
   id: string;

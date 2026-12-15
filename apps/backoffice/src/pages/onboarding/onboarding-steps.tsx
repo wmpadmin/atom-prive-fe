@@ -1,13 +1,14 @@
 import type { Address, StaffMember } from "@atomprive/api-client/backoffice";
-import { cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
+import { Button, cn, describedBy, Field, RequiredMark, SelectInput } from "@atomprive/ui";
 import { StaffPicker } from "../clients/staff-picker";
-import { Building2, Check, User } from "lucide-react";
+import { Building2, Check, Copy, User } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { ChoiceCards } from "../../components/choice-cards";
 import { choicesOf, pillClasses } from "./choices";
 import { PEP_NOTE } from "./print-wording";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import {
+  addressGiven,
   EMIRATES,
   employmentStatusLabels,
   genderLabels,
@@ -261,7 +262,7 @@ export function BirthStep({ index, list = "holders", holder, onChange, field }: 
       <DateField id={`${at}dateOfBirth`} label="Date of Birth" value={holder.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} field={field} min={new Date(1900, 0, 1)} max={daysFromToday(-1)} />
       {/* Beside it, as the prospect gave it (11 Dec 2026): the two together are one person, and nobody else's. */}
       {list === "holders" && (
-        <TextField id={`${at}idNumber`} label="NRIC or passport number" value={holder.idNumber} onChange={(idNumber) => onChange({ idNumber })} field={field} optional />
+        <TextField id={`${at}idNumber`} label="NRIC or passport number" capitals value={holder.idNumber} onChange={(idNumber) => onChange({ idNumber })} field={field} optional />
       )}
       {/* "Place of Birth" and its "Country:", side by side as the paper's one line. */}
       <TextField id={`${at}details.placeOfBirth`} label="Place of Birth" value={details.placeOfBirth} onChange={(placeOfBirth) => setDetails({ placeOfBirth })} field={field} />
@@ -324,9 +325,11 @@ export function EmirateField({ id, value, onChange, applies, label = "Emirate (i
  * An address as Schedule 2 asks it (24 Nov 2026): the address on one line, then the postal code or P.O. box, the
  * country and the emirate if applicable. No second line, city or state, which the paper does not have.
  */
-function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirate, field, optional }: {
+function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirate, field, optional, aside }: {
   at: string;
   label: string;
+  /** Drawn at the right of the label, such as a copy button. */
+  aside?: ReactNode;
   emirateId: string;
   value: Address;
   onChange: (address: Address) => void;
@@ -338,7 +341,10 @@ function PaperAddress({ at, label, value, onChange, emirateId, emirate, onEmirat
   const set = (patch: Partial<Address>) => onChange({ ...value, ...patch });
   return (
     <>
-      <TextField id={`${at}line1`} label={label} value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} className="sm:col-span-2" />
+      <div className="relative sm:col-span-2">
+        <TextField id={`${at}line1`} label={label} value={value.line1} onChange={(line1) => set({ line1 })} field={field} optional={optional} />
+        {aside && <div className="absolute -top-1.5 right-0">{aside}</div>}
+      </div>
       <div className="grid gap-x-6 gap-y-4 sm:col-span-2 sm:grid-cols-3">
         <TextField id={`${at}postalCode`} label="Postal Code/ P.O Box" value={value.postalCode} onChange={(postalCode) => set({ postalCode })} field={field} optional={optional} />
         <CountryField id={`${at}country`} label="Country" value={value.country} onChange={(country) => set({ country })} field={field} optional={optional} />
@@ -394,8 +400,16 @@ export function AddressStep({ index, list = "holders", holder, onChange, field, 
       {others.length > 0 && <SameAddressAs id={`${at}sameAddressAs`} holder={holder} others={others} onChange={onChange} className="sm:col-span-2" />}
       <PaperAddress at={`${at}residentialAddress.`} label="Permanent address" value={holder.residentialAddress} emirateId={`${at}details.emirate`}
         onChange={(residentialAddress) => onChange({ residentialAddress })} emirate={details.emirate} onEmirate={(emirate) => setDetails({ emirate })} field={field} />
+      {/* Copied in one click, as the Self-Certification form copies one address into the other (15 Dec 2026, the user:
+          "give option here to cpy the mailing addre from perman add", then "keep the same format"); still editable. */}
       <PaperAddress at={`${at}mailingAddress.`} label="Mailing address (if different to the address stated above)" value={holder.mailingAddress} emirateId={`${at}details.mailingEmirate`}
-        onChange={(mailingAddress) => onChange({ mailingAddress })} emirate={details.mailingEmirate} onEmirate={(mailingEmirate) => setDetails({ mailingEmirate })} field={field} optional />
+        onChange={(mailingAddress) => onChange({ mailingAddress })} emirate={details.mailingEmirate} onEmirate={(mailingEmirate) => setDetails({ mailingEmirate })} field={field} optional
+        aside={(
+          <Button size="sm" variant="secondary" disabled={!addressGiven(holder.residentialAddress)}
+            onClick={() => onChange({ mailingAddress: structuredClone(holder.residentialAddress), details: { ...details, mailingEmirate: details.emirate } })}>
+            <Copy aria-hidden="true" />Copy from permanent address
+          </Button>
+        )} />
     </Fields>
   );
 }
@@ -433,6 +447,7 @@ export function WorkStep({ index, list = "holders", holder, onChange, field }: H
   const setDetails = changeDetails(holder, onChange);
   const employer = holder.employer;
   const working = works(details);
+  const businessCountries = [employer.country, ...employer.otherCountries].filter((code): code is string => Boolean(code));
   return (
     <Fields>
       <RadioPills<EmploymentStatus> name={`${at}details.employmentStatus`} legend="Status" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
@@ -440,7 +455,10 @@ export function WorkStep({ index, list = "holders", holder, onChange, field }: H
       <TextField id={`${at}employer.position`} autoComplete="organization-title" label="Job title / Function" value={employer.position} onChange={(position) => onChange({ employer: { ...employer, position } })} field={field} disabled={!working} />
       <TextField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} disabled={!working} />
       <TextField id={`${at}employer.companyName`} autoComplete="organization" label="Name of employer" value={employer.companyName} onChange={(companyName) => onChange({ employer: { ...employer, companyName } })} field={field} disabled={!working} />
-      <CountryField id={`${at}employer.country`} label="Country of business" value={employer.country} onChange={(country) => onChange({ employer: { ...employer, country } })} field={field} disabled={!working} />
+      {/* Several countries of business (15 Dec 2026, the user: "country of business can be multiple"): the first is the
+          employer's country, the rest kept beside it, as the nationalities are. */}
+      <CountriesField id={`${at}employer.country`} label="Country of business" value={businessCountries}
+        onChange={(codes) => onChange({ employer: { ...employer, country: codes[0] ?? null, otherCountries: codes.slice(1) } })} field={field} disabled={!working} />
     </Fields>
   );
 }

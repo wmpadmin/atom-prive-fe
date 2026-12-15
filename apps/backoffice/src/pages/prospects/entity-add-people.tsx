@@ -1,3 +1,4 @@
+import { inCapitals } from "../../lib/capitals";
 import { type DetailRow, type PartiesView, type PartyRequest } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -250,7 +251,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
                         {asked.map((detail) => (
                           <Field key={detail.id} id={`${person.key}-${detail.id}`} label={detail.name}
                             required={owed(detail, person)} error={errors[`${person.key}.${detail.id}`]}>
-                            <TextInput id={`${person.key}-${detail.id}`} value={person.details[detail.id] ?? ""} maxLength={200}
+                            <TextInput id={`${person.key}-${detail.id}`} capitals={inCapitals(detail.name)} value={person.details[detail.id] ?? ""} maxLength={200}
                               onChange={(event) => {
                                 const value = event.target.value.toUpperCase();
                                 const found = detail.id === passportId ? knownBy(value, person.key) : null;

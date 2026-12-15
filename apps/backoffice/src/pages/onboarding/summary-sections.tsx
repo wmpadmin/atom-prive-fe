@@ -124,7 +124,8 @@ export function summarySections(application: FormApplication, managers: StaffMem
                   ["Job title / function", holder.employer.position],
                   ["Sector / industry", details.sector],
                   ["Name of employer", holder.employer.companyName],
-                  ["Country of business", country(holder.employer.country)],
+                  // Several since 15 Dec 2026, in the order they were picked.
+                  ["Country of business", countries([holder.employer.country, ...holder.employer.otherCountries].filter((code): code is string => Boolean(code)))],
                 ] as Row[])
               : []),
           ]

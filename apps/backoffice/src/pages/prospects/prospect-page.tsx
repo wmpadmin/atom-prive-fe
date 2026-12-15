@@ -315,7 +315,7 @@ export function ProspectPage() {
 
       {/* Its own cards on the page, as a client's Family group tab is laid out (24 Nov 2026). */}
       {current === "holders" && (
-        <ProspectHolders prospectId={row.id} mainName={row.fullName} mainEmail={row.email ?? null} mainPhone={row.phone ?? null}
+        <ProspectHolders prospectId={row.id} onboardingCaseId={detail.onboardingCaseId ?? null} mainName={row.fullName} mainEmail={row.email ?? null} mainPhone={row.phone ?? null}
           mainDateOfBirth={detail.dateOfBirth ?? null} mainPassport={detail.passportNumber ?? null}
           mayChange={detail.mayChange && (open || draft)}
           mayMakeMain={user.activeRole === "OPERATIONS" && detail.mayChange && (open || draft) && !signing?.anySent}

@@ -177,7 +177,7 @@ export function PeopleStep({ at, noun, people, formId, documents, onChange, fiel
             <TextField id={`${at}[${index}].fullName`} label="Name in full as in NR/C/Passport" value={person.fullName} onChange={(fullName) => change(index, { fullName })} field={field} className="sm:col-span-2" />
             {/* The form asks for the surname to be underlined, which is how it tells the family name apart. */}
             <p className="-mt-2 text-xs text-ink-muted sm:col-span-2">{UNDERLINE_SURNAME}</p>
-            <TextField id={`${at}[${index}].passportNumber`} label="NRIC/ Passport number" value={person.passportNumber} onChange={(passportNumber) => change(index, { passportNumber })} field={field} />
+            <TextField id={`${at}[${index}].passportNumber`} label="NRIC/ Passport number" capitals value={person.passportNumber} onChange={(passportNumber) => change(index, { passportNumber })} field={field} />
             <CountryField id={`${at}[${index}].nationality`} label="Nationality" value={person.nationality} onChange={(nationality) => change(index, { nationality })} field={field} />
             <DateField id={`${at}[${index}].dateOfBirth`} label="Date of birth DD/MM/YYYY" value={person.dateOfBirth} onChange={(dateOfBirth) => change(index, { dateOfBirth })} field={field} min={daysFromToday(0, -120)} max={daysFromToday(0, -18)} />
             <CountryField id={`${at}[${index}].countryOfBirth`} label="Country of birth" value={person.countryOfBirth} onChange={(countryOfBirth) => change(index, { countryOfBirth })} field={field} />
