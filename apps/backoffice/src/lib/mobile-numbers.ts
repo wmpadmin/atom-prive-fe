@@ -85,9 +85,15 @@ export function mobileRule(country: CountryCode) {
   return digits || (example ? `For example ${example}` : "");
 }
 
+/**
+ * "Enter a valid +65 mobile number, not a landline: 8 digits, for example 8123 4567." The rules here know only mobiles,
+ * so a landline is refused as invalid; the words say why (15 Dec 2026, the user on a Singapore landline that had the
+ * right 8 digits: "Yes, clearer message"). India takes any ten digits, landlines too, so it isn't told.
+ */
 export function invalidMobileMessage(country: CountryCode) {
   const rule = mobileRule(country);
-  return `Enter a valid +${getCountryCallingCode(country)} mobile number${rule ? `: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}` : ""}.`;
+  const kind = country === "IN" ? "mobile number" : "mobile number, not a landline";
+  return `Enter a valid +${getCountryCallingCode(country)} ${kind}${rule ? `: ${rule.charAt(0).toLowerCase()}${rule.slice(1)}` : ""}.`;
 }
 
 function parse(text: string, country?: CountryCode): PhoneNumber | undefined {

@@ -26,4 +26,13 @@ describe("a saved mobile number (14 Dec 2026)", () => {
     expect(mobileNumberMessage("+61867543324")).toBeDefined();
     expect(mobileNumberMessage("+91412345")).toBeDefined();
   });
+
+  it("says a landline won't do, as a Singapore one has the right 8 digits (15 Dec 2026)", () => {
+    expect(mobileNumberMessage("+6565743224")).toBe("Enter a valid +65 mobile number, not a landline: 8 digits, for example 8123 4567.");
+    expect(mobileNumberMessage("+6581234567")).toBeUndefined();
+  });
+
+  it("doesn't speak of landlines for India, which takes any ten digits", () => {
+    expect(mobileNumberMessage("+91412345")).toBe("Enter a valid +91 mobile number: 10 digits, for example 81234 56789.");
+  });
 });
