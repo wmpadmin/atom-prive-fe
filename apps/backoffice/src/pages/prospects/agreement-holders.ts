@@ -20,6 +20,11 @@ export type AgreementState = AgreementView & {
   holderName?: string | null;
   /** Where every holder's agreement stands, the main holder first. */
   holders?: HolderAgreement[];
+  /**
+   * What Compliance haven't approved yet (15 Dec 2026): the agreement opens to be filled in only once this is empty;
+   * always empty for a client.
+   */
+  waitingOnCompliance?: string[];
 };
 
 /** Where one holder's agreement stands (14 Dec 2026): being filled, with the Admin, signed, or sent back. */

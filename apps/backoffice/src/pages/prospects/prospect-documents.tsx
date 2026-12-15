@@ -7,6 +7,7 @@ import {
   useGetProspectDocuments,
   type DocumentsView,
   type HolderPapers,
+  type KycCheck,
   type PaperLine,
   type UploadKycDocumentKind,
 } from "@atomprive/api-client/backoffice";
@@ -21,6 +22,7 @@ import { FileViewer } from "../../components/file-viewer";
 import { useAfterCompliance } from "./compliance-review";
 import { DeskPaperDialog } from "./desk-paper-dialog";
 import { EntityChecklist } from "./entity-checklist";
+import { holderCount } from "./holder-count";
 
 export const api = (url: string) => `/api${url.replace("/api", "")}`;
 
@@ -146,7 +148,7 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
         <section className="rounded-2xl border border-line bg-white px-5 py-4" aria-labelledby="kyc-papers-title">
           {/* One tab per account holder (8 Dec 2026): the main holder first, then each joint holder, every one with the
               whole checklist of their own, uploaded and sent from their own tab. */}
-          {view.holders.length > 1 && <HolderTabs holders={view.holders} chosen={holder} onChoose={setHolderAt} action={topButtons} />}
+          {view.holders.length > 1 && <HolderTabs holders={view.holders} checks={view.checks} chosen={holder} onChoose={setHolderAt} action={topButtons} />}
           {/* A person's documents in the same design as an entity's (24 Nov 2026): the firm's sheet row by row, by
               section, each row with its availability, remark and files, uploaded and decided on the row. The heading
               shares its line with Total sections (12 Dec 2026). */}
@@ -185,10 +187,13 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
 
 /**
  * The holders of a shared account as tabs (8 Dec 2026), each with how many of the papers on their own list have a file:
- * every paper but those asked for only after onboarding, a rejected file not counting.
+ * every paper but those asked for only after onboarding, a rejected file not counting. Once Compliance have decided any
+ * of a holder's papers, how many they approved and rejected instead (15 Dec 2026, the user: "how many are approved/
+ * rejected by comp if all then show that 26/26 approved"; chose "Approved count").
  */
-function HolderTabs({ holders, chosen, onChoose, action }: {
+function HolderTabs({ holders, checks, chosen, onChoose, action }: {
   holders: HolderPapers[];
+  checks: KycCheck[];
   chosen: HolderPapers;
   onChoose: (index: number) => void;
   /** On the right of the tabs' row (8 Dec 2026): Send all to Compliance, then Download all (12 Dec 2026). */
@@ -198,9 +203,7 @@ function HolderTabs({ holders, chosen, onChoose, action }: {
     <div className="-mx-5 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line px-5">
       <div role="tablist" aria-label="Whose documents" className="flex flex-wrap">
         {holders.map((one, i) => {
-          const owed = one.papers.filter((paper) => !paper.afterOnboarding && !paper.offList && !paper.addedBy
-            && paper.section !== "ASKED");
-          const inHand = owed.filter((paper) => paper.files.some((file) => file.reviewState !== "REJECTED")).length;
+          const count = holderCount(one.papers, checks);
           const on = one.customerId === chosen.customerId;
           return (
             <button key={one.customerId} type="button" role="tab" aria-selected={on} onClick={() => onChoose(i)}
@@ -210,8 +213,11 @@ function HolderTabs({ holders, chosen, onChoose, action }: {
               <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
                 {!one.entity && <span>{one.primary ? "main holder" : "joint holder"} ·</span>}
                 <span className={cn("rounded-md px-1.5 py-px font-semibold tabular-nums",
-                  inHand === owed.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
-                  {inHand} of {owed.length} uploaded
+                  count.complete ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+                  {count.decided
+                    ? `${count.approved} of ${count.owed} approved`
+                    : `${count.uploaded} of ${count.listed} uploaded`}
+                  {count.decided && count.rejected > 0 && <span className="text-red-700"> · {count.rejected} rejected</span>}
                 </span>
               </span>
             </button>

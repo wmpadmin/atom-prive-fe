@@ -11,10 +11,16 @@ import { numberMark, openList, type FormItem, type Opened } from "./agreement-fo
  * One page's blanks as a form; each change goes to `onChange`, which keeps it and writes it on the page too. Each box is
  * marked with its key (`data-form-key`), so "Go to first blank" can find it (14 Dec 2026).
  */
-export function AgreementForm({ items, values, editable, must, opened, onOpen, onChange, onFocus }: {
+export function AgreementForm({ items, values, editable, must, fixed = NO_KEYS, opened, onOpen, onChange, onFocus }: {
   items: FormItem[];
   values: AgreementValues;
   editable: boolean;
+  /**
+   * The boxes the Forms tab fills (15 Dec 2026, the user: "if any details is comig from forms dont let the rm /op change
+   * it as it is appr by comp", "just how them in blue color what all are selected in view only"): read only, what is
+   * picked or written in them in blue.
+   */
+  fixed?: ReadonlySet<string>;
   /** The boxes that must be filled, marked * (13 Dec 2026, "Same as Onboard details"). */
   must: ReadonlySet<string>;
   /** How far Add row and Add name have opened each list, and the way to open more. */
@@ -26,6 +32,12 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
 }) {
   const text = (key: string) => String(values[key] ?? "");
   const box = (key: string, said: string, className?: string) => {
+    if (fixed.has(key)) {
+      return (
+        <TextInput aria-label={said} value={text(key)} readOnly tabIndex={-1}
+          className={cn("cursor-default border-primary-100 bg-primary-50 font-semibold text-primary-700", className)} />
+      );
+    }
     // A country box (13 Dec 2026, "country bhi dropdown do"): picked from the country list and kept by its name. What was
     // typed before that the list cannot read ("Dubai") stays a typed box, so it is never hidden.
     const held = text(key);
@@ -111,13 +123,18 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
                 </legend>
               )}
               <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {item.boxes.map((one) => (
-                  <label key={one.key} data-form-key={one.key} className="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4 accent-primary-600" checked={values[one.key] === true} disabled={!editable}
-                      onFocus={() => onFocus(one.key)} onChange={(event) => onChange(one.key, event.target.checked)} />
-                    {one.label}
-                  </label>
-                ))}
+                {item.boxes.map((one) => {
+                  const locked = fixed.has(one.key);
+                  const picked = values[one.key] === true;
+                  return (
+                    <label key={one.key} data-form-key={one.key}
+                      className={cn("inline-flex items-center gap-2 text-sm", locked && picked && "font-semibold text-primary-700")}>
+                      <input type="checkbox" className="size-4 accent-primary-600" checked={picked} disabled={!editable || locked}
+                        onFocus={() => onFocus(one.key)} onChange={(event) => onChange(one.key, event.target.checked)} />
+                      {one.label}
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
           );
@@ -204,6 +221,8 @@ export function AgreementForm({ items, values, editable, must, opened, onOpen, o
     </div>
   );
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** A heading short enough to stand on a card's band; a longer one (a clause, a question) is a line inside the card. */
 const BAND_LONGEST = 90;
