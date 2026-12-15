@@ -2,6 +2,7 @@ import type { Address } from "@atomprive/api-client/backoffice";
 import { countryName } from "../../lib/countries";
 import * as onboarding from "../onboarding/application";
 import { reviewApplication, type FormApplication } from "../onboarding/application";
+import { profileNames, riskScores } from "../onboarding/risk-profiling";
 import type { AgreementValues } from "./agreement-docx";
 import { AGREEMENT_COPIES, copiesFor } from "./agreement-copies";
 import { DAYS, MONTHS as MONTH_NAMES } from "./agreement-form-read";
@@ -87,6 +88,48 @@ export function fillFromOnboarding(application: FormApplication, values: Agreeme
     }
   }
   return fill;
+}
+
+/** Schedule 6's boxes the questionnaire answers that no onboarding field holds; both Word files number them alike. */
+const ABILITY_TOTAL = "t218";
+const TOLERANCE_TOTAL = "t219";
+/** "I/We agree with the Risk Profile/ Suitability Assessment assigned as [to insert risk profile]". */
+const ASSIGNED_PROFILE = "t223";
+const BANDS = ["LOW", "MODERATE", "MEDIUM", "ENHANCED", "HIGH"] as const;
+const ABILITY_BANDS = ["c219", "c220", "c221", "c222", "c223"];
+const TOLERANCE_BANDS = ["c249", "c250", "c251", "c252", "c253"];
+const PROFILE_BOXES = { CONSERVATIVE: "c254", BALANCED: "c255", AGGRESSIVE: "c256" } as const;
+
+/**
+ * The agreement's risk profile (Schedule 6) as the Forms tab's Risk Profiling Questionnaire answers it, which Compliance
+ * approve (15 Dec 2026, the user: "riskabilit should come from forms only as it is approved by comp and also not allowed
+ * to change" and "if any details is comig from forms dont let the rm /op change it"): every box the agreement copies into
+ * the questionnaire (education, knowledge, the eleven answers, exclusions, the declaration, leverage), each part's total
+ * score and band, the profile the firm's matrix gives, and the profile the client agrees to. Every box is given, ticked
+ * or not, so the agreement holds exactly what the Forms tab says; the keys are the boxes RM and Operations can't change.
+ */
+export function fromForms(application: FormApplication, entity: boolean, holder = 0): AgreementValues {
+  const copies = copiesFor(entity, holder).filter((copy) => /^riskProfiles\[\d+\]/.test(copy.to));
+  const place = Number(/^riskProfiles\[(\d+)\]/.exec(copies[0]?.to ?? "")?.[1] ?? 0);
+  const profile = application.riskProfiles[place];
+  const values: AgreementValues = {};
+  for (const copy of copies) {
+    const held = profile ? getAt(application, copy.to) : undefined;
+    if (copy.as === "pick") values[copy.key] = held === copy.value;
+    else if (copy.as === "add") values[copy.key] = Array.isArray(held) && held.includes(copy.value);
+    else if (copy.as !== "line" && copy.as !== "countries") values[copy.key] = shown(held, copy) ?? "";
+  }
+  const scores = profile ? riskScores(profile) : null;
+  values[ABILITY_TOTAL] = scores?.abilityBand ? String(scores.ability) : "";
+  values[TOLERANCE_TOTAL] = scores?.toleranceBand ? String(scores.tolerance) : "";
+  BANDS.forEach((band, at) => {
+    values[ABILITY_BANDS[at]!] = scores?.abilityBand === band;
+    values[TOLERANCE_BANDS[at]!] = scores?.toleranceBand === band;
+  });
+  for (const [name, key] of Object.entries(PROFILE_BOXES)) values[key] = scores?.profile === name;
+  const preferred = profile?.agrees === false ? profile.preferredProfile?.trim() || null : null;
+  values[ASSIGNED_PROFILE] = preferred ?? (scores?.profile ? profileNames[scores.profile] : "");
+  return values;
 }
 
 /**

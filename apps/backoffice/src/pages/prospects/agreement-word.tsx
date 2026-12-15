@@ -41,7 +41,7 @@ import { prospectFormsKey } from "./prospect-forms-api";
 import { drawAgreement } from "./agreement-download";
 import { AgreementForm } from "./agreement-form";
 import { closedOn, emptyKeys, formOf, mustBlankKeys, valuesOf, type FormItem, type Opened } from "./agreement-form-read";
-import { fillFromOnboarding, mustBoxes } from "./agreement-fill";
+import { fillFromOnboarding, fromForms, mustBoxes } from "./agreement-fill";
 import "./agreement-word.css";
 
 /**
@@ -144,9 +144,19 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
   // The onboarding details, read on every desk: they fill the empty boxes and say which boxes must be filled.
   const caseId = prospect.data?.onboardingCaseId ?? null;
   const onboardingCase = useGetOnboardingCase<CaseDetail, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId) } });
-  // The boxes that must be filled (13 Dec 2026): as Onboard details insists. Marked * for whoever fills it in.
-  const must = useMemo(() => (onboardingCase.data ? mustBoxes(toForm(onboardingCase.data.application), entity, holderIndex) : NONE),
+  // The risk profile as the Forms tab holds it, which Compliance approved (15 Dec 2026, the user: "riskabilit should come
+  // from forms only as it is approved by comp and also not allowed to change"): those boxes are filled from it and read
+  // only, the picked ones in blue ("All choices, picked in blue").
+  const formsValues = useMemo(() => (onboardingCase.data ? fromForms(toForm(onboardingCase.data.application), entity, holderIndex) : null),
     [onboardingCase.data, entity, holderIndex]);
+  const fixed = useMemo<ReadonlySet<string>>(() => new Set(Object.keys(formsValues ?? {})), [formsValues]);
+  // The boxes that must be filled (13 Dec 2026): as Onboard details insists. Marked * for whoever fills it in; not those
+  // the Forms tab fills, which nobody types in here.
+  const must = useMemo(() => {
+    if (!onboardingCase.data) return NONE;
+    const all = mustBoxes(toForm(onboardingCase.data.application), entity, holderIndex);
+    return new Set([...all].filter((key) => !fixed.has(key)));
+  }, [onboardingCase.data, entity, holderIndex, fixed]);
   const mustKnown = onboardingCase.data !== undefined;
   const paper = useRef<HTMLDivElement>(null);
   const original = useRef<Blob | null>(null);
@@ -367,9 +377,21 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
     };
   }, []);
   useEffect(() => {
-    if (filledOnce.current || drawing !== "ready" || !mayChange || !onboardingCase.data) return;
+    if (filledOnce.current || drawing !== "ready" || !onboardingCase.data || !formsValues) return;
+    // Sent or signed, it stays as it went (11 Dec 2026).
+    if (!mayChange && (sent || signed)) return;
     filledOnce.current = true;
     const application = toForm(onboardingCase.data.application);
+    // The Forms tab's answers in place of whatever the boxes held (15 Dec 2026): kept for whoever fills it in, shown to
+    // whoever reads it.
+    const answered: AgreementValues = {};
+    for (const [key, value] of Object.entries(formsValues)) {
+      if (held(values.current[key]) !== held(value)) answered[key] = value;
+    }
+    if (!mayChange) {
+      if (Object.keys(answered).length > 0) changeAll(answered);
+      return;
+    }
     void (async () => {
       const shared: AgreementValues = {};
       if (mainHolderId) {
@@ -382,14 +404,14 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
           if (!blank(theirs) && blank(values.current[key])) shared[key] = theirs as string | boolean;
         }
       }
-      const fill = { ...shared, ...fillFromOnboarding(application, { ...values.current, ...shared }, entity, new Date(), holderIndex) };
+      const fill = { ...shared, ...fillFromOnboarding(application, { ...values.current, ...shared }, entity, new Date(), holderIndex), ...answered };
       if (Object.keys(fill).length > 0) {
         changeAll(fill);
         void saveKeys(Object.keys(fill));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawing, mayChange, onboardingCase.data, entity]);
+  }, [drawing, mayChange, onboardingCase.data, entity, formsValues]);
   // What is still blank on each page, counted again as it is typed into.
   useEffect(() => {
     const root = paper.current;
@@ -541,7 +563,7 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
       )}
       {drawing === "ready" && !review && !showPage && (
         <div ref={overrideRegion} className="agreement-form mt-4">
-          <AgreementForm items={form} values={typed} editable={writing} must={mayChange ? must : NONE}
+          <AgreementForm items={form} values={typed} editable={writing} must={mayChange ? must : NONE} fixed={fixed}
             opened={opened} onOpen={(id, count) => setOpened((now) => ({ ...now, [id]: count }))} onChange={change} onFocus={setLastKey} />
         </div>
       )}
