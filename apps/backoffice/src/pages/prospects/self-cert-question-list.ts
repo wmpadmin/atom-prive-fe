@@ -52,10 +52,14 @@ const blank = (value: string | null | undefined) => !value?.trim();
  * - Title from Gender: Male Mr, Female Ms, Other none;
  * - Part 2's first tax-residence country: the country of fiscal residence, else the residence address country; only
  *   while no tax line holds anything.
- * A box already answered is never changed. City and Province/State are not asked on Onboard details.
+ * A box already answered is never changed. City and Province/State are not asked on Onboard details. Nor is the form of a
+ * holder in `locked` ("h0", "h1"…), approved by Compliance, which the server keeps as approved.
+ * Since 15 Dec 2026 kept as soon as the form opens, not on Save (the user: "Yes, fix the self-cert too", then "Save them
+ * on open").
  */
-export function fillFromOnboardDetails(application: FormApplication): FormApplication {
-  const holders = application.holders.map((holder) => {
+export function fillFromOnboardDetails(application: FormApplication, locked?: ReadonlySet<string>): FormApplication {
+  const holders = application.holders.map((holder, index) => {
+    if (locked?.has(`h${index}`)) return holder;
     const next = { ...holder, details: { ...holder.details } };
     const words = holder.fullName?.trim().split(/\s+/).filter(Boolean) ?? [];
     if (words.length > 0 && blank(holder.forenames) && blank(holder.surname)) {

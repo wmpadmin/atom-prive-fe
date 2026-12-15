@@ -1,5 +1,6 @@
 import { Button, Dialog } from "@atomprive/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { putBack } from "./override-keystroke";
 
 /**
  * "Override what was saved?" (14 Dec 2026, point 9 of the 13 Dec list, the user: "edit ka button hta do esa kr k jab
@@ -115,13 +116,9 @@ export function useOverrideAsk(what: string, { enabled }: { enabled: boolean }):
       if (box instanceof HTMLInputElement && !TEXT_TYPES.has(box.type)) return;
       if (!asks(box)) return;
       const { inputType, data } = event as InputEvent;
-      hold(event, box, () => {
-        box.focus();
-        // The held keystroke goes in once Yes is given, so nothing has to be typed twice.
-        if (inputType.startsWith("insert") && data) document.execCommand("insertText", false, data);
-        else if (inputType === "deleteContentBackward") document.execCommand("delete");
-        else if (inputType === "deleteContentForward") document.execCommand("forwardDelete");
-      });
+      // The held keystroke goes in once Yes is given, where it was typed, so nothing has to be typed twice.
+      const caret = { start: box.selectionStart, end: box.selectionEnd };
+      hold(event, box, () => putBack(box, inputType, data, caret));
     };
     // A click on a list, a choice, a date, or a marked button.
     const click = (event: MouseEvent) => {
