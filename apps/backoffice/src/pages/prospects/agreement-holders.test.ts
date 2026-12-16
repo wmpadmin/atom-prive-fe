@@ -3,7 +3,7 @@ import { newApplication } from "../onboarding/application";
 import { AGREEMENT_COPIES, copiesFor } from "./agreement-copies";
 import { fillFromAgreements } from "./agreement-copy";
 import { fillFromOnboarding, mustBoxes } from "./agreement-fill";
-import { signingOf, type AgreementState, type HolderAgreement } from "./agreement-holders";
+import { possessive, signingOf, type AgreementState, type HolderAgreement } from "./agreement-holders";
 
 /** A joint account of two: Raj, the main holder, and Priya. */
 function joint() {
@@ -64,5 +64,11 @@ describe("each holder their own agreement (14 Dec 2026)", () => {
     expect(signingOf(view("SIGNED", "SIGNED"))).toMatchObject({ agreementSigned: true, sent: true, toSign: false });
     // An account of one, read from its own agreement.
     expect(signingOf({ sentAt: "2026-12-14T08:00:00Z" } as AgreementState)).toMatchObject({ sent: true, toSign: true, agreementSigned: false });
+  });
+
+  it("names each holder in full on the buttons, as Documents and Wealth do (16 Dec 2026)", () => {
+    expect(possessive("Walk Spouse Sixteen")).toBe("Walk Spouse Sixteen's");
+    expect(possessive("Walk Sibling Sixteen")).toBe("Walk Sibling Sixteen's");
+    expect(possessive("  Priya  ")).toBe("Priya's");
   });
 });
