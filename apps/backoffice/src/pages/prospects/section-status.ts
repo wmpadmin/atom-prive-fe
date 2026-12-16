@@ -1,6 +1,14 @@
 import type { PaperLine } from "@atomprive/api-client/backoffice";
 
 /**
+ * A paper's newest file, whose state the paper's line shows: the server lists a paper's files newest first. Read from the
+ * end until 16 Dec 2026, so a paper re-uploaded after a rejection still read "Rejected" (round-6 walk, finding 1).
+ */
+export function newestFile<File>(paper: { files: File[] }): File | undefined {
+  return paper.files[0];
+}
+
+/**
  * A checklist paper is done as Approve everything counts it on the server (8 Dec 2026): one that takes files once
  * Compliance approved a file, one that takes none once the desk marked it OK. Not applicable skips nothing (26 Nov 2026).
  */

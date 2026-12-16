@@ -17,7 +17,7 @@ import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { DecideDocument } from "./compliance-review";
 import { AddDocumentDialog, FileStatus, api } from "./prospect-documents";
 import { UploadFolderButton } from "./folder-upload";
-import { daysLeft, paperDone, sectionState, type SectionStatus as Status } from "./section-status";
+import { daysLeft, newestFile, paperDone, sectionState, type SectionStatus as Status } from "./section-status";
 import { formatDate } from "../../lib/labels";
 
 /**
@@ -222,7 +222,7 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   const admin = useStaffUser().activeRole === "ADMIN";
   const mayUpload = editable && withFiles && paper.uploads && mayAddMore && !admin;
   const unsent = paper.files.filter((file) => editable && !file.sentAt && file.reviewState === "AWAITING_REVIEW");
-  const latest = paper.files[paper.files.length - 1];
+  const latest = newestFile(paper);
   const availability = check?.availability ?? null;
   // Approved, its availability and remarks stay as they were (13 Dec 2026, the user: "ek baar comp ne kuch app kiya to
   // dubara upload ya change nhi hoga kuch"); the server refuses once every holder's is approved.

@@ -34,3 +34,24 @@ describe("Review and decide lists each holder's forms (14 Dec 2026, \"Yes, list 
     expect(text([])).not.toContain("Forms");
   });
 });
+
+describe("A paper's line shows its newest copy (16 Dec 2026, round-6 walk finding 1)", () => {
+  const copy = (reviewState: string, uploadedAt: string, sentAt: string | null) => ({ id: uploadedAt, fileName: "bill.pdf",
+    uploadedAt, uploadedBy: "WMP Admin", reviewState, decisionReason: null, expiresOn: null, sentAt });
+  const paper = (files: ReturnType<typeof copy>[]) => ({ ...holder, papers: [{ kind: "PROOF_OF_ADDRESS", title: "Proof of Address",
+    required: true, uploads: true, paperId: "p1", section: "ONBOARDING", afterOnboarding: false, offList: false, files }] }) as unknown as HolderPapers;
+  const shown = (files: ReturnType<typeof copy>[]) => renderToStaticMarkup(
+    <HolderSummary holder={paper(files)} checks={[]} wealth={undefined} wealthLoaded forms={[]} formsLoaded />,
+  ).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  it("reads the new copy sent after a rejection, not the rejected one (the server lists files newest first)", () => {
+    const text = shown([copy("AWAITING_REVIEW", "2026-12-16T04:50:00Z", "2026-12-16T04:51:00Z"),
+      copy("REJECTED", "2026-12-16T04:20:00Z", "2026-12-16T04:21:00Z")]);
+    expect(text).toContain("Proof of Address Awaiting review");
+    expect(text).not.toContain("Rejected");
+  });
+
+  it("still reads Rejected while the rejected copy is the newest", () => {
+    expect(shown([copy("REJECTED", "2026-12-16T04:20:00Z", "2026-12-16T04:21:00Z")])).toContain("Proof of Address Rejected");
+  });
+});
