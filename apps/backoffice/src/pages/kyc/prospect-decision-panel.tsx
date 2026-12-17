@@ -18,7 +18,7 @@ import { useEffect } from "react";
 import { formatDateTime } from "../../lib/labels";
 import { ComplianceDecision } from "../prospects/compliance-review";
 import { profileWord, useProspectForms, type FormsView, type HolderForm } from "../prospects/prospect-forms-api";
-import { owedPaper, paperDone } from "../prospects/section-status";
+import { newestFile, owedPaper, paperDone } from "../prospects/section-status";
 import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
 
 const state = (value: string) => value as keyof typeof reviewStateTones;
@@ -103,9 +103,9 @@ function formsOf(view: FormsView | undefined, holder: HolderPapers): HolderForm[
   return (own?.forms ?? []).filter((form) => form.asked);
 }
 
-/** Where a paper not approved yet stands: its latest file's review, a file the desk has not sent, or no file. */
+/** Where a paper not approved yet stands: its newest file's review, a file the desk has not sent, or no file. */
 function standing(paper: PaperLine) {
-  const latest = paper.files.at(-1);
+  const latest = newestFile(paper);
   if (!latest) return <span className="shrink-0 text-xs text-ink-muted">No file</span>;
   if (!latest.sentAt && latest.reviewState === "AWAITING_REVIEW") return <Badge tone="warning">Not sent</Badge>;
   return <Badge tone={reviewStateTones[state(latest.reviewState)] ?? "info"}>{reviewStateLabels[state(latest.reviewState)] ?? latest.reviewState}</Badge>;

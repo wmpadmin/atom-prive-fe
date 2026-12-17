@@ -1,6 +1,6 @@
 import type { PaperFile } from "@atomprive/api-client/backoffice";
 import { describe, expect, it } from "vitest";
-import { daysLeft, owedPaper, paperDone, sectionState } from "./section-status";
+import { daysLeft, newestFile, owedPaper, paperDone, sectionState } from "./section-status";
 
 const file = (reviewState: string, sent = true): PaperFile => ({
   id: crypto.randomUUID(), fileName: "a.pdf", uploadedAt: "2026-12-08T10:00:00Z", uploadedBy: "Ops",
@@ -87,5 +87,13 @@ describe("sectionState", () => {
   it("leaves out papers Compliance left off the holder's own list", () => {
     const rows = [paper([file("APPROVED")]), paper([file("AWAITING_REVIEW")], { offList: true })];
     expect(sectionState(rows, none)).toEqual({ status: "COMPLETE", done: 1, owed: 1 });
+  });
+});
+
+describe("newestFile (16 Dec 2026, round-6 walk finding 1)", () => {
+  it("takes the first file, as the server lists a paper's files newest first", () => {
+    const fresh = file("AWAITING_REVIEW");
+    expect(newestFile({ files: [fresh, file("REJECTED")] })).toBe(fresh);
+    expect(newestFile({ files: [] })).toBeUndefined();
   });
 });

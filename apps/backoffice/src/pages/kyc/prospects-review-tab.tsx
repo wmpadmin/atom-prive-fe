@@ -17,6 +17,7 @@ import { useKycNews } from "./kyc-news";
 import { NewTag } from "./kyc-news-marks";
 import { formsWaitingOf, prospectWaits } from "./compliance-waiting";
 import { spreadOver } from "./column-spread";
+import { alsoWaitingOf, waitingOf, WEALTH_SENT, type Sent } from "./queue-waiting";
 
 /** Only what waits on Compliance's decision (12 Dec 2026); what was decided is on KYC document review. */
 const STANDINGS = [
@@ -45,7 +46,10 @@ function standingOf(row: ProspectReviewRow): { label: string; tone: "warning" | 
   const whose = (paper: ProspectReviewRow["papers"][number]) =>
     (paper as { customerId?: string | null }).customerId ?? row.customerId ?? null;
   const waiting = row.papers.find((paper) => paper.reviewState === "AWAITING_REVIEW");
-  if (waiting || row.wealthWaiting) return { label: "Pending", tone: "warning", holder: waiting ? whose(waiting) : row.customerId ?? null };
+  // A form waiting counts as a paper does (16 Dec 2026): it opens the holder whose form it is.
+  if (waiting || row.wealthWaiting || formsWaitingOf(row) > 0) {
+    return { label: "Pending", tone: "warning", holder: waiting ? whose(waiting) : alsoWaitingOf(row)?.[0]?.customerId ?? row.customerId ?? null };
+  }
   const latest = new Map<string, ProspectReviewRow["papers"][number]>();
   for (const paper of row.papers) {
     const was = latest.get(paper.title);
@@ -63,20 +67,6 @@ const state = (value: string) => value as keyof typeof reviewStateTones;
 
 /** How many paper names a row shows before "+N more" (24 Nov 2026). */
 const FOLDED_NAMES = 2;
-
-/** One thing the prospect sent: each paper, and the wealth table while it waits. */
-type Sent = { title: string; reviewState: string; sentAt?: string | null };
-
-/** The wealth table's own state in the lists (8 Dec 2026): sent, not a paper awaiting review. */
-const WEALTH_SENT = "WEALTH_SENT";
-
-function sentBy(row: ProspectReviewRow): Sent[] {
-  // The latest sent first (13 Dec 2026, the user: "uploaded col should show the recent doc", then "Only papers, latest
-  // first"), so the two names shown are what came in last; the list behind "+N more" in the same order.
-  const papers: Sent[] = row.papers.map((paper) => ({ title: paper.title, reviewState: paper.reviewState, sentAt: paper.sentAt }))
-    .sort((one, other) => (other.sentAt ?? "").localeCompare(one.sentAt ?? ""));
-  return row.wealthWaiting ? [...papers, { title: "Wealth table", reviewState: WEALTH_SENT, sentAt: null }] : papers;
-}
 
 /**
  * A small list floating over the table (24 Nov 2026), so the row keeps its height however long the list is. Fixed to the
@@ -130,10 +120,10 @@ function Floating({ trigger, triggerClass, label, children }: {
   );
 }
 
-/** "+N more" (24 Nov 2026): every paper the prospect sent, with its state and when it came. */
+/** "+N more" (24 Nov 2026): everything waiting on Compliance (16 Dec 2026), with its state and when it came. */
 function MorePapers({ sent, more }: { sent: Sent[]; more: number }) {
   return (
-    <Floating trigger={`+${more} more`} label="Every paper sent"
+    <Floating trigger={`+${more} more`} label="Waiting on your decision"
       triggerClass="shrink-0 font-semibold whitespace-nowrap text-primary-700 hover:underline">
       <ul className="divide-y divide-line text-sm">
         {sent.map((one, index) => (
@@ -208,7 +198,7 @@ const MOVABLE: Column[] = [
     id: "uploaded",
     label: "Uploaded",
     cell: (row) => {
-      const sent = sentBy(row);
+      const sent = waitingOf(row);
       if (sent.length === 0) return <span className="text-ink-muted">Nothing sent yet</span>;
       const more = sent.length - FOLDED_NAMES;
       return (

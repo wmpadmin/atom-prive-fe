@@ -65,8 +65,11 @@ export function useHolderAgreement(prospectId: string, holderId: string | null) 
   });
 }
 
-/** Whose agreement it is in a joint account's buttons: "Priya's"; an account of one says none. */
-export const possessive = (name: string) => `${name.trim().split(/\s+/)[0] ?? name}'s`;
+/**
+ * Whose agreement it is in a joint account's buttons, by the full name as on Documents and Wealth (16 Dec 2026: holders
+ * sharing a first name read alike): "Priya Mehta's"; an account of one says none.
+ */
+export const possessive = (name: string) => `${name.trim()}'s`;
 
 /**
  * Where the whole account's agreements stand (14 Dec 2026), for the next step and the steps bar: every holder's signed,
