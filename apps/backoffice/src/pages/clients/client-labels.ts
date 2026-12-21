@@ -36,6 +36,11 @@ export const clientKindLabels: Record<CustomerRow["clientType"], string> = {
   ENTITY: "Entity",
 };
 
+/** The same, for a reading that sends the kind as plain text. */
+export function clientKindLabel(kind: string) {
+  return clientKindLabels[kind as CustomerRow["clientType"]] ?? kind;
+}
+
 /** All clients as it was left, with its search, filters and page, for links back to it from a client. */
 export function clientsHref(state: unknown) {
   const search = (state as { list?: unknown } | null)?.list;

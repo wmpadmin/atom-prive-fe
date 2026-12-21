@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress, t
 import { Link, useNavigate } from "react-router";
 import { useBookPanel } from "../../components/book-panel";
 import type { FigureDetail } from "../client-workspace/figure-panel";
+import { clientKindLabel } from "../clients/client-labels";
 import { formatDate, formatRelative } from "../../lib/labels";
 import { Chart, ink } from "../book/overview-charts";
 import { CardMenu, CustomizeButton, LayoutGrid, useViewLayout, type LayoutMeta, type ViewLayoutState } from "../layout/custom-view";
@@ -561,7 +562,7 @@ function ClientBookCard({ data }: { data: BookOverview }) {
                         </Link>
                         {/* Wrapped to two lines at most, every word shown, rather than cut. */}
                         <span className="line-clamp-2 block max-w-48 text-xs break-words text-ink-muted">
-                          {[row.code, typeLabel(row.customerType), row.city].filter(Boolean).join(" · ")}
+                          {[row.code, clientKindLabel(row.customerType), row.city].filter(Boolean).join(" · ")}
                         </span>
                         {file && (
                           <span className="mt-0.5 block text-3xs font-semibold text-primary-700">
@@ -1381,10 +1382,6 @@ function bankFileNote(names: string[]) {
 
 function eventLine(event: BookUpcoming) {
   return [event.title, event.detail, formatDate(event.on)].filter(Boolean).join(" · ");
-}
-
-function typeLabel(type: string) {
-  return type === "ENTITY" ? "Entity" : type === "INDIVIDUAL" ? "Individual" : type;
 }
 
 function plural(count: number, one: string, many: string) {
