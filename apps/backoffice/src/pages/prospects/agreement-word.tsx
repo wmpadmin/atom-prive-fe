@@ -736,7 +736,7 @@ export function ProspectSelfCertification({ prospectId, entity, locked, holderKe
     current.current = draft;
   }, [draft]);
   // RM/Operations fill it in; the Admin reads it, then signs it or sends it back (11 Dec 2026).
-  const mayEdit = Boolean(onboarding.data && !onboarding.data.submittedAt) && !kept && certs.isSuccess
+  const mayEdit = Boolean(onboarding.data && !onboarding.data.closed) && !kept && certs.isSuccess
     && (user.activeRole === "ADVISOR" || user.activeRole === "OPERATIONS")
     && hasAnyAuthority(user, "ONBOARD_CLIENTS:CHANGE", "ONBOARD_CLIENTS:OWN_CLIENTS");
   const [saving, setSaving] = useState(false);
