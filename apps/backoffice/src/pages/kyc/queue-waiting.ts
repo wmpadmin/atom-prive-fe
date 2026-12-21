@@ -36,3 +36,16 @@ export function waitingOf(row: ProspectReviewRow): Sent[] {
   }
   return newestFirst([...papers, ...also]);
 }
+
+/** The newest of these sends, compared as times. */
+const newestOf = (times: (string | null | undefined)[]) => times.filter((at): at is string => !!at)
+  .reduce<string | undefined>((best, at) => (best === undefined || Date.parse(at) > Date.parse(best) ? at : best), undefined);
+
+/**
+ * When the row's latest came in, for "Put on file" (16 Dec 2026, after round-6 walk finding 2: the column read the papers
+ * only, so a wealth table or form sent just now still read "latest 6 days ago"): the newest send of what waits, as
+ * listed under Uploaded; with nothing waiting (ready for the final decision), the newest paper sent, as before.
+ */
+export function lastSentOf(row: ProspectReviewRow): string | undefined {
+  return newestOf(waitingOf(row).map((one) => one.sentAt)) ?? newestOf(row.papers.map((paper) => paper.sentAt));
+}
