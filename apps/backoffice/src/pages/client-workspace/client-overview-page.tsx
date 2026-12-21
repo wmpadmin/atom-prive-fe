@@ -18,6 +18,7 @@ import { TableColumns } from "../../components/table-columns";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { Chart, ink } from "../book/overview-charts";
+import { clientKindLabel } from "../clients/client-labels";
 import { INK } from "../portfolios/asset-classes";
 import { CardMenu, CustomizeButton, LayoutGrid, useViewLayout, type LayoutMeta } from "../layout/custom-view";
 import { ReportButton } from "../layout/report";
@@ -1395,7 +1396,7 @@ function titleCase(text: string) {
 
 /** The design's subtitle: what kind of client, and how many entities across which jurisdictions. */
 function subtitle(data: ClientWorkspace) {
-  const kind = [data.customerType === "ENTITY" ? "Entity" : "Individual",
+  const kind = [clientKindLabel(data.customerType),
     data.segment === "HNW_PLUS" ? "HNW+" : data.segment === "FOUNDATION" ? "Foundation" : data.segment].filter(Boolean).join(" · ");
   const places = data.jurisdictions.length <= 1 ? data.jurisdictions.join("")
     : `${data.jurisdictions.slice(0, -1).join(", ")} and ${data.jurisdictions[data.jurisdictions.length - 1]}`;
