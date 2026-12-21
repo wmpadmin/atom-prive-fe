@@ -10,7 +10,7 @@ let next = 0;
 const paper = (files: PaperFile[], more: Partial<PaperLine> = {}): PaperLine => ({
   kind: "OTHER", title: `Paper ${++next}`, required: true, files, instructions: null, dueOn: null, requested: false,
   expiryRequired: false, multipleFiles: false, paperId: `p${next}`, section: null, serial: null, uploads: true,
-  serialLabel: null, afterOnboarding: false, offList: false, ownSection: null, addedBy: null, ...more,
+  serialLabel: null, afterOnboarding: false, offList: false, ownSection: null, addedBy: null, remark: null, ...more,
 });
 
 describe("holderCount", () => {

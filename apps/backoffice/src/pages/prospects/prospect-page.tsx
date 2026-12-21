@@ -36,6 +36,7 @@ import { ProspectOnboardDetails } from "./prospect-onboard-details";
 import { nextStepTab, previousStepTab } from "./next-tab";
 import { ProspectForm } from "./prospect-form";
 import { withCompliance } from "./prospect-labels";
+import { useMarkProspectOpened } from "./prospect-news";
 import { ProspectWorldCheck } from "./prospect-world-check";
 import { LOST_REASONS, OPEN_STATUSES, shownStatus } from "./prospect-labels";
 import { LostDialog, Muted, Reopen } from "./prospect-panel";
@@ -96,6 +97,8 @@ export function ProspectPage() {
   const work = useDeskWork(id, prospect.data?.onboardingCaseId ?? null,
     Boolean(shown) && !["DRAFT", "CONVERTED"].includes(shown?.status ?? "") && !["PENDING", "STOPPED"].includes(shown?.worldCheck ?? ""),
     mayOpenScreen(user, WEALTH_SHEET));
+  // Opened, so nothing on it is new to the reader on Prospective Clients any more (19 Dec 2026).
+  useMarkProspectOpened(id, Boolean(shown));
   const [assigningOps, setAssigningOps] = useState(false);
   // The tab the Head of Operations' Next on Details goes to once somebody is assigned (11 Dec 2026).
   const [thenTab, setThenTab] = useState<Tab | null>(null);

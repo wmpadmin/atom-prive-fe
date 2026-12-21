@@ -88,6 +88,19 @@ export function formatDateTime(value: string | null | undefined, fallback = "Nev
   return value ? dateTimeFormatter().format(new Date(value)) : fallback;
 }
 
+/** "today, 10:20 am", "yesterday, 4:30 pm", then the date and time (19 Dec 2026, the marks on Prospective Clients). */
+export function formatDayTime(value: string) {
+  const at = new Date(value);
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const dayBefore = new Date(midnight);
+  dayBefore.setDate(dayBefore.getDate() - 1);
+  if (at < dayBefore) return formatDateTime(value);
+  const clock = preference("timeFormat");
+  const time = formatter(`time.${clock}`, { hour: clock === "12" ? "numeric" : "2-digit", minute: "2-digit", hour12: clock === "12" });
+  return `${at < midnight ? "yesterday" : "today"}, ${time.format(at)}`;
+}
+
 /** "Just now", "12 min ago", "3 hr ago", "2 days ago", then the date. */
 export function formatRelative(value: string | null | undefined, fallback = "Never") {
   if (!value) return fallback;

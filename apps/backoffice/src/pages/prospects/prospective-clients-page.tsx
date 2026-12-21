@@ -22,8 +22,8 @@ import { StaffStack, StaffWithName } from "../clients/staff-stack";
 import { ListReportButton, saidFilters } from "../layout/list-report";
 import { everyPage, toCsv } from "../layout/list-rows";
 import { ProspectForm } from "./prospect-form";
-import { ComplianceWaitingSign } from "./compliance-waiting-sign";
-import { useProspectNews, type Waiting } from "./prospect-news";
+import { ComplianceWaitingSign, ProspectNewsMarks } from "./compliance-waiting-sign";
+import { useProspectNews, type News, type Waiting } from "./prospect-news";
 import { rmsOf } from "./relationship-managers";
 import { ONBOARDING_STAGE_LABELS, ONBOARDING_STAGE_PILLS, STATUS_LABELS, shownStatus, withCompliance } from "./prospect-labels";
 
@@ -72,12 +72,15 @@ export function ProspectiveClientsPage() {
 
   const [params] = useSearchParams();
   const opened = params.get("open");
-  // "New" on a row the bell told the reader about since they last opened it (13 Dec 2026), as on the KYC review queue.
+  // What waits on the desk for each prospect (14 Dec 2026), and what is new on it since the reader last opened it (19 Dec
+  // 2026, an RM and Operations only).
   const news = useProspectNews().data;
   const marked = new Set(news?.prospects ?? []);
-  // What Compliance said, by prospect, for the box beside each one's warning sign.
+  // What was said, by prospect, for the box beside each one's marks.
   const said = new Map<string, Waiting[]>();
   for (const one of news?.waiting ?? []) said.set(one.prospectId, [...(said.get(one.prospectId) ?? []), one]);
+  const happened = new Map<string, News[]>();
+  for (const one of news?.news ?? []) happened.set(one.prospectId, [...(happened.get(one.prospectId) ?? []), one]);
   const [query, setQuery] = useState("");
   // Opened at one stage from the overview's pipeline, which says which in the address.
   const [status, setStatus] = useState<StatusFilter>(() => {
@@ -336,8 +339,10 @@ export function ProspectiveClientsPage() {
               {row.fullName}
               {/* Beside the name (14 Dec 2026, the user: "remove krdo ise bs esa kro red dot rdo client row p client name k
                   sath", then "the row on the dot should only come any doc asked my comp", then a warning sign in place of
-                  the dot, mockup approved): Compliance are waiting on the desk for a paper, form or wealth table. */}
+                  the dot, mockup approved): something waits on the desk. Then what is new (19 Dec 2026): a green tick for
+                  a go-ahead from Compliance, a red dot for the rest. */}
               {marked.has(row.id) && <ComplianceWaitingSign items={said.get(row.id) ?? []} />}
+              <ProspectNewsMarks items={happened.get(row.id) ?? []} />
             </td>
             {show("type") && (
               <td className="px-4 py-3">{row.clientType === "ENTITY" ? "Entity" : "Individual"}</td>
