@@ -16,12 +16,13 @@ import { http, type ApiError } from "@atomprive/api-client";
 import { Alert, Button, Field, SelectInput, TextArea, cn, useProtectFile } from "@atomprive/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleX, CloudUpload, FileText, ShieldCheck, TriangleAlert, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { hasAuthority } from "../../lib/permissions";
 import { formatDateTime } from "../../lib/labels";
 import { lockedPaperName, saveLockedFile } from "../../lib/download";
+import { historyLines, listedFromStart, sharedRemark, type PapersDecision } from "./papers-decisions";
 
 /**
  * Compliance's part of a prospect (23 Nov 2026), on the prospect's own page rather than a list of their own: each
@@ -39,7 +40,7 @@ export const REJECTION_REASONS: Record<ApprovalDecisionRequestReason & string, s
 
 // The Admin's sign-off (4 Dec 2026) adds two kinds, read by name until the API client is regenerated.
 const EVENT: Record<ReviewEvent["kind"] | "ADMIN_APPROVED" | "ADMIN_REJECTED" | "WEALTH_APPROVED" | "WEALTH_REJECTED"
-  | "FORM_APPROVED" | "FORM_REJECTED",
+  | "FORM_APPROVED" | "FORM_REJECTED" | "PAPERS_APPROVED" | "PAPERS_REJECTED",
   { label: string; tone: string }> = {
   SENT: { label: "Sent to Compliance", tone: "bg-primary-50 text-primary-700" },
   RESENT: { label: "Sent again", tone: "bg-primary-50 text-primary-700" },
@@ -53,6 +54,9 @@ const EVENT: Record<ReviewEvent["kind"] | "ADMIN_APPROVED" | "ADMIN_REJECTED" | 
   // One holder's wealth table decided on its own (8 Dec 2026).
   WEALTH_APPROVED: { label: "Approved", tone: "bg-emerald-50 text-emerald-700" },
   WEALTH_REJECTED: { label: "Rejected", tone: "bg-red-50 text-red-700" },
+  // Documents decided, one or several at once (21 Dec 2026).
+  PAPERS_APPROVED: { label: "Approved", tone: "bg-emerald-50 text-emerald-700" },
+  PAPERS_REJECTED: { label: "Rejected", tone: "bg-red-50 text-red-700" },
   // One holder's risk questionnaire or self-certification decided on its own (11 Dec 2026).
   FORM_APPROVED: { label: "Approved", tone: "bg-emerald-50 text-emerald-700" },
   FORM_REJECTED: { label: "Rejected", tone: "bg-red-50 text-red-700" },
@@ -428,8 +432,10 @@ export function ReopenCompliance({ prospectId }: { prospectId: string }) {
 }
 
 /** Every send and decision, oldest first. */
-export function ReviewHistory({ events: every, prospectId, holder, holders = [] }: {
+export function ReviewHistory({ events: every, decisions = [], prospectId, holder, holders = [] }: {
   events: ReviewEvent[];
+  /** Compliance's decisions on the documents (21 Dec 2026), shown among the sends by time. */
+  decisions?: PapersDecision[];
   prospectId?: string;
   /** One holder's tab of a shared account (8 Dec 2026): only the lines about them, and those about the whole account. */
   holder?: { customerId: string; name: string; primary?: boolean };
@@ -437,12 +443,14 @@ export function ReviewHistory({ events: every, prospectId, holder, holders = [] 
   holders?: TabHolder[];
 }) {
   const protect = useProtectFile();
-  // Which sends have their papers open (8 Dec 2026): each send is one short line, its papers under Show.
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  // Which lines were opened or closed from how they start (8 Dec 2026): each is one short line, its papers under Show.
+  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   // Newest first (8 Dec 2026, the user: "last in first out"); the server sends them oldest first.
-  const events = (holder ? onHolderTab(every, holder) : every).map((one, i) => ({ one, key: `${one.at}-${i}` })).reverse();
-  if (events.length === 0) return null;
-  const toggle = (key: string) => setShown((was) => {
+  const lines = historyLines(holder ? onHolderTab(every, holder) : every,
+    holder ? decisions.filter((one) => one.holderId === holder.customerId) : decisions)
+    .map((line, i) => ({ line, key: `${line.at}-${i}` })).reverse();
+  if (lines.length === 0) return null;
+  const toggle = (key: string) => setTurned((was) => {
     const next = new Set(was);
     if (!next.delete(key)) next.add(key);
     return next;
@@ -469,23 +477,26 @@ export function ReviewHistory({ events: every, prospectId, holder, holders = [] 
             </tr>
           </thead>
           <tbody>
-            {events.map(({ one, key }) => {
+            {lines.map(({ line, key }) => {
+              if (line.decision) {
+                const { decision } = line;
+                return (
+                  <HistoryRow key={key} at={decision.at} by={decision.by} step={decision.approved ? "PAPERS_APPROVED" : "PAPERS_REJECTED"}
+                    client={holders.find((each) => each.customerId === decision.holderId)?.name ?? holder?.name ?? "—"}>
+                    <DecisionLine decision={decision} open={turned.has(key) !== listedFromStart(decision)} onToggle={() => toggle(key)} />
+                  </HistoryRow>
+                );
+              }
+              const one = line.event;
               // The comments and Compliance's own files go with a decision (8 Dec 2026), read by name until the API
               // client is regenerated.
               const more = one as ReviewEvent & { comment?: string | null; files?: DecisionFile[] };
               const sent = (one.kind === "SENT" || one.kind === "RESENT") && one.note ? readSent(one.note) : null;
               const clients = clientsOf(one);
               return (
-                <tr key={key} className="border-b border-slate-100 align-baseline last:border-b-0">
-                  <td className="px-2.5 py-2.5 whitespace-nowrap text-ink-soft">{formatDateTime(one.at)}</td>
-                  <td className="px-2.5 py-2.5 font-semibold">{clients.join(", ")}</td>
-                  <td className="px-2.5 py-2.5">
-                    <span className={cn("inline-block min-w-36 rounded-full px-2 py-0.5 text-center text-xs font-semibold whitespace-nowrap",
-                      EVENT[one.kind as keyof typeof EVENT].tone)}>{EVENT[one.kind as keyof typeof EVENT].label}</span>
-                  </td>
-                  <td className="min-w-0 px-2.5 py-2.5">
+                <HistoryRow key={key} at={one.at} by={one.by} step={one.kind as keyof typeof EVENT} client={clients.join(", ")}>
                     {one.reason && <span className="mr-2 font-medium">{REJECTION_REASONS[one.reason]}</span>}
-                    {sent ? <SentLine sent={sent} named={clients.length > 1} open={shown.has(key)} onToggle={() => toggle(key)} />
+                    {sent ? <SentLine sent={sent} named={clients.length > 1} open={turned.has(key)} onToggle={() => toggle(key)} />
                       : (one.kind as string).startsWith("WEALTH_") ? (
                         <span><span className="font-semibold text-ink-soft">Wealth table</span>
                           {one.note && <span className="text-ink-soft"> · "{one.note}"</span>}</span>
@@ -505,15 +516,28 @@ export function ReviewHistory({ events: every, prospectId, holder, holders = [] 
                         ))}
                       </span>
                     )}
-                  </td>
-                  <td className="px-2.5 py-2.5 whitespace-nowrap text-ink-muted">{one.by}</td>
-                </tr>
+                </HistoryRow>
               );
             })}
           </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+function HistoryRow({ at, client, step, by, children }: { at: string; client: string; step: keyof typeof EVENT; by: string; children: ReactNode }) {
+  return (
+    <tr className="border-b border-slate-100 align-baseline last:border-b-0">
+      <td className="px-2.5 py-2.5 whitespace-nowrap text-ink-soft">{formatDateTime(at)}</td>
+      <td className="px-2.5 py-2.5 font-semibold">{client}</td>
+      <td className="px-2.5 py-2.5">
+        <span className={cn("inline-block min-w-36 rounded-full px-2 py-0.5 text-center text-xs font-semibold whitespace-nowrap",
+          EVENT[step].tone)}>{EVENT[step].label}</span>
+      </td>
+      <td className="min-w-0 px-2.5 py-2.5">{children}</td>
+      <td className="px-2.5 py-2.5 whitespace-nowrap text-ink-muted">{by}</td>
+    </tr>
   );
 }
 
@@ -610,7 +634,7 @@ function readSent(note: string): SentNote | null {
   return { papers, more, wealth };
 }
 
-/** One send in a line (8 Dec 2026): "22 papers · Show", the papers listed underneath when opened; the wealth table by name. */
+/** One send in a line (8 Dec 2026): "22 documents · Show", the papers listed underneath when opened; the wealth table by name. */
 function SentLine({ sent, named, open, onToggle }: { sent: SentNote; named: boolean; open: boolean; onToggle: () => void }) {
   const count = sent.papers.length + sent.more;
   // The holder's name only where the history isn't on their own tab and the send was for more than one person.
@@ -620,13 +644,10 @@ function SentLine({ sent, named, open, onToggle }: { sent: SentNote; named: bool
   return (
     <>
       <span className="font-semibold text-ink-soft">
-        {count} paper{count === 1 ? "" : "s"}{wealth ? ` and the ${wealth.charAt(0).toLowerCase()}${wealth.slice(1)}` : ""}
+        {count} document{count === 1 ? "" : "s"}{wealth ? ` and the ${wealth.charAt(0).toLowerCase()}${wealth.slice(1)}` : ""}
       </span>
       {" · "}
-      <button type="button" aria-expanded={open} onClick={onToggle}
-        className="font-semibold text-primary-700 underline decoration-dotted underline-offset-2 hover:text-primary-800">
-        {open ? "Hide" : "Show"}
-      </button>
+      <ShowButton open={open} onToggle={onToggle} />
       {open && (
         <span className="mt-1.5 block gap-7 rounded-lg border border-line px-3 py-2 text-xs text-ink-soft sm:columns-2">
           {sent.papers.map((one, i) => (
@@ -637,6 +658,44 @@ function SentLine({ sent, named, open, onToggle }: { sent: SentNote; named: bool
             </span>
           ))}
           {sent.more > 0 && <span className="block py-1 text-ink-muted">and {sent.more} more</span>}
+        </span>
+      )}
+    </>
+  );
+}
+
+function ShowButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle}
+      className="font-semibold text-primary-700 underline decoration-dotted underline-offset-2 hover:text-primary-800">
+      {open ? "Hide" : "Show"}
+    </button>
+  );
+}
+
+/**
+ * Compliance's decision on one or more documents in a line (21 Dec 2026, mockup approved): the document by name, or how
+ * many and Show; a remark they share said once, else each under its own document.
+ */
+function DecisionLine({ decision, open, onToggle }: { decision: PapersDecision; open: boolean; onToggle: () => void }) {
+  const { papers } = decision;
+  const remark = sharedRemark(decision);
+  const files = (many: number) => many > 1 && <span className="text-ink-muted"> · {many} files</span>;
+  return (
+    <>
+      <span className="font-semibold text-ink-soft">{papers.length === 1 ? papers[0].paper : `${papers.length} documents`}</span>
+      {papers.length === 1 && files(papers[0].files)}
+      {remark && <span className="text-ink-soft"> · "{remark}"</span>}
+      {papers.length > 1 && <>{" · "}<ShowButton open={open} onToggle={onToggle} /></>}
+      {papers.length > 1 && open && (
+        <span className={cn("mt-1.5 block gap-7 rounded-lg border border-line px-3 py-2 text-xs text-ink-soft",
+          !listedFromStart(decision) && "sm:columns-2")}>
+          {papers.map((one, i) => (
+            <span key={i} className="block break-inside-avoid border-b border-slate-100 py-1">
+              {one.paper}{files(one.files)}
+              {!remark && one.remark && <span className="block text-ink-muted">"{one.remark}"</span>}
+            </span>
+          ))}
         </span>
       )}
     </>

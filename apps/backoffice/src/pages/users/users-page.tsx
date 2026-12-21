@@ -34,6 +34,7 @@ const MOVABLE: {
   align: "left" | "right";
   nowrap?: boolean;
   tone?: string;
+  width?: string;
   /** What a column is waiting on, where the firm has not built the thing that fills it yet. */
   note?: string;
   cell: (user: StaffUserSummary) => ReactNode;
@@ -50,6 +51,8 @@ const MOVABLE: {
     id: "role",
     label: "Role",
     align: "left",
+    // Room for somebody with every role on one line where the screen has it (21 Dec 2026, the user).
+    width: "w-136 min-w-72",
     tone: "text-ink-soft",
     cell: (user) => roleList(user.roles),
   },
@@ -66,14 +69,6 @@ const MOVABLE: {
     label: "Status",
     align: "left",
     cell: (user) => <StatusBadge status={user.status} />,
-  },
-  {
-    id: "declarations",
-    label: "Declarations",
-    align: "left",
-    tone: "text-ink-muted",
-    note: "Filled in once staff declarations are built",
-    cell: () => "—",
   },
   {
     id: "lastActive",
@@ -258,10 +253,11 @@ export function UsersPage() {
                       "cursor-grab touch-none px-4 py-3 select-none",
                       column.align === "right" ? "text-right" : "text-left",
                       column.nowrap && "whitespace-nowrap",
+                      column.width,
                       drag.dragging === column.id && "cursor-grabbing opacity-40",
                       drag.over === column.id && "bg-primary-50",
                     )}
-                    // Two of these columns are empty until the firm builds what fills them, and the
+                    // One of these columns is empty until the firm builds what fills it, and the
                     // heading is the only place that says so — kept in front of how to move it.
                     title={column.note === undefined
                       ? `Drag to move ${column.label}`
@@ -316,6 +312,7 @@ export function UsersPage() {
                         column.align === "right" && "text-right tabular-nums",
                         column.nowrap && "whitespace-nowrap",
                         column.tone,
+                        column.width,
                       )}
                     >
                       {column.cell(user)}
