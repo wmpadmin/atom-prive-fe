@@ -347,7 +347,7 @@ export function RiskForm({ prospectId, entity, index, name, readOnly, onSaved, o
   }
   const dirty = draft !== null && savedJson !== null && JSON.stringify(draft) !== savedJson;
 
-  const locked = readOnly || Boolean(onboarding.data?.submittedAt) || Boolean(onboarding.data?.withTheAdmin);
+  const locked = readOnly || Boolean(onboarding.data?.closed) || Boolean(onboarding.data?.withTheAdmin);
   // Open to answer, with no Edit (14 Dec 2026, point 9): changing a saved answer asks "Override what was saved?" first.
   const writing = !locked;
   const override = useOverrideAsk(`${name}'s questionnaire`, { enabled: !locked });

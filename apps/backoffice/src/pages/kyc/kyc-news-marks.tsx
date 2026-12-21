@@ -32,10 +32,11 @@ export function NewOnTab({ count, on }: { count: number; on: boolean }) {
  * A red dot beside the menu item while anything waits on Compliance's decision (12 Dec 2026, the user: "jab bhi koi new
  * appr aye red indicator dot jaisa dedo ke need action", chose a dot with no number, the red of Needs action, shown
  * "While anything waits", opened or not; the queue's own marks stay pale blue). How many is said to a screen reader.
+ * Green on Prospective Clients while all that is new is go-aheads from Compliance (19 Dec 2026, mockup approved).
  */
-export function WaitingInMenu({ count, word = "waiting" }: { count: number; word?: string }) {
+export function WaitingInMenu({ count, word = "waiting", tone = "red" }: { count: number; word?: string; tone?: "red" | "green" }) {
   return (
-    <span className="size-2.5 shrink-0 rounded-full bg-red-600">
+    <span className={cn("size-2.5 shrink-0 rounded-full", tone === "green" ? "bg-green-600" : "bg-red-600")}>
       <span className="sr-only">{count} {word}</span>
     </span>
   );

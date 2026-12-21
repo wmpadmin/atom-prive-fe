@@ -1,5 +1,5 @@
 import { cn, TextInput } from "@atomprive/ui";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { suggestMatches } from "./suggest-match";
 
 /** One thing offered: what goes in the box, and what else to show beside it, such as the area a postal code covers. */
@@ -17,7 +17,7 @@ const SHOWN = 50;
  *
  * <p>Arrow keys move through the list, Enter takes the one marked, Escape closes it.
  */
-export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder, disabled, required, ...aria }: {
+export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder, disabled, required, arrow, ...aria }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
@@ -26,10 +26,13 @@ export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder
   placeholder?: string;
   disabled?: boolean;
   required?: boolean;
+  /** Drawn with the arrow of a dropdown, for a box that is picked from first and typed into second. */
+  arrow?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
   const listId = useId();
+  const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
   // Narrowed only by what is typed now: a box opened with something already in it offers everything, so what
@@ -38,6 +41,11 @@ export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder
   // A name typed in full now lists itself first, not the whole list (14 Dec 2026, "Yes, fix 2").
   const matching = suggestMatches(offered, narrowing ? value : "", SHOWN);
   const showing = open && !disabled && matching.length > 0;
+
+  // The row the keyboard is on, kept in sight as it moves.
+  useEffect(() => {
+    if (showing && at >= 0) list.current?.children[at]?.scrollIntoView({ block: "nearest" });
+  }, [showing, at]);
 
   const take = (one: Offered) => {
     onChange(one.value);
@@ -79,6 +87,7 @@ export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder
         placeholder={placeholder}
         disabled={disabled}
         required={required}
+        className={arrow ? "select-control pr-9" : undefined}
         onChange={(event) => {
           onChange(event.target.value);
           setOpen(true);
@@ -100,6 +109,7 @@ export function SuggestInput({ id, value, onChange, onBlur, offered, placeholder
       />
       {showing && (
         <ul
+          ref={list}
           id={listId}
           role="listbox"
           className="absolute top-full right-0 left-0 z-30 mt-1 max-h-64 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg"

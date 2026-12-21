@@ -72,7 +72,7 @@ import { mayOpenScreen } from "./lib/screen-access";
 import { BookPanelHost } from "./components/book-panel";
 import { fullMoney, fullNumber } from "./lib/money";
 import { useWaitingAtCompliance } from "./pages/kyc/compliance-waiting";
-import { useProspectNewsCount } from "./pages/prospects/prospect-news";
+import { useProspectMenuMark } from "./pages/prospects/prospect-news";
 import { WaitingInMenu } from "./pages/kyc/kyc-news-marks";
 
 // Menu items appear as their screens are built; each is hidden from people the permission matrix doesn't allow (#75, #85).
@@ -240,10 +240,10 @@ function useWaitingOn(to: string) {
  */
 function useNewOn(to: string) {
   const waiting = useWaitingAtCompliance(to === "/kyc");
-  const prospects = useProspectNewsCount();
+  const prospects = useProspectMenuMark().count;
   if (to === "/kyc") return waiting;
-  // The prospects Compliance are waiting on the desk for, for an RM, Operations or the Admin (14 Dec 2026): the same red
-  // dot as on their rows, gone once the paper is uploaded.
+  // The prospects with something waiting on the desk, for an RM, Operations or the Admin (14 Dec 2026), or something new
+  // to the reader, for an RM or Operations (19 Dec 2026): as marked on their rows.
   if (to === PROSPECTS) return prospects;
   return 0;
 }
@@ -612,7 +612,7 @@ function NavEntry({
   const fresh = useNewOn(item.to);
   // Prospective Clients sits under Client Management: its dot is drawn on its own line, and on the heading while the
   // section is folded, so it is not hidden with it (14 Dec 2026).
-  const prospectNews = useProspectNewsCount();
+  const { count: prospectNews, tone: prospectTone } = useProspectMenuMark();
   const freshUnder = (to: string) => (to === PROSPECTS ? prospectNews : 0);
   const freshBelow = item.below.reduce((sum, under) => sum + freshUnder(under.to), 0);
 
@@ -630,7 +630,8 @@ function NavEntry({
             >
               <Icon className="size-4.5" aria-hidden="true" />
               {(waiting > 0 || fresh > 0) && (
-                <span className={cn("absolute top-1.5 right-1.5 size-2 rounded-full", fresh > 0 ? "bg-red-600" : "bg-primary-600")}
+                <span className={cn("absolute top-1.5 right-1.5 size-2 rounded-full", fresh === 0 ? "bg-primary-600"
+                  : item.to === PROSPECTS && prospectTone === "green" ? "bg-green-600" : "bg-red-600")}
                   aria-hidden="true" />
               )}
             </Link>
@@ -651,7 +652,8 @@ function NavEntry({
                 >
                   <UnderIcon className="size-4" aria-hidden="true" />
                   {freshUnder(under.to) > 0 && (
-                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-red-600" aria-hidden="true" />
+                    <span className={cn("absolute top-1.5 right-1.5 size-2 rounded-full", prospectTone === "green" ? "bg-green-600" : "bg-red-600")}
+                      aria-hidden="true" />
                   )}
                 </Link>
               </RailTip>
@@ -685,8 +687,10 @@ function NavEntry({
         {waiting > 0 && <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums">{waiting}</span>}
         {/* A red dot while anything in the KYC review queue waits on Compliance (12 Dec 2026), or a prospect has
             something new (14 Dec 2026); on a folded section's heading for what is under it. */}
-        {fresh > 0 && <WaitingInMenu count={fresh} word={item.to === PROSPECTS ? "new" : "waiting"} />}
-        {fresh === 0 && closed && freshBelow > 0 && <WaitingInMenu count={freshBelow} word="new" />}
+        {fresh > 0 && (
+          <WaitingInMenu count={fresh} word={item.to === PROSPECTS ? "new" : "waiting"} tone={item.to === PROSPECTS ? prospectTone : "red"} />
+        )}
+        {fresh === 0 && closed && freshBelow > 0 && <WaitingInMenu count={freshBelow} word="new" tone={prospectTone} />}
         {/* The arrow says whether the section is open; the entry itself opens and closes it. */}
         {closes && (
           <ChevronDown
@@ -709,7 +713,7 @@ function NavEntry({
                 >
                   <UnderIcon className="size-4 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1">{under.label}</span>
-                  {freshUnder(under.to) > 0 && <WaitingInMenu count={freshUnder(under.to)} word="new" />}
+                  {freshUnder(under.to) > 0 && <WaitingInMenu count={freshUnder(under.to)} word="new" tone={prospectTone} />}
                 </Link>
               </li>
             );

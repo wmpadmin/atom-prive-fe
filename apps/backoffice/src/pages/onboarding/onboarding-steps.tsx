@@ -51,8 +51,9 @@ import {
   type MaritalStatus,
   withFirstTaxCountry,
 } from "./application";
-import { CountriesField, CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
+import { CountriesField, CountryField, DateField, SuggestField, TextField, type FieldFor } from "../../components/form-fields";
 import { useRelationshipTypes } from "../../lib/relationship-types";
+import { SECTORS } from "./sectors";
 
 // oxlint-disable-next-line react/only-export-components -- the date limits every onboarding step file imports from here
 export function daysFromToday(days: number, years = 0) {
@@ -138,15 +139,15 @@ export function Fields({ children }: { children: ReactNode }) {
   return <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>;
 }
 
-/** The box a choice button carries: round for one answer, square for tick-all-that-apply. */
+/** The box a choice button carries: round for one answer, square for tick-all-that-apply; grey on a locked form. */
 export function Mark({ checked, square }: { checked: boolean; square?: boolean }) {
   return square ? (
-    <span aria-hidden="true" className={cn("grid size-4.5 shrink-0 place-items-center rounded-md border-2", checked ? "border-primary-600 bg-primary-600 text-on-accent" : "border-slate-300")}>
+    <span aria-hidden="true" className={cn("grid size-4.5 shrink-0 place-items-center rounded-md border-2", checked ? "border-primary-600 bg-primary-600 text-on-accent in-[label:has(:disabled)]:border-slate-500 in-[label:has(:disabled)]:bg-slate-500" : "border-slate-300")}>
       {checked && <Check className="size-3" strokeWidth={3} />}
     </span>
   ) : (
-    <span aria-hidden="true" className={cn("grid size-4.5 shrink-0 place-items-center rounded-full border-2", checked ? "border-primary-600" : "border-slate-300")}>
-      {checked && <span className="size-2 rounded-full bg-primary-600" />}
+    <span aria-hidden="true" className={cn("grid size-4.5 shrink-0 place-items-center rounded-full border-2", checked ? "border-primary-600 in-[label:has(:disabled)]:border-slate-500" : "border-slate-300")}>
+      {checked && <span className="size-2 rounded-full bg-primary-600 in-[label:has(:disabled)]:bg-slate-500" />}
     </span>
   );
 }
@@ -181,7 +182,7 @@ export function RadioPills<T extends string>({ name, legend, note, required, val
       </legend>
       <div className={cn("grid gap-x-6 gap-y-2", columns)}>
         {choices.map((choice) => (
-          <label key={choice.value} className={cn(pillClasses(value === choice.value), disabled && "cursor-not-allowed hover:border-line")}>
+          <label key={choice.value} className={pillClasses(value === choice.value, disabled)}>
             <input type="radio" name={name} value={choice.value} checked={value === choice.value} onChange={() => onChange(choice.value)} className="sr-only" />
             <Mark checked={value === choice.value} />
             {choice.label}
@@ -453,7 +454,8 @@ export function WorkStep({ index, list = "holders", holder, onChange, field }: H
       <RadioPills<EmploymentStatus> name={`${at}details.employmentStatus`} legend="Status" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={details.employmentStatus} onChange={(employmentStatus) => setDetails({ employmentStatus })} error={field(`${at}details.employmentStatus`).error} choices={choicesOf(employmentStatusLabels)} />
       <TextField id={`${at}employer.position`} autoComplete="organization-title" label="Job title / Function" value={employer.position} onChange={(position) => onChange({ employer: { ...employer, position } })} field={field} disabled={!working} />
-      <TextField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} disabled={!working} />
+      {/* Picked from a list, or typed when it is not there (19 Dec 2026). */}
+      <SuggestField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} offered={SECTORS} placeholder="Choose or type" arrow disabled={!working} />
       <TextField id={`${at}employer.companyName`} autoComplete="organization" label="Name of employer" value={employer.companyName} onChange={(companyName) => onChange({ employer: { ...employer, companyName } })} field={field} disabled={!working} />
       {/* Several countries of business (15 Dec 2026, the user: "country of business can be multiple"): the first is the
           employer's country, the rest kept beside it, as the nationalities are. */}
@@ -626,7 +628,7 @@ export function SigningAuthorityStep({ application, onChange, onHolder, field }:
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
             {application.holders.map((holder, index) => (
               <li key={index}>
-                <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm">
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm has-disabled:cursor-default">
                   <input
                     id={`holders[${index}].signatory`}
                     type="checkbox"

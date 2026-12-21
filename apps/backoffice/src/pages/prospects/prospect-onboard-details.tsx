@@ -121,9 +121,9 @@ export function ProspectOnboardDetails({ detail, onGate, onLeave, startOnHolder 
     if (onboarding.isError) shown = <Alert tone="danger">{onboarding.error.message}</Alert>;
     else if (!onboarding.data || (outOfDate && onboarding.isFetching)) shown = <p className="text-sm text-ink-muted">Opening…</p>;
     else {
-      const locked = Boolean(onboarding.data.submittedAt) || onboarding.data.withTheAdmin;
+      const locked = onboarding.data.closed || onboarding.data.withTheAdmin;
       shown = { saved: onboarding.data.application, mayEdit: desk && !locked,
-        withTheAdmin: !onboarding.data.submittedAt && onboarding.data.withTheAdmin };
+        withTheAdmin: onboarding.data.withTheAdmin };
     }
   }
   else if (!starting) shown = <p className="text-sm text-ink-muted">Nothing filled in yet.</p>;

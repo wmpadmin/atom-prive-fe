@@ -529,8 +529,6 @@ export interface WealthPeriodRequest {
   /** @nullable */
   country: string | null;
   /** @nullable */
-  salary: number | null;
-  /** @nullable */
   turnover: number | null;
   /** @nullable */
   expensePercent: number | null;
@@ -549,7 +547,6 @@ export interface WealthPeriod {
   employmentDetails: string | null;
   /** @nullable */
   country: string | null;
-  salary: number;
   turnover: number;
   expensePercent: number;
   equity: number;
@@ -954,6 +951,8 @@ export interface PaperLine {
   ownSection: string | null;
   /** @nullable */
   addedBy: string | null;
+  /** @nullable */
+  remark: string | null;
 }
 
 export interface OwnList {
@@ -3642,6 +3641,7 @@ export interface CaseDetail {
   clients: ClientBrief[];
   relationshipManagers: StaffMember[];
   withTheAdmin: boolean;
+  closed: boolean;
 }
 
 export type JsonNodeNodeType = typeof JsonNodeNodeType[keyof typeof JsonNodeNodeType];

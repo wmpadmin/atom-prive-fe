@@ -152,7 +152,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
                 {section.rows.map((paper, i) => {
                   const key = paper.paperId ?? paper.title;
                   return (
-                    <Item key={key} prospectId={prospectId} paper={paper} index={i + 1}
+                    <Item key={`${holder.customerId} ${key}`} prospectId={prospectId} customerId={holder.customerId} paper={paper} index={i + 1}
                       check={paper.paperId ? byPaper.get(paper.paperId) : undefined}
                       editable={editable || (paper.section === "ASKED" && mayUploadAsked)}
                       mayDecide={mayDecide || (paper.section === "ASKED" && mayDecideAsked)} sending={sending} onSend={onSend} onChanged={onChanged}
@@ -192,8 +192,9 @@ export function SectionStatus({ status, done, owed }: { status: Status; done: nu
  * One document as a line of the checklist (24 Nov 2026): its state at a glance, opened in place to show what it must
  * cover, its availability and remark, and its files with Upload and Send to Compliance.
  */
-function Item({ prospectId, paper, index, check, editable, mayDecide, sending, onSend, onChanged, onUpload, onRemove, withFiles, opened, onToggle }: {
+function Item({ prospectId, customerId, paper, index, check, editable, mayDecide, sending, onSend, onChanged, onUpload, onRemove, withFiles, opened, onToggle }: {
   prospectId: string;
+  customerId: string;
   paper: PaperLine;
   index: number;
   check?: KycCheck;
@@ -210,16 +211,21 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   onToggle: () => void;
 }) {
   const protect = useProtectFile();
-  const [remark, setRemark] = useState(check?.remark ?? "");
+  // A paper the desk added, or one Compliance asked for by a date, keeps a remark of its own for this holder (19 Dec 2026,
+  // the user: "add remark section to new doc"); a checklist row's goes with its availability, shared by the holders.
+  const beyondList = Boolean(paper.addedBy) || paper.section === "ASKED";
+  const kept = (beyondList ? paper.remark : check?.remark) ?? "";
+  const [remark, setRemark] = useState(kept);
   const [problem, setProblem] = useState<string>();
   const [viewing, setViewing] = useState<{ url: string; fileName: string } | null>(null);
-  useEffect(() => setRemark(check?.remark ?? ""), [check?.remark]);
+  useEffect(() => setRemark(kept), [kept]);
   const held = paper.files.some((file) => file.reviewState !== "REJECTED");
   // An approved paper takes no more files (10 Dec 2026, the user: "doc also should not be allowed to upload after approval").
   const approved = paper.files.some((file) => file.reviewState === "APPROVED");
   const mayAddMore = !approved && (paper.multipleFiles || !held);
   // No uploading on the Admin desk (8 Dec 2026, the user: "yeh option bhi hta do na fr desk me c"), as Upload folder.
-  const admin = useStaffUser().activeRole === "ADMIN";
+  const role = useStaffUser().activeRole;
+  const admin = role === "ADMIN";
   const mayUpload = editable && withFiles && paper.uploads && mayAddMore && !admin;
   const unsent = paper.files.filter((file) => editable && !file.sentAt && file.reviewState === "AWAITING_REVIEW");
   const latest = newestFile(paper);
@@ -227,14 +233,19 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
   // Approved, its availability and remarks stay as they were (13 Dec 2026, the user: "ek baar comp ne kuch app kiya to
   // dubara upload ya change nhi hoga kuch"); the server refuses once every holder's is approved.
   const marksOpen = editable && !approved;
+  const remarkOpen = marksOpen && (!beyondList || role === "ADVISOR" || role === "OPERATIONS");
   // The same rule as its section and Approve everything (8 Dec 2026): Not applicable no longer ticks a paper with no file.
   const done = paperDone(paper, availability);
   const started = paper.files.length > 0 || availability != null;
   async function mark(next: string | null, nextRemark: string) {
     if (!paper.paperId) return;
     setProblem(undefined);
+    const written = nextRemark.trim() || null;
     try {
-      onChanged(await markProspectKycCheck(prospectId, paper.paperId, { availability: next, remark: nextRemark.trim() || null }));
+      onChanged(beyondList
+        ? await http<DocumentsView>(`/api/backoffice/prospects/${prospectId}/documents/holders/${customerId}/remarks/${paper.paperId}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remark: written }) })
+        : await markProspectKycCheck(prospectId, paper.paperId, { availability: next, remark: written }));
     } catch (caught) {
       const said = toFormErrors(caught);
       setProblem(said.form ?? Object.values(said.fields).join(" "));
@@ -311,9 +322,10 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
                 : <p className="text-sm text-ink-muted">Nothing more said.</p>}
               {paper.requested && paper.dueOn && <p className="mt-1 text-xs text-orange-700">Asked for by Compliance · due {paper.dueOn}</p>}
             </div>
-            {/* A paper the desk added carries its note only (13 Dec 2026, mockup approved), as one Compliance asked by a date. */}
-            {!paper.addedBy && paper.section !== "ASKED" && <div className="space-y-3">
-              <div>
+            {/* A paper the desk added, or one Compliance asked for by a date, has its note and Remarks, no availability
+                (19 Dec 2026, mockup approved). */}
+            <div className="space-y-3">
+              {!beyondList && <div>
                 <label htmlFor={`kyc-availability-${key(paper)}`} className="mb-1.5 block text-xs font-semibold tracking-wider text-ink-muted uppercase">Availability</label>
                 {marksOpen && paper.paperId ? (
                   <SelectInput id={`kyc-availability-${key(paper)}`} value={availability ?? ""}
@@ -324,20 +336,20 @@ function Item({ prospectId, paper, index, check, editable, mayDecide, sending, o
                 ) : (
                   <p className="text-sm">{AVAILABILITY.find((one) => one.id === availability)?.label ?? "Not said"}</p>
                 )}
-              </div>
+              </div>}
               <div>
                 <label htmlFor={`kyc-remark-${key(paper)}`} className="mb-1.5 block text-xs font-semibold tracking-wider text-ink-muted uppercase">Remarks</label>
-                {marksOpen && paper.paperId ? (
+                {remarkOpen && paper.paperId ? (
                   <textarea id={`kyc-remark-${key(paper)}`} rows={2} maxLength={1000} value={remark}
                     onChange={(event) => setRemark(event.target.value)}
-                    onBlur={() => { if ((check?.remark ?? "") !== remark.trim()) void mark(availability, remark); }}
+                    onBlur={() => { if (kept !== remark.trim()) void mark(availability, remark); }}
                     className="block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm leading-6 outline-none focus:ring-2 focus:ring-primary-600" />
                 ) : (
-                  <p className="text-sm whitespace-pre-line text-ink-soft">{check?.remark || "None"}</p>
+                  <p className="text-sm whitespace-pre-line text-ink-soft">{kept || "None"}</p>
                 )}
               </div>
               {problem && <p className="text-xs text-red-700">{problem}</p>}
-            </div>}
+            </div>
           </div>
           {withFiles && (
             <div>
