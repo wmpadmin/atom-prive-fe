@@ -17,7 +17,7 @@ import { useKycNews } from "./kyc-news";
 import { NewTag } from "./kyc-news-marks";
 import { formsWaitingOf, prospectWaits } from "./compliance-waiting";
 import { spreadOver } from "./column-spread";
-import { alsoWaitingOf, waitingOf, WEALTH_SENT, type Sent } from "./queue-waiting";
+import { alsoWaitingOf, lastSentOf, waitingOf, WEALTH_SENT, type Sent } from "./queue-waiting";
 
 /** Only what waits on Compliance's decision (12 Dec 2026); what was decided is on KYC document review. */
 const STANDINGS = [
@@ -238,7 +238,7 @@ const MOVABLE: Column[] = [
     label: "Put on file",
     nowrap: true,
     cell: (row) => {
-      const latest = row.papers.map((paper) => paper.sentAt).filter((at): at is string => !!at).sort().at(-1);
+      const latest = lastSentOf(row);
       return latest ? <span className="whitespace-nowrap text-ink-soft tabular-nums">latest {formatRelative(latest)}</span>
         : <span className="text-ink-muted">—</span>;
     },

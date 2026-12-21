@@ -50,7 +50,7 @@ export interface WealthWorkedOut {
 export interface TypedPeriod {
   fromYear: number | null;
   toYear: number | null;
-  salary: number | null;
+  /** Business turnover / salary a year, one figure (19 Dec 2026). */
   turnover: number | null;
   expensePercent: number | null;
   equity: number | null;
@@ -71,8 +71,16 @@ export const workOutWealth = (prospectId: string, periods: TypedPeriod[]) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/**
+ * A saved row's business turnover / salary a year, one figure since 19 Dec 2026. A server from before then sends the
+ * salary apart: added in, so the row reads the same and nothing is lost when it is saved.
+ */
+export function incomeOf(period: WealthPeriod): number {
+  return period.turnover + ((period as WealthPeriod & { salary?: number }).salary ?? 0);
+}
+
 /** A saved row's figures, for working it out with the rows typed in another table (14 Dec 2026). */
 export function savedTyped(period: WealthPeriod): TypedPeriod {
-  return { fromYear: period.fromYear, toYear: period.toYear, salary: period.salary, turnover: period.turnover,
+  return { fromYear: period.fromYear, toYear: period.toYear, turnover: incomeOf(period),
     expensePercent: period.expensePercent, equity: period.equity, realEstate: period.realEstate };
 }

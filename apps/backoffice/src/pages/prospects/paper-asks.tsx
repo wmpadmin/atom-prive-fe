@@ -164,7 +164,7 @@ function asLine(ask: Pick<PaperAsk, "kind" | "paper" | "paperId" | "note" | "due
   return {
     kind: ask.kind, title: ask.paper, required: false, files: [], instructions: ask.note, dueOn: ask.dueOn,
     requested: false, expiryRequired: false, multipleFiles: false, paperId: ask.paperId, section: "ASKED", serial: null,
-    uploads: true, serialLabel: null, afterOnboarding: false, offList: false, ownSection: null, addedBy: null,
+    uploads: true, serialLabel: null, afterOnboarding: false, offList: false, ownSection: null, addedBy: null, remark: null,
   } as PaperLine;
 }
 
