@@ -150,7 +150,7 @@ function ProductTable({ index, profile, onChange, field }: RiskStepProps) {
                   {one.name && <td className="border-t border-line px-3 py-2 align-middle text-sm text-ink">{one.name}</td>}
                   {LEVELS.map((level, column) => (
                     <td key={level} className="border-t border-line px-2 py-2 align-middle">
-                      <label className="flex cursor-pointer justify-center py-1 has-focus-visible:rounded-md has-focus-visible:ring-2 has-focus-visible:ring-primary-600/30">
+                      <label className="flex cursor-pointer justify-center py-1 has-disabled:cursor-default has-focus-visible:rounded-md has-focus-visible:ring-2 has-focus-visible:ring-primary-600/30">
                         <input type="radio" name={`${at}${one.key}`} value={level} checked={chosen === level} onChange={() => choose(one.key, level)}
                           aria-label={`${name}: ${levelLabels[level]}`} aria-invalid={error && column === 0 ? true : undefined} className="sr-only" />
                         <Mark checked={chosen === level} />
