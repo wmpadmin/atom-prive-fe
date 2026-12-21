@@ -51,8 +51,9 @@ import {
   type MaritalStatus,
   withFirstTaxCountry,
 } from "./application";
-import { CountriesField, CountryField, DateField, TextField, type FieldFor } from "../../components/form-fields";
+import { CountriesField, CountryField, DateField, SuggestField, TextField, type FieldFor } from "../../components/form-fields";
 import { useRelationshipTypes } from "../../lib/relationship-types";
+import { SECTORS } from "./sectors";
 
 // oxlint-disable-next-line react/only-export-components -- the date limits every onboarding step file imports from here
 export function daysFromToday(days: number, years = 0) {
@@ -453,7 +454,8 @@ export function WorkStep({ index, list = "holders", holder, onChange, field }: H
       <RadioPills<EmploymentStatus> name={`${at}details.employmentStatus`} legend="Status" required columns="grid-cols-2 sm:grid-cols-4" className="sm:col-span-2"
         value={details.employmentStatus} onChange={(employmentStatus) => setDetails({ employmentStatus })} error={field(`${at}details.employmentStatus`).error} choices={choicesOf(employmentStatusLabels)} />
       <TextField id={`${at}employer.position`} autoComplete="organization-title" label="Job title / Function" value={employer.position} onChange={(position) => onChange({ employer: { ...employer, position } })} field={field} disabled={!working} />
-      <TextField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} disabled={!working} />
+      {/* Picked from a list, or typed when it is not there (19 Dec 2026). */}
+      <SuggestField id={`${at}details.sector`} label="Sector / Industry" value={details.sector} onChange={(sector) => setDetails({ sector })} field={field} offered={SECTORS} placeholder="Choose or type" arrow disabled={!working} />
       <TextField id={`${at}employer.companyName`} autoComplete="organization" label="Name of employer" value={employer.companyName} onChange={(companyName) => onChange({ employer: { ...employer, companyName } })} field={field} disabled={!working} />
       {/* Several countries of business (15 Dec 2026, the user: "country of business can be multiple"): the first is the
           employer's country, the rest kept beside it, as the nationalities are. */}

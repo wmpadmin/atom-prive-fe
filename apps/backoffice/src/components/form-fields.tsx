@@ -157,7 +157,7 @@ export function CountriesField({ id, label, value, onChange, field, optional, di
 }
 
 /** A text box that offers what is known as it is typed in, and still takes anything typed. */
-export function SuggestField({ id, label, value, onChange, field, offered, placeholder, optional, disabled, className }: {
+export function SuggestField({ id, label, value, onChange, field, offered, placeholder, arrow, optional, disabled, className }: {
   id: string;
   label: string;
   value: string | null;
@@ -165,6 +165,8 @@ export function SuggestField({ id, label, value, onChange, field, offered, place
   field: FieldFor;
   offered: Offered[];
   placeholder?: string;
+  /** Drawn with the arrow of a dropdown. */
+  arrow?: boolean;
   optional?: boolean;
   disabled?: boolean;
   className?: string;
@@ -180,6 +182,7 @@ export function SuggestField({ id, label, value, onChange, field, offered, place
         onBlur={onBlur}
         offered={offered}
         placeholder={placeholder}
+        arrow={arrow}
         disabled={disabled || locked}
         required={!optional && !disabled && !locked}
       />
