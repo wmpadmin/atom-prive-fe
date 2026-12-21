@@ -3641,6 +3641,7 @@ export interface CaseDetail {
   clients: ClientBrief[];
   relationshipManagers: StaffMember[];
   withTheAdmin: boolean;
+  closed: boolean;
 }
 
 export type JsonNodeNodeType = typeof JsonNodeNodeType[keyof typeof JsonNodeNodeType];
