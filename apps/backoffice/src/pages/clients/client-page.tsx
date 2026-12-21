@@ -36,7 +36,7 @@ import {
   ProposalsPanel,
   TransactionsPanel,
 } from "./client-file-panels";
-import { assignmentNotice, clientsHref, clientTypeLabels, managerAssignmentNotice } from "./client-labels";
+import { assignmentNotice, clientKindLabels, clientsHref, managerAssignmentNotice } from "./client-labels";
 import { ClientDocumentsTab } from "./client-documents-tab";
 import { KycPapersPanel } from "./kyc-papers-panel";
 import { DeactivationTab } from "../deactivation/deactivation-tab";
@@ -193,7 +193,7 @@ export function ClientPage() {
                 <Badge tone={STATUS_TONES[client.status]}>{STATUS_LABELS[client.status]}</Badge>
               </div>
               <p className="mt-0.5 truncate text-sm text-ink-muted">
-                {client.code} · {clientTypeLabels[client.type]}
+                {client.code} · {clientKindLabels[client.clientType]}
                 {client.email && ` · ${client.email}`}
                 {client.phone && ` · ${formatMobileNumber(client.phone)}`}
               </p>
