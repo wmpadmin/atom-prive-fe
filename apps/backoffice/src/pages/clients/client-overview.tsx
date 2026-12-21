@@ -62,7 +62,7 @@ import { reviewStateLabels } from "../kyc/kyc-labels";
 import { AssignOperationsDialog } from "./assign-operations-dialog";
 import { ByDefaultTag } from "./staff-stack";
 import { accountTypeLabels, bankAccountStatus } from "./bank-account-labels";
-import { clientTypeLabels, kycStatusLabels, kycStatusTones, oneLine } from "./client-labels";
+import { clientKindLabels, kycStatusLabels, kycStatusTones, oneLine } from "./client-labels";
 import {
   OPERATIONS_KEY,
   operationsNotice,
@@ -293,7 +293,7 @@ export function ClientOverviewTab({
         facts: [
           { label: "Joined", value: formatDate(client.registeredAt) },
           { label: "Length", value: since(client.registeredAt, today) },
-          { label: "Client type", value: clientTypeLabels[client.type] },
+          { label: "Client type", value: clientKindLabels[client.clientType] },
           { label: "Client code", value: client.code },
         ],
       },
@@ -886,7 +886,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
           ...pairs([
             ["Full name", client.fullName],
             ["Client code", client.code],
-            ["Client type", clientTypeLabels[client.type]],
+            ["Client type", clientKindLabels[client.clientType]],
             ["Date of birth", holder?.dateOfBirth ? formatDate(holder.dateOfBirth) : null],
             ["Nationality", holder?.nationality ? countryName(holder.nationality) : null],
             ["Tax residency", taxResidency],
@@ -950,7 +950,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
         },
       ];
       const about = [
-        `${client.code} · ${clientTypeLabels[client.type]}`,
+        `${client.code} · ${clientKindLabels[client.clientType]}`,
         `Figures in ${ccy || "the client's currency"}, as on ${formatDate(isoDay(today))}`,
       ];
       if (as === "EXCEL") {
@@ -965,7 +965,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
         const empty = { pairs: [], bars: [], columns: [], rows: [], alignRight: [] };
         const report: OverviewReportRequest = {
           status: STATUS_WORDS[client.status] ?? client.status,
-          subtitle: [client.code, clientTypeLabels[client.type], client.email].filter(Boolean).join(" · "),
+          subtitle: [client.code, clientKindLabels[client.clientType], client.email].filter(Boolean).join(" · "),
           asOf: `As on ${formatDate(isoDay(today))} · Figures in ${ccy || "the client's currency"}`,
           figures: [
             { label: "Total portfolio value", value: overview ? whole(ccy, overview.marketValue) : null,
@@ -979,7 +979,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
           ],
           panels: [
             { ...empty, title: "Client profile", place: "LEFT", pairs: [
-              pair("Full name", client.fullName), pair("Client code", client.code), pair("Client type", clientTypeLabels[client.type]),
+              pair("Full name", client.fullName), pair("Client code", client.code), pair("Client type", clientKindLabels[client.clientType]),
               pair("Date of birth", holder?.dateOfBirth ? `${formatDate(holder.dateOfBirth)} (${ageOn(holder.dateOfBirth, today)} years)` : null),
               pair("Nationality", holder?.nationality ? countryName(holder.nationality) : null),
               pair("Tax residency", taxResidency),
