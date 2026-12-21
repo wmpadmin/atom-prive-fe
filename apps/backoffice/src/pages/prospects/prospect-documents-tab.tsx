@@ -17,6 +17,7 @@ import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
 import { hasAuthority } from "../../lib/permissions";
 import { AdminSignOff, ComplianceDecision, ReopenCompliance, ReviewHistory } from "./compliance-review";
+import { decisionsIn } from "./papers-decisions";
 import { ProspectDocuments } from "./prospect-documents";
 
 /**
@@ -126,7 +127,7 @@ function Started({ prospectId, mayChange, mayDecide, startAdding }: { prospectId
           Admin to sign.
         </p>
       )}
-      <ReviewHistory events={history.data ?? []} prospectId={prospectId}
+      <ReviewHistory events={history.data ?? []} decisions={history.data && decisionsIn(documents.data)} prospectId={prospectId}
         holder={chosen && { customerId: chosen.id, name: chosen.name, primary: chosen.primary }}
         holders={holders.map((one) => ({ customerId: one.id, name: one.name, primary: one.primary }))} />
     </div>
