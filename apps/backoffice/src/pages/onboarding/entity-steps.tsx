@@ -44,7 +44,7 @@ import {
   type Turnover,
   withFirstTaxCountry,
 } from "./application";
-import { choicesOf } from "./choices";
+import { choicesOf, lockedClasses } from "./choices";
 import { CheckPills, daysFromToday, EmirateField, Fields, Mark, OtherLine, RadioPills } from "./onboarding-steps";
 import { COMPANY_PEP_NOTE } from "./print-wording";
 
@@ -583,11 +583,9 @@ function CertClassification({ entity, onChange, field, owners = [] }: EntityStep
     onChange({ selfCertification: next });
   };
   const box = (value: Classification, note?: string) => (
-    <label key={value} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm", form.classification === value ? "border-primary-600/40 bg-primary-50" : "border-line bg-white hover:border-primary-600/40")}>
+    <label key={value} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm", form.classification === value ? "border-primary-600/40 bg-primary-50" : "border-line bg-white hover:border-primary-600/40", lockedClasses(form.classification === value))}>
       <input type="radio" name={`${certified}classification`} className="sr-only" checked={form.classification === value} onChange={() => choose(value)} />
-      <span aria-hidden="true" className={cn("mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border-2", form.classification === value ? "border-primary-600" : "border-slate-300")}>
-        {form.classification === value && <span className="size-2 rounded-full bg-primary-600" />}
-      </span>
+      <span className="mt-0.5 shrink-0"><Mark checked={form.classification === value} /></span>
       <span>{classificationLabels[value]}{note && <span className="text-ink-muted"> {note}</span>}</span>
     </label>
   );
@@ -613,10 +611,10 @@ function CertClassification({ entity, onChange, field, owners = [] }: EntityStep
   const subBox = (value: ListedAs, sentence: (open: boolean, words: (text: string) => ReactNode) => ReactNode, errors: (open: boolean) => ReactNode) => {
     const open = listed && form.listedAs === value;
     const id = `${certified}listedAs-${value}`;
-    const words = (text: string) => <label htmlFor={id} className={listed ? "cursor-pointer" : "cursor-not-allowed"}>{text}</label>;
+    const words = (text: string) => <label htmlFor={id} className={listed ? "cursor-pointer in-[fieldset:disabled]:cursor-default" : "cursor-not-allowed"}>{text}</label>;
     return (
-      <div key={value} className={cn("flex items-start gap-3 rounded-xl border px-4 py-1.5 text-sm", open ? "border-primary-600/40 bg-primary-50" : "border-line bg-white", !listed && "opacity-50")}>
-        <label htmlFor={id} className={cn("mt-2 block shrink-0 rounded-full has-focus-visible:ring-2 has-focus-visible:ring-primary-600/30", listed ? "cursor-pointer" : "cursor-not-allowed")}>
+      <div key={value} className={cn("flex items-start gap-3 rounded-xl border px-4 py-1.5 text-sm", open ? "border-primary-600/40 bg-primary-50 in-[fieldset:disabled]:border-slate-300 in-[fieldset:disabled]:bg-slate-100" : "border-line bg-white in-[fieldset:disabled]:bg-slate-50", !listed && "opacity-50")}>
+        <label htmlFor={id} className={cn("mt-2 block shrink-0 rounded-full has-focus-visible:ring-2 has-focus-visible:ring-primary-600/30", listed ? "cursor-pointer has-disabled:cursor-default" : "cursor-not-allowed")}>
           <input type="radio" id={id} name={`${certified}listedAs`} className="sr-only" checked={open} disabled={!listed} onChange={() => set({ listedAs: value })}
             aria-labelledby={`${id}-sentence`} aria-invalid={listedError ? true : undefined} aria-describedby={listedError ? `${certified}listedAs-error` : undefined} />
           <Mark checked={open} />
