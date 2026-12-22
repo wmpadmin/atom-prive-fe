@@ -137,7 +137,11 @@ export function ProposalPage() {
   });
   const listed = (clients.data?.items ?? []).some((one) => one.id === startedFor);
 
-  const onError = (caught: ApiError) => setErrors(toFormErrors(caught));
+  const onError = (caught: ApiError) => {
+    setErrors(toFormErrors(caught));
+    // Refused because the client's figures have moved since the form read them, so they are read again.
+    if (caught.status === 409) void held.refetch();
+  };
   const create = useCreateProposal<ApiError>({
     mutation: { onSuccess: (saved) => navigate(`/proposals/${saved.summary.id}`, { replace: true }), onError },
   });
@@ -215,6 +219,8 @@ export function ProposalPage() {
   const objective = typedObjective ?? proposal?.objective ?? "";
   const legs = typedLegs ?? (proposal && proposal.lines.length > 0 ? typedFrom(proposal.lines) : [{ ...EMPTY_LEG }]);
   const outOf = sources(held.data);
+  // Whichever of these the server refused is said under the moves, where it is put right.
+  const movesError = errors.fields.lines ?? errors.fields.amount ?? errors.fields.fromSubClass ?? errors.fields.toSubClass;
   const into = destinations(held.data);
   const status = (proposal?.summary.status ?? "DRAFT") as ProposalRowStatus;
   // A draft is only editable by whoever wrote it. Whoever oversees the firm's advice reads every proposal,
@@ -242,7 +248,12 @@ export function ProposalPage() {
     ?? (answerTried && instructionMissing ? "Choose how the client told you." : undefined);
   // What the legs would do to the lines they name, worked out by the server against the figures as they
   // stand now — not here, where it would be a second reading of a band the platform already states.
-  const weighed = proposal?.weighed ?? [];
+  const approved = !writing && status === "APPROVED";
+  // Agreeing to a rebalance moves nothing: the desk places it, and until it has, its figures are still ahead of it.
+  const carriedOut = approved && !proposal?.summary.fromRebalance;
+  const placed = approved && proposal?.summary.fromRebalance === true && !proposal.summary.openForPlacing;
+  // Today's figures already have the money in them once it has moved, so there is nothing left to weigh or warn of.
+  const weighed = carriedOut || placed ? [] : proposal?.weighed ?? [];
   const pastAband = wouldBreakAband(weighed);
   // Why there is none, where there is none. A waiting proposal with an empty space where the buttons go
   // reads as a screen that has not finished loading, or one that is broken.
@@ -525,6 +536,7 @@ export function ProposalPage() {
                 legs={legs}
                 from={outOf}
                 into={into}
+                holdings={held.data}
                 disabled={busy}
                 waiting={forClient === null
                   ? "Choose a client first — the legs are picked from their own allocation."
@@ -539,9 +551,7 @@ export function ProposalPage() {
               <ProposalLegs legs={proposal?.lines ?? []} currency={proposal?.summary.valueCurrency ?? null} />
             )}
           </div>
-          {(errors.fields.lines ?? errors.fields.amount) && (
-            <p className="mt-1.5 text-xs text-red-600">{errors.fields.lines ?? errors.fields.amount}</p>
-          )}
+          {movesError && <p id="lines-error" className="mt-1.5 text-xs text-red-600">{movesError}</p>}
         </fieldset>
 
         <Field id="body" label="Rationale shown to the client" required error={errors.fields.body}>
@@ -630,14 +640,18 @@ export function ProposalPage() {
         ) : (
           <>
         <section>
-          <h2 className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">What would move</h2>
+          <h2 className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">
+            {carriedOut ? "What moved" : "What would move"}
+          </h2>
           {/* What moves and what it leaves, in one table. Saying yes here moves the money, and the person
               saying it was once shown the legs and nothing else: not what each line is left holding, not
               the most the line being filled may hold, and not that something else was waiting to fill the
               same line. Read as two tables it was the reader joining them up; read as one it is the
               question they are actually answering. */}
           <div className="mt-3">
-            {weighed.length > 0 ? (
+            {carriedOut && proposal!.weighed.length > 0 ? (
+              <ProposalMoves legs={proposal!.weighed} currency={proposal!.summary.valueCurrency} moved />
+            ) : weighed.length > 0 ? (
               <ProposalMoves legs={weighed} currency={proposal!.summary.valueCurrency} />
             ) : (
               // Written before a proposal carried the figures its lines were weighed against. The legs

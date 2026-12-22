@@ -25,6 +25,7 @@ import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { hasAuthority } from "../../lib/permissions";
 import { useTableView } from "../../lib/table-view";
 import { accountTypeLabels, accountTypes, bankAccountStatus } from "./bank-account-labels";
+import { CustomerNumberDialog, CustomerNumbers } from "./customer-numbers";
 
 /**
  * The columns a reader may move and take off, in the order the firm wrote them.
@@ -79,6 +80,7 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
   const canManage = hasAuthority(user, "MANAGE_BANK_FEEDS:CHANGE");
   const queryClient = useQueryClient();
   const [linking, setLinking] = useState(false);
+  const [numbering, setNumbering] = useState(false);
 
   const accounts = useListClientBankAccounts<BankAccountRow[], ApiError>(client.id);
   const deactivate = useDeactivateClientBankAccount<ApiError>();
@@ -135,9 +137,14 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
             </>
           )}
           {canManage && (
-            <Button variant="secondary" size="sm" onClick={() => setLinking(true)}>
-              Link an account
-            </Button>
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setNumbering(true)}>
+                Add customer number
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setLinking(true)}>
+                Link an account
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -149,6 +156,8 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
           </Alert>
         </div>
       )}
+
+      <CustomerNumbers clientId={client.id} canManage={canManage} />
 
       {accounts.isPending ? (
         <p className="px-6 py-8 text-center text-sm text-ink-muted">Loading their accounts…</p>
@@ -258,6 +267,8 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
       {!accounts.isPending && rows.length > 0 && (
         <PagedFooter paged={paged} noun={["account", "accounts"]} />
       )}
+
+      {numbering && <CustomerNumberDialog clientId={client.id} onClose={() => setNumbering(false)} />}
 
       <LinkAccountDialog
         open={linking}

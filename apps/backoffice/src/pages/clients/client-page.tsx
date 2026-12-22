@@ -332,9 +332,7 @@ export function ClientPage() {
         <AssignedStaffPanel
           id="portfolio-managers"
           title="Portfolio managers"
-          // Said plainly, because it is the question the panel raises: this is a record of who manages the
-          // portfolio. Nobody's sight of the client, and nothing they may approve, is decided by it yet.
-          lead="A client can have several portfolio managers. This records who manages their portfolio; it does not change who can open this client or what anybody may approve."
+          lead="A client can have several portfolio managers."
           people={portfolioManagers.map(({ manager, since }) => ({ person: manager, since }))}
           sinceLabel="Managing since"
           empty="No portfolio manager yet."

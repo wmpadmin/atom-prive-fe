@@ -1,6 +1,6 @@
 import type { MoveLegRequest, PlannedLeg } from "@atomprive/api-client/backoffice";
 import { cn } from "@atomprive/ui";
-import { figure, named, netted, overItsBand } from "./money-words";
+import { carriedOut, figure, named, netted, overItsBand } from "./money-words";
 
 function money(amount: number, currency: string | null) {
   return `${currency ?? ""} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2,
@@ -143,10 +143,20 @@ function LandingNote({ leg }: { leg: PlannedLeg }) {
   );
 }
 
-export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency: string | null }) {
+export function ProposalMoves({ legs, currency, moved = false }: {
+  legs: PlannedLeg[];
+  currency: string | null;
+  /** Whether the money has moved: the lines are then said as they were before and after it, with nothing left to warn of. */
+  moved?: boolean;
+}) {
+  const done = moved ? carriedOut(legs) : null;
+  if (done?.every((line) => line.before === null)) {
+    return <ProposalLegs legs={legs} currency={currency} />;
+  }
+  const said = (amount: number | null) => (amount === null ? "—" : figure(amount));
   // All three read the whole list, and have to. Netting is what lets two legs drawing on one line each
   // report what that line is finally left with, and a page of legs would net only against itself.
-  const leaves = netted(legs);
+  const leaves = moved ? [] : netted(legs);
   const byName = new Map(leaves.map((line) => [line.name, line]));
   const total = legs.reduce((sum, leg) => sum + leg.amount, 0);
   return (
@@ -168,9 +178,9 @@ export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency
                 <p className="shrink-0 font-semibold tabular-nums">{money(leg.amount, currency)}</p>
               </div>
               <p className="text-sm text-ink-muted tabular-nums">
-                Holds now {figure(leg.heldNow)} · would hold{" "}
+                {done ? "Held before" : "Holds now"} {said(done ? done[at].before : leg.heldNow)} · {done ? "held after" : "would hold"}{" "}
                 <span className={source !== undefined && overItsBand(source) > 0 ? "font-semibold text-amber-700" : undefined}>
-                  {figure(source?.wouldHold ?? leg.heldNow - leg.amount)}
+                  {said(done ? done[at].after : source?.wouldHold ?? leg.heldNow - leg.amount)}
                 </span>
               </p>
               {source?.heldWhenRaised != null && (
@@ -180,7 +190,7 @@ export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency
               {into !== undefined && into.askedByOthers >= 1 && (
                 <p className="text-sm text-amber-700">another waiting ask would add {figure(into.askedByOthers)} here too</p>
               )}
-              <LandingNote leg={leg} />
+              {!moved && <LandingNote leg={leg} />}
             </li>
           );
         })}
@@ -194,16 +204,17 @@ export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency
       <div className="hidden overflow-x-auto sm:block">
         <table className="min-w-full text-sm">
           <caption className="sr-only">
-            Each leg: where the money leaves, where it lands, what that line holds now, how much moves and
-            what it would be left holding.
+            {moved
+              ? "Each leg: where the money left, where it landed, what that line held before, how much moved and what it held after."
+              : "Each leg: where the money leaves, where it lands, what that line holds now, how much moves and what it would be left holding."}
           </caption>
           <thead>
             <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
               <th scope="col" className="py-3 pr-4">Out of</th>
               <th scope="col" className="px-4 py-3">Into</th>
-              <th scope="col" className="px-4 py-3 text-right">Holds now</th>
+              <th scope="col" className="px-4 py-3 text-right">{moved ? "Held before" : "Holds now"}</th>
               <th scope="col" className="px-4 py-3 text-right">Amount</th>
-              <th scope="col" className="py-3 pl-4 text-right">Would hold</th>
+              <th scope="col" className="py-3 pl-4 text-right">{moved ? "Held after" : "Would hold"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -241,10 +252,10 @@ export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency
                         another waiting ask would add {figure(into.askedByOthers)} here too
                       </span>
                     )}
-                    <LandingNote leg={leg} />
+                    {!moved && <LandingNote leg={leg} />}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap text-ink-muted">
-                    {figure(leg.heldNow)}
+                    {said(done ? done[at].before : leg.heldNow)}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                     {money(leg.amount, currency)}
@@ -252,7 +263,7 @@ export function ProposalMoves({ legs, currency }: { legs: PlannedLeg[]; currency
                   <td className={cn("py-3 pl-4 text-right tabular-nums whitespace-nowrap",
                     source !== undefined && overItsBand(source) > 0
                       ? "font-semibold text-amber-700" : "text-ink")}>
-                    {figure(source?.wouldHold ?? leg.heldNow - leg.amount)}
+                    {said(done ? done[at].after : source?.wouldHold ?? leg.heldNow - leg.amount)}
                   </td>
                 </tr>
               );

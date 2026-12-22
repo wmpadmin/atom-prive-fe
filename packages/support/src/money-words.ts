@@ -124,6 +124,30 @@ export function netted(legs: PlannedLeg[]): NettedLine[] {
 }
 
 /**
+ * What the line each leg leaves held before a proposal was carried out, and after all of it was.
+ *
+ * <p>Never today's figures: the money has moved, so taking the amount off what the line holds now takes it off twice
+ * (22 Dec 2026). What it held when the proposal was written is what it held as it was agreed to, because agreeing is
+ * refused where the two differ. Null where nobody wrote that down.
+ */
+export function carriedOut(legs: PlannedLeg[]): { before: number | null; after: number | null }[] {
+  const key = (assetClass: string, subClass: string | null, subSubClass: string | null) =>
+    `${assetClass}\t${subClass ?? ""}\t${subSubClass ?? ""}`;
+  const change = new Map<string, number>();
+  for (const leg of legs) {
+    const from = key(leg.fromAssetClass, leg.fromSubClass, leg.fromSubSubClass);
+    const into = key(leg.toAssetClass, leg.toSubClass, leg.toSubSubClass);
+    change.set(from, (change.get(from) ?? 0) - leg.amount);
+    change.set(into, (change.get(into) ?? 0) + leg.amount);
+  }
+  return legs.map((leg) => {
+    if (leg.heldWhenRaised == null) return { before: null, after: null };
+    const moved = change.get(key(leg.fromAssetClass, leg.fromSubClass, leg.fromSubSubClass)) ?? 0;
+    return { before: leg.heldWhenRaised, after: Math.round((leg.heldWhenRaised + moved) * 1000) / 1000 };
+  });
+}
+
+/**
  * By how much a line would be left past the most it may hold, or nothing if it would not.
  *
  * <p>Read against what the line is LEFT holding rather than against one movement into it, because two

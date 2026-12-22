@@ -16,7 +16,9 @@ import { Plus } from "lucide-react";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TableColumns } from "../../components/table-columns";
 import { Link, useNavigate, useParams } from "react-router";
+import { useStaffUser } from "../../auth/session";
 import { formatDate, formatDateTime } from "../../lib/labels";
+import { hasAnyAuthority, WRITES_PROPOSALS } from "../../lib/permissions";
 import { Chart, ink } from "../book/overview-charts";
 import { clientKindLabel } from "../clients/client-labels";
 import { INK } from "../portfolios/asset-classes";
@@ -68,6 +70,7 @@ export function ClientOverviewPage() {
   const workspace = useGetClientWorkspace<ClientWorkspace, ApiError>(customerId, useCurrencyParam());
   const data = useInShownCurrency(workspace.data);
   const view = useViewLayout("workspace.overview", CARDS, DEFAULT_CARDS);
+  const user = useStaffUser();
 
   if (workspace.isError) return <Alert tone="danger">{workspace.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the workspace…</p>;
@@ -83,7 +86,19 @@ export function ClientOverviewPage() {
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">{data.name}</h1>
           <p className="mt-1 text-sm text-ink-muted">{subtitle(data)}</p>
         </div>
-        <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
+        <div className="flex flex-wrap items-start gap-2">
+          <ReportButton /><CustomizeButton view={view} />
+          {/* Advice starts from the client it is about, chosen already (22 Dec 2026, the user: "Client's page"), as on the
+              old client page until 1 Dec. Not on the Proposals list, which is what waits for an answer. */}
+          {!view.editing && hasAnyAuthority(user, ...WRITES_PROPOSALS) && (
+            <Link to={`/proposals/new?client=${customerId}&from=portfolio`}>
+              <Button>
+                <Plus aria-hidden="true" />
+                New proposal
+              </Button>
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* Every card in the design's place until the reader moves it; a bank-file client's cards say what his file does

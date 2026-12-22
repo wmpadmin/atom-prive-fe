@@ -50,6 +50,7 @@ import { FigureBody, type FigureDetail } from "./figure-panel";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
 import { useInReal } from "./real-space";
+import { nothingLogged, whereItStands } from "./rule-log";
 import { ReportMenu } from "../layout/report";
 
 /**
@@ -418,7 +419,7 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
         <Tile label="Positions" value={String(positions.length)} note={`across ${accounts} account${accounts === 1 ? "" : "s"}`} />
       </dl>
 
-      {classRow && <Returns row={classRow} />}
+      {classRow && <Returns row={classRow} to={performance.data?.classesTo} />}
       {target.by === "class" && trail.length === 1 && (() => {
         const series = ips.data?.history.find((one) => one.assetClass === target.key || one.name === target.name);
         return series && series.points.length > 1 ? <DeviationHistory series={series} /> : null;
@@ -1370,11 +1371,11 @@ function RuleBody({ customerId, target, wide }: { customerId: string; target: Dr
           <Tile label="Status" value={status[check.status]?.[0] ?? check.status} note={check.note ?? "per the signed IPS"} tone={status[check.status]?.[1]} />
         </dl>
       ) : (
-        <p className="text-sm text-ink-muted">This rule is no longer checked; its history is below.</p>
+        <p className="text-sm text-ink-muted">{whereItStands(target.name, data.allocation)}</p>
       )}
       <section>
         <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Exceptions logged · last 12 months</h3>
-        {log.length === 0 ? <p className="text-sm text-ink-muted">None: the rule has held all year.</p> : (
+        {log.length === 0 ? <p className="text-sm text-ink-muted">{nothingLogged(check)}</p> : (
           <ul className="divide-y divide-line text-sm">
             {log.map((one, at) => (
               <li key={`${one.on}-${at}`} className="py-2">
@@ -1644,7 +1645,7 @@ function Tile({ label, value, note, tone }: { label: string; value: string; note
 const PERIODS = ["MTD", "QTD", "YTD", "1Y", "3Y", "5Y", "ITD"];
 
 /** The class's change in value over each period, beside its benchmark where it has one: the performance screen's own row. */
-function Returns({ row }: { row: ClientPerformance["byClass"][number] }) {
+function Returns({ row, to }: { row: ClientPerformance["byClass"][number]; to?: string | null }) {
   const shown = PERIODS.map((name, at) => ({ name, own: row.figures[at] ?? null, bench: row.benchmark[at] ?? null })).filter((one) => one.own != null);
   const option = useMemo(() => {
     const colours = ink();
@@ -1665,7 +1666,7 @@ function Returns({ row }: { row: ClientPerformance["byClass"][number] }) {
   if (shown.length === 0) return null;
   return (
     <section>
-      <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Change in value by period</h3>
+      <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Change in value by period{to ? ` · to ${formatDate(to)}` : ""}</h3>
       <Chart option={option} height={170} label={`${row.name}: change in value for each period`} />
     </section>
   );
