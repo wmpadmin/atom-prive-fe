@@ -193,7 +193,7 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
               </h2>
               <div className="mt-3">
                 {detail.weighed.length > 0 ? (
-                  <ProposalMoves legs={detail.weighed} currency={currency} />
+                  <ProposalMoves legs={detail.weighed} currency={currency} moved={row.status === "APPROVED"} />
                 ) : (
                   <ProposalLegs
                     legs={detail.legs.map((leg) => ({
