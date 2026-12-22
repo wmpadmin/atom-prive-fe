@@ -4622,6 +4622,22 @@ export interface BankAccountRow {
   canBeReactivated: boolean;
 }
 
+export interface CustomerNumberRequest {
+  bankId: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  customerNumber: string;
+}
+
+export interface CustomerNumberRow {
+  id: string;
+  bankId: string;
+  bankName: string;
+  customerNumber: string;
+}
+
 export interface UpdateFxRateRequest {
   /** @exclusiveMinimum 0 */
   unitsPerUsd: number;
@@ -5538,6 +5554,22 @@ export interface RetireRequest {
   retired: boolean;
 }
 
+export interface CustomerNumberTaken {
+  customerNumber: string;
+  /** @nullable */
+  customerId: string | null;
+  /** @nullable */
+  clientName: string | null;
+  /** @nullable */
+  clientCode: string | null;
+  lines: number;
+  accountsLinked: number;
+  holdings: number;
+  waiting: number;
+  compared: number;
+  notes: string[];
+}
+
 export type SyncRunRowOutcome = typeof SyncRunRowOutcome[keyof typeof SyncRunRowOutcome];
 
 
@@ -5562,6 +5594,7 @@ export interface SyncRunRow {
   validationErrors: number;
   /** @nullable */
   errorDetail: string | null;
+  customerNumbers: CustomerNumberTaken[];
 }
 
 export interface StartSyncRequest {
@@ -21477,6 +21510,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getChangeClientBankAccountMutationOptions(options), queryClient);
+    }
+
+export const getChangeClientBankCustomerNumberUrl = (customerId: string,
+    numberId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/bank-accounts/customer-numbers/${numberId}`
+}
+
+export const changeClientBankCustomerNumber = async (customerId: string,
+    numberId: string,
+    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberRow> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<CustomerNumberRow>(getChangeClientBankCustomerNumberUrl(customerId,numberId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(customerNumberRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeClientBankCustomerNumberMutationKey = () => ['changeClientBankCustomerNumber'] as const;
+
+export const getChangeClientBankCustomerNumberMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeClientBankCustomerNumber>>, TError,ChangeClientBankCustomerNumberMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeClientBankCustomerNumber>>, TError,ChangeClientBankCustomerNumberMutationVariables, TContext> => {
+
+const mutationKey = getChangeClientBankCustomerNumberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeClientBankCustomerNumber>>, ChangeClientBankCustomerNumberMutationVariables> = (props) => {
+          const {customerId,numberId,data} = props ?? {};
+
+          return  changeClientBankCustomerNumber(customerId,numberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeClientBankCustomerNumberMutationResult = NonNullable<Awaited<ReturnType<typeof changeClientBankCustomerNumber>>>
+    export type ChangeClientBankCustomerNumberMutationBody = CustomerNumberRequest
+    export type ChangeClientBankCustomerNumberMutationError = unknown
+    export type ChangeClientBankCustomerNumberMutationVariables = {customerId: string;numberId: string;data: CustomerNumberRequest}
+
+    export const useChangeClientBankCustomerNumber = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeClientBankCustomerNumber>>, TError,ChangeClientBankCustomerNumberMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeClientBankCustomerNumber>>,
+        TError,
+        ChangeClientBankCustomerNumberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeClientBankCustomerNumberMutationOptions(options), queryClient);
     }
 
 export const getUpdateFxRateUrl = (code: string,) => {
@@ -37406,6 +37524,184 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeactivateClientBankAccountMutationOptions(options), queryClient);
+    }
+
+export const getListClientBankCustomerNumbersUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/bank-accounts/customer-numbers`
+}
+
+export const listClientBankCustomerNumbers = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<CustomerNumberRow[]> => {
+
+  return http<CustomerNumberRow[]>(getListClientBankCustomerNumbersUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListClientBankCustomerNumbersQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/customers/${customerId}/bank-accounts/customer-numbers`
+    ] as const;
+    }
+
+
+export const getListClientBankCustomerNumbersQueryOptions = <TData = Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClientBankCustomerNumbersQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>> = ({ signal }) => listClientBankCustomerNumbers(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListClientBankCustomerNumbersQueryResult = NonNullable<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>>
+export type ListClientBankCustomerNumbersQueryError = unknown
+
+
+export function useListClientBankCustomerNumbers<TData = Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClientBankCustomerNumbers>>,
+          TError,
+          Awaited<ReturnType<typeof listClientBankCustomerNumbers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClientBankCustomerNumbers<TData = Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClientBankCustomerNumbers>>,
+          TError,
+          Awaited<ReturnType<typeof listClientBankCustomerNumbers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClientBankCustomerNumbers<TData = Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListClientBankCustomerNumbers<TData = Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankCustomerNumbers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListClientBankCustomerNumbersQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddClientBankCustomerNumberUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/bank-accounts/customer-numbers`
+}
+
+export const addClientBankCustomerNumber = async (customerId: string,
+    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberRow> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<CustomerNumberRow>(getAddClientBankCustomerNumberUrl(customerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(customerNumberRequest)
+  }
+);}
+
+
+
+
+
+export const getAddClientBankCustomerNumberMutationKey = () => ['addClientBankCustomerNumber'] as const;
+
+export const getAddClientBankCustomerNumberMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addClientBankCustomerNumber>>, TError,AddClientBankCustomerNumberMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof addClientBankCustomerNumber>>, TError,AddClientBankCustomerNumberMutationVariables, TContext> => {
+
+const mutationKey = getAddClientBankCustomerNumberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addClientBankCustomerNumber>>, AddClientBankCustomerNumberMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  addClientBankCustomerNumber(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddClientBankCustomerNumberMutationResult = NonNullable<Awaited<ReturnType<typeof addClientBankCustomerNumber>>>
+    export type AddClientBankCustomerNumberMutationBody = CustomerNumberRequest
+    export type AddClientBankCustomerNumberMutationError = unknown
+    export type AddClientBankCustomerNumberMutationVariables = {customerId: string;data: CustomerNumberRequest}
+
+    export const useAddClientBankCustomerNumber = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addClientBankCustomerNumber>>, TError,AddClientBankCustomerNumberMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addClientBankCustomerNumber>>,
+        TError,
+        AddClientBankCustomerNumberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddClientBankCustomerNumberMutationOptions(options), queryClient);
     }
 
 export const getAssignPortfolioManagerUrl = () => {
