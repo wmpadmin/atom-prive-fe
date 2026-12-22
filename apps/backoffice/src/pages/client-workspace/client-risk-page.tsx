@@ -1,5 +1,5 @@
 import { ApiError } from "@atomprive/api-client";
-import { useGetClientRisk, type ClientRisk } from "@atomprive/api-client/backoffice";
+import { useGetClientRisk, type ClientRisk, type RiskScenario } from "@atomprive/api-client/backoffice";
 import { Alert, cn } from "@atomprive/ui";
 import { SlidersHorizontal } from "lucide-react";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -82,7 +82,7 @@ export function ClientRiskPage() {
           </Card>
         ),
         factors: (
-          <Card title="Factor Exposures" lead="Barra-style standardised loadings vs policy benchmark"
+          <Card title="Factor Exposures" lead={data.factors.length > 0 ? "Barra-style standardised loadings vs policy benchmark" : undefined}
             picker={data.factors.length > 0 && cardChart(view, "factors").picker}>
             {data.factors.length > 0 ? <Factors data={data} chart={cardChart(view, "factors")} /> : <Missing data={data} reason={data.factorExposures.reason} />}
           </Card>
@@ -121,6 +121,7 @@ function Kpis({ data }: { data: ClientRisk }) {
   const pc = (value: number | null | undefined) => (value == null ? "—" : `${value.toFixed(1)}%`);
   const history = varChart(data);
   const classes = classTable(data);
+  const worst = data.stress.find((one) => one.name === k.worstScenario);
   return (
     <FigureStrip className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
       <Kpi label="VaR · 95% · 1 month" onPick={open?.("var", "Value at risk · 95% · 1 month", {
@@ -162,7 +163,7 @@ function Kpis({ data }: { data: ClientRisk }) {
         value={k.beta == null ? "—" : k.beta.toFixed(2)}
         note={file ? <NotInFile /> : k.beta == null ? (k.betaWhyNot ?? "—")
           : `Correlation ${k.correlation == null ? "—" : k.correlation.toFixed(2)} · ${k.benchmark ?? "benchmark"} · ${window} monthly`} />
-      <Kpi onPick={k.worstPercent == null ? undefined : open?.("worst-stress", `Worst stress${k.worstScenario ? ` · ${k.worstScenario}` : ""}`, {
+      <Kpi onPick={k.worstPercent == null ? undefined : open?.("worst-stress", `Worst stress${k.worstScenario ? ` · ${k.worstScenario}` : ""}`, worst?.tested ? testedFigure(worst, data.currency) : {
         label: "Stress test", value: signed(k.worstPercent),
         note: data.stressNote ?? undefined,
         facts: [{ label: "Scenario", value: k.worstScenario ?? "—" }, { label: "On total net worth", value: k.worstAmount == null ? "—" : signedMoney(k.worstAmount, data.currency) },
@@ -171,8 +172,9 @@ function Kpis({ data }: { data: ClientRisk }) {
           data: { shape: "series", categories: data.stress.map((one) => one.name), series: [{ name: "Impact %", values: data.stress.map((one) => one.impactPercent) }] } } : undefined,
         table: stressTable(data), link: { to: "risk", label: "Risk & Exposure" } })}
         label={`Worst stress${k.worstScenario ? ` · ${k.worstScenario}` : ""}`}
-        value={k.worstPercent == null ? "—" : signed(k.worstPercent)} tone={toneOf(k.worstPercent)}
-        note={file ? <NotInFile /> : k.worstAmount == null ? "No scenario run" : `${signedMoney(k.worstAmount, data.currency)} on total net worth`} />
+        value={k.worstPercent == null ? "—" : worst?.tested ? signedMoney(worst.impactAmount, data.currency) : signed(k.worstPercent)} tone={toneOf(k.worstPercent)}
+        note={file ? <NotInFile /> : k.worstAmount == null ? "No scenario run"
+          : worst?.tested ? `${signed(worst.impactPercent)} of the holdings tested` : `${signedMoney(k.worstAmount, data.currency)} on total net worth`} />
       <Kpi label="Diversification ratio" onPick={open?.("diversification", "Diversification ratio", {
         label: "Risk measure", value: k.diversificationRatio == null ? "—" : k.diversificationRatio.toFixed(2),
         note: k.diversificationRatio == null ? k.diversification.reason : "Weighted class volatilities over the portfolio's own · demo class returns.",
@@ -190,6 +192,8 @@ function Stress({ data, chart }: { data: ClientRisk; chart: CardChart }) {
   const tolerance = data.stressTolerance;
   const largest = Math.max(1, ...rows.map((one) => Math.abs(one.impactPercent)));
   const drill = useDrill();
+  // Worked out holding by holding from the security master, the workspace having no scenarios of the firm's own.
+  if (!data.bankFile && (rows.length === 0 || rows.some((one) => one.tested))) return <MarketTests data={data} chart={chart} />;
   // A scenario opens its own figures; the screen holds no impact by class or line behind it.
   const pick = drill ? (one: (typeof rows)[number]) => drill({ by: "figure", key: `stress:${one.name}`, name: one.name, figure: {
     label: "Stress scenario", value: signed(one.impactPercent), note: data.stressNote ?? undefined,
@@ -244,6 +248,109 @@ function Stress({ data, chart }: { data: ClientRisk; chart: CardChart }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** The market tests: what each would cost, and how much of the class it tests was in the files to test. */
+function MarketTests({ data, chart }: { data: ClientRisk; chart: CardChart }) {
+  const drill = useDrill();
+  const rows = data.stress;
+  const pick = drill ? (one: RiskScenario) => drill({ by: "figure", key: `stress:${one.name}`, name: one.name, figure: testedFigure(one, data.currency) }) : undefined;
+  return (
+    <Card title="Stress Tests & Scenarios" flush picker={rows.length > 0 && chart.picker}>
+      {rows.length === 0 ? <Empty>{data.stressNote}</Empty> : !chart.own ? (
+        <div className="px-5">
+          <KindChart kind={chart.kind!} format={(value) => signed(value)} height={60 + rows.length * 30} label="What each test would cost, of what was tested"
+            data={{ shape: "series", categories: rows.map((one) => one.name), series: [{ name: "% of tested", values: rows.map((one) => one.impactPercent) }] }}
+            onPick={pick ? (at) => { const one = rows[at]; if (one) pick(one); } : undefined} />
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="border-y border-line text-left text-2xs font-semibold tracking-wider text-ink-muted uppercase">
+                <th scope="col" className="py-2 pr-3 pl-5">Scenario</th>
+                <th scope="col" className="px-2 py-2 text-right">Impact {symbolOf(data.currency)}</th>
+                <th scope="col" className="px-2 py-2 text-right whitespace-nowrap">% of tested</th>
+                <th scope="col" className="py-2 pr-5 pl-2 text-right">Tested</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((one) => (
+                <tr key={one.name} className={cn(pick && "cursor-pointer hover:bg-canvas")} onClick={pick ? () => pick(one) : undefined}>
+                  <th scope="row" className="py-2.5 pr-3 pl-5 text-left font-normal">
+                    {pick ? (
+                      <button type="button" className="text-left hover:text-primary-700 hover:underline"
+                        onClick={(event) => { event.stopPropagation(); pick(one); }}>{one.name}</button>
+                    ) : one.name}
+                  </th>
+                  <td className={cn("px-2 py-2.5 text-right font-semibold tabular-nums", toneOf(one.impactAmount))}>{signedMoney(one.impactAmount, data.currency)}</td>
+                  <td className={cn("px-2 py-2.5 text-right font-semibold tabular-nums", toneOf(one.impactPercent))}>{signed(one.impactPercent)}</td>
+                  <td className="py-2.5 pr-5 pl-2 text-right whitespace-nowrap tabular-nums">
+                    {one.tested && <>
+                      {money(one.tested.testedValue, data.currency)}
+                      <span className="block text-xs text-ink-muted">of {money(one.tested.testedValue + one.tested.untestedValue, data.currency)}</span>
+                      <span className="block text-xs text-ink-muted">{one.tested.lines.length} of {one.tested.lines.length + one.tested.untested.length} {one.tested.measure === "Beta" ? "equity" : "bond"} holdings</span>
+                    </>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** What a market test is made of: the holdings it moved, and those it could not test with the reason for each. */
+function testedFigure(one: RiskScenario, currency: string): FigureDetail {
+  const tested = one.tested;
+  return {
+    label: "Stress scenario", value: signedMoney(one.impactAmount, currency),
+    facts: tested ? [{ label: "Tested", value: money(tested.testedValue, currency) }, { label: "Not tested", value: money(tested.untestedValue, currency) }] : undefined,
+    more: tested ? <>
+      <LongTable title="Tested" columns={["Holding", "Value", tested.measure, "Impact"]}
+        rows={tested.lines.map((line) => [line.name, money(line.value, currency), `${line.measure.toFixed(2)}${line.fromBank ? " · bank" : ""}`, signedMoney(line.impact, currency)])} />
+      <LongTable title="Not tested" columns={["Holding", "Value", "Reason"]}
+        rows={tested.untested.map((line) => [line.name, money(line.value, currency), line.reason])} />
+    </> : undefined,
+  };
+}
+
+const SHORT = 5;
+
+/** A table whose first few rows show, the rest on asking. */
+function LongTable({ title, columns, rows }: { title: string; columns: string[]; rows: string[][] }) {
+  const [all, setAll] = useState(false);
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-ink-muted uppercase">{title} ({rows.length})</h3>
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-line bg-canvas text-left text-2xs font-semibold tracking-wider whitespace-nowrap text-ink-muted uppercase">
+              {columns.map((name, at) => <th key={name} scope="col" className={at === 0 ? "py-2.5 pr-3 pl-4" : "px-3 py-2.5 text-right"}>{name}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {(all ? rows : rows.slice(0, SHORT)).map((row, line) => (
+              <tr key={line}>
+                {row.map((value, at) => (
+                  <td key={at} className={at === 0 ? "py-2 pr-3 pl-4 font-medium" : "px-3 py-2 text-right whitespace-nowrap tabular-nums"}>{value}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > SHORT && (
+        <button type="button" className="mt-2 text-sm font-semibold text-primary-700 hover:underline" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 

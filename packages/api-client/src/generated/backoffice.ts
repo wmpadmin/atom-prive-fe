@@ -12302,12 +12302,35 @@ export interface RiskKpis {
   diversificationRatio: number | null;
 }
 
+export interface RiskTestedLine {
+  name: string;
+  value: number;
+  measure: number;
+  fromBank: boolean;
+  impact: number;
+}
+
+export interface RiskUntestedLine {
+  name: string;
+  value: number;
+  reason: string;
+}
+
+export interface RiskTested {
+  measure: string;
+  testedValue: number;
+  untestedValue: number;
+  lines: RiskTestedLine[];
+  untested: RiskUntestedLine[];
+}
+
 export interface RiskScenario {
   name: string;
   impactPercent: number;
   impactAmount: number;
   /** @nullable */
   standing: string | null;
+  tested: RiskTested | null;
 }
 
 export interface RiskPoint {
