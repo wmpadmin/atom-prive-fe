@@ -4,6 +4,7 @@ import { Alert, Button, cn, Dialog } from "@atomprive/ui";
 import { FileText } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router";
+import { CustomerNumbersTaken } from "./customer-numbers-taken";
 
 /** The most one statement may be, as the server holds it. */
 const MOST = 10 * 1024 * 1024;
@@ -66,8 +67,9 @@ export function UploadStatementDialog({ feed, onClose, onTaken }: {
 
   if (run) {
     const taken = run.outcome === "SUCCEEDED";
+    const numbers = run.customerNumbers ?? [];
     return (
-      <Dialog open title={taken ? "File taken" : "Nothing was stored"} onClose={onClose}>
+      <Dialog open size={numbers.length > 0 ? "lg" : "md"} title={taken ? "File taken" : "Nothing was stored"} onClose={onClose}>
         <div className="space-y-4">
           {taken ? (
             <Alert tone="success">
@@ -79,6 +81,7 @@ export function UploadStatementDialog({ feed, onClose, onTaken }: {
           ) : (
             <Alert tone="danger">{run.errorDetail}</Alert>
           )}
+          {numbers.length > 0 && <CustomerNumbersTaken numbers={numbers} />}
           <p className="text-sm text-ink-soft">
             {taken
               ? run.validationErrors > 0

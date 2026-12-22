@@ -50,6 +50,7 @@ import { FigureBody, type FigureDetail } from "./figure-panel";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
 import { useInReal } from "./real-space";
+import { nothingLogged, whereItStands } from "./rule-log";
 import { ReportMenu } from "../layout/report";
 
 /**
@@ -1370,11 +1371,11 @@ function RuleBody({ customerId, target, wide }: { customerId: string; target: Dr
           <Tile label="Status" value={status[check.status]?.[0] ?? check.status} note={check.note ?? "per the signed IPS"} tone={status[check.status]?.[1]} />
         </dl>
       ) : (
-        <p className="text-sm text-ink-muted">This rule is no longer checked; its history is below.</p>
+        <p className="text-sm text-ink-muted">{whereItStands(target.name, data.allocation)}</p>
       )}
       <section>
         <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Exceptions logged · last 12 months</h3>
-        {log.length === 0 ? <p className="text-sm text-ink-muted">None: the rule has held all year.</p> : (
+        {log.length === 0 ? <p className="text-sm text-ink-muted">{nothingLogged(check)}</p> : (
           <ul className="divide-y divide-line text-sm">
             {log.map((one, at) => (
               <li key={`${one.on}-${at}`} className="py-2">

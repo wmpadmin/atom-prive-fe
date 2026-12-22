@@ -36,17 +36,35 @@ export function placeFrom(key: string): Place | null {
 }
 
 /** Every line inside one sub-asset, however deep the plan goes, deepest-first so the finest line is offered. */
-function inside(assetClass: string, groups: SubClassGroup[], found: Choice[]) {
+function inside(assetClass: string, assetClassName: string, groups: SubClassGroup[], found: Choice[]) {
   for (const group of groups ?? []) {
     const place = { assetClass, subClass: group.subClass, subSubClass: group.subSubClass };
-    found.push({ key: keyOf(place), said: named(group.subClass, assetClass, group.subSubClass),
+    found.push({ key: keyOf(place), said: named(group.subClass, assetClassName, group.subSubClass),
       held: group.valueAmount });
-    inside(assetClass, group.inside, found);
+    inside(assetClass, assetClassName, group.inside, found);
   }
+}
+
+/** What is written against each line itself, leaving out what sits in the lines inside it. */
+function heldDirectly(assetClass: string, assetClassName: string, groups: SubClassGroup[], found: Choice[]) {
+  for (const group of groups ?? []) {
+    const held = inThousandths((group.positions ?? []).reduce((sum, one) => sum + one.valueAmount, 0)) / 1000;
+    found.push({ key: keyOf({ assetClass, subClass: group.subClass, subSubClass: group.subSubClass }),
+      said: named(group.subClass, assetClassName, group.subSubClass), held });
+    heldDirectly(assetClass, assetClassName, group.inside, found);
+  }
+}
+
+/** A value to the three decimals it is kept at, as a whole number, so that sums compare exactly. */
+function inThousandths(amount: number) {
+  return Math.round(amount * 1000);
 }
 
 /**
  * Where a leg's money may come out of: every line the client actually holds something in.
+ *
+ * <p>The line itself, with what sits in it, because that is what the server takes money out of. A class was offered
+ * too, at its whole total, and nothing could ever come out of one (22 Dec 2026).
  *
  * <p>Read from the client's own allocation rather than typed, because a proposal that names a holding in
  * words is a proposal somebody has to translate before a penny can move — which is what left proposals
@@ -62,17 +80,24 @@ export function sources(holdings: ClientHoldings | undefined): Choice[] {
   }
   const found: Choice[] = [];
   for (const klass of classes) {
-    found.push({ key: keyOf({ assetClass: klass.assetClass, subClass: null, subSubClass: null }),
-      said: klass.assetClassName, held: klass.valueAmount });
-    inside(klass.assetClass, klass.subClasses, found);
+    heldDirectly(klass.assetClass, klass.assetClassName, klass.subClasses, found);
   }
   return found.filter((one) => (one.held ?? 0) > 0);
+}
+
+/** Whether the legs together take more out of this line than it holds. */
+export function takesTooMuch(legs: TypedLeg[], line: Choice) {
+  const out = legs.filter((leg) => leg.from === line.key).reduce((sum, leg) => sum + inThousandths(Number(leg.amount) || 0), 0);
+  return out > inThousandths(line.held ?? 0);
 }
 
 /**
  * And where it may go: the same lines, plus the ones the model names that the client holds nothing in.
  *
  * <p>Money has to be able to land somewhere it is not yet, or no proposal could ever start a holding.
+ *
+ * <p>Never a class as a whole (22 Dec 2026): one could be chosen and sent, and was refused only once somebody
+ * agreed, because money lands on a line. What a class holds outside any line is a line of its own.
  */
 export function destinations(holdings: ClientHoldings | undefined): Choice[] {
   const classes = holdings?.classes;
@@ -81,9 +106,7 @@ export function destinations(holdings: ClientHoldings | undefined): Choice[] {
   }
   const found: Choice[] = [];
   for (const klass of classes) {
-    found.push({ key: keyOf({ assetClass: klass.assetClass, subClass: null, subSubClass: null }),
-      said: klass.assetClassName, held: klass.valueAmount });
-    inside(klass.assetClass, klass.subClasses, found);
+    inside(klass.assetClass, klass.assetClassName, klass.subClasses, found);
     for (const line of holdings?.modelSubClasses?.[klass.assetClass] ?? []) {
       const key = keyOf({ assetClass: klass.assetClass, subClass: line.name, subSubClass: null });
       if (!found.some((one) => one.key === key)) {
@@ -92,6 +115,19 @@ export function destinations(holdings: ClientHoldings | undefined): Choice[] {
     }
   }
   return found;
+}
+
+/**
+ * The class a saved leg still names as a whole, or null once it names a line that is offered.
+ *
+ * <p>The assistant writes its drafts by class. The class is said, so whoever opens one knows which line to pick.
+ */
+export function classToPickFrom(key: string, offered: Choice[], holdings: ClientHoldings | undefined): string | null {
+  const place = placeFrom(key);
+  if (place === null || place.subClass !== null || offered.some((one) => one.key === key)) {
+    return null;
+  }
+  return holdings?.classes?.find((one) => one.assetClass === place.assetClass)?.assetClassName ?? place.assetClass;
 }
 
 /** A leg counts once it says where the money leaves, where it lands, and how much of it moves. */
