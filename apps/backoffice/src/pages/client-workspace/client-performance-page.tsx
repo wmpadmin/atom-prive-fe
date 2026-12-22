@@ -640,7 +640,8 @@ function ClassCard({ data, chart }: { data: ClientPerformance; chart: CardChart 
     if (row && row.key !== "OWNED_OUTRIGHT") drill?.({ by: "class", key: row.key, name: row.name });
   };
   return (
-    <Card title="Returns by Asset Class" lead={`Portfolio return with benchmark beneath · time-weighted, net of fees, ${data.currency}`}
+    <Card title="Returns by Asset Class" lead={`Portfolio return with benchmark beneath · time-weighted, net of fees, ${data.currency}${
+      data.classesTo ? ` · classes to ${formatDate(data.classesTo)}` : ""}`}
       picker={classes.length > 0 && chart.picker}>
       {data.byClass.length === 0 ? <Empty>Nothing written down to measure yet.</Empty> : chart.kind === "heatmap" ? (
         // Each class a row, each period a column, as the table has them.
@@ -1229,7 +1230,7 @@ function periodFigure(data: ClientPerformance, at: number): FigureDetail {
   return {
     label: "Returns by asset class",
     value: total?.figures[at] == null ? undefined : signed(total.figures[at]!),
-    note: `Each asset class's ${PERIODS[at]} return, time-weighted and net of fees, in ${data.currency}.`,
+    note: `Each asset class's ${PERIODS[at]} return, time-weighted and net of fees, in ${data.currency}${data.classesTo ? `, to ${formatDate(data.classesTo)}` : ""}.`,
     chart: { title: `${PERIODS[at]} return by asset class`, kind: "horizontal-bar", format: "percent",
       data: { shape: "series", categories: classes.map((row) => row.name), series: [{ name: PERIODS[at]!, values: classes.map((row) => row.figures[at] ?? null) }] } },
     table: { columns: ["Asset class", "Value", "Return", "Benchmark"],

@@ -12968,6 +12968,8 @@ export interface ClientPerformance {
   attribution: PerformanceAttribution | null;
   /** @nullable */
   classNote: string | null;
+  /** @nullable */
+  classesTo: string | null;
   fileFees: PerformanceFileFees | null;
 }
 
