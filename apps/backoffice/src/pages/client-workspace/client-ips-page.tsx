@@ -718,7 +718,7 @@ function ObjectiveCard({ data, chart }: { data: ClientIps; chart: CardChart }) {
                 {o.rollingWindow == null || o.rollingWindow === "5Y" ? "5Y" : "Since inception"} ann. return
               </p>
               <p className="text-2xl font-bold tabular-nums">{o.windowAnnualised == null ? "—" : `${o.windowAnnualised}%`}</p>
-              {o.rollingWindow && o.rollingWindow !== "5Y" && <p className="text-xs text-ink-muted">{o.rollingWindow}</p>}
+              {o.rollingWindow && o.rollingWindow !== "5Y" && o.firstClose && <p className="text-xs text-ink-muted">since {formatDate(o.firstClose)}</p>}
             </div>
             <div {...tileProps(drill ? () => openObjective("objective") : undefined, "Open the objective")}>
               <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Objective{o.objective && ` ${o.objective}`}</p>
