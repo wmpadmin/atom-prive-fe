@@ -287,13 +287,14 @@ function Kpis({ data, weighting, basis }: { data: ClientPerformance; weighting: 
   return (
     <FigureStrip className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
       <Kpi label={`Return · YTD (TWR${basis === "gross" ? ", gross" : ""})`} value={pct(ytd)} tone={toneOf(ytd)} onOpen={openYear}
-        note={k.ytdBenchmark == null ? "No benchmark on the mandate" : <>Benchmark {pct(k.ytdBenchmark)}{k.ytdExcess != null && <span className={toneOf(k.ytdExcess)}> · {pp(k.ytdExcess)}</span>}</>} />
+        note={k.ytdBenchmark == null && !data.benchmark?.name ? "No benchmark on the mandate" : <>Benchmark {pct(k.ytdBenchmark)}{k.ytdExcess != null && <span className={toneOf(k.ytdExcess)}> · {pp(k.ytdExcess)}</span>}</>} />
       <Kpi label="Money-weighted · YTD" value={pct(k.ytdMoneyWeighted)} tone={toneOf(k.ytdMoneyWeighted)}
         emphasised={weighting === "mwr"} onOpen={openYear}
         note={k.ytdMoneyWeighted == null ? "Nothing to solve over this year" : `IRR incl. timing of ${money(k.netFlowsYtd ?? 0, data.currency)} net flows`} />
       <Kpi label={k.itdAnnualised ? "Annualised · ITD" : "Since inception · ITD"} value={pct(k.itd)} tone={toneOf(k.itd)}
         onOpen={openKpi("itd", k.itdAnnualised ? "Annualised return · ITD" : "Return since inception")}
-        note={<>{k.itdAnnualised ? null : "Under a year: not annualised · "}{k.itdBenchmark != null && `Benchmark ${pct(k.itdBenchmark)}`}{k.since && ` · since ${monthYear(k.since)}`}</>} />
+        note={[k.itdAnnualised ? null : "Under a year: not annualised", k.itdBenchmark == null ? null : `Benchmark ${pct(k.itdBenchmark)}`,
+          k.since ? `since ${monthYear(k.since)}` : null].filter(Boolean).join(" · ")} />
       <Kpi label={`Sharpe ratio · ${window}`} value={num(k.sharpe)} onOpen={openKpi("sharpe", `Sharpe ratio · ${window}`)}
         note={k.sharpe == null ? (k.riskWhyNot ?? "—") : <>Benchmark {num(k.sharpeBenchmark)} · Sortino {num(k.sortino)}</>} />
       <Kpi label={`Information ratio · ${window}`} value={num(k.informationRatio)} onOpen={openKpi("information", `Information ratio · ${window}`)}
