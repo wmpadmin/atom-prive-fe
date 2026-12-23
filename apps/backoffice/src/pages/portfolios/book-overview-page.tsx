@@ -162,7 +162,7 @@ function Kpis({ data }: { data: BookOverview }) {
           onOpen={open("Book return YTD", returnFigure(data))}
           note={
             <>
-              {bookReturn.blendedBenchmark == null ? "No mandate benchmark on file" : (
+              {bookReturn.blendedBenchmark == null ? "No mandate benchmark on file this year" : (
                 <>
                   Blended bench {signedPercent(bookReturn.blendedBenchmark)}
                   {bookReturn.versusBenchmark != null && (
