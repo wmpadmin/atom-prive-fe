@@ -25,8 +25,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  const began = useCallback((token: string) => setAccessToken(token), []);
-  const ended = useCallback(() => setAccessToken(null), []);
+  const [signedOut, setSignedOut] = useState(false);
+
+  const began = useCallback((token: string) => {
+    setSignedOut(false);
+    setAccessToken(token);
+  }, []);
+  const ended = useCallback(() => {
+    setSignedOut(true);
+    setAccessToken(null);
+  }, []);
 
   const refreshAccessToken = useCallback(() => {
     // A support view is never renewed: it ends with its token, and the refresh cookie is somebody else's.
@@ -71,8 +79,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Session>(
-    () => ({ accessToken, signedIn: accessToken !== null, began, ended }),
-    [accessToken, began, ended],
+    () => ({ accessToken, signedIn: accessToken !== null, signedOut, began, ended }),
+    [accessToken, signedOut, began, ended],
   );
   // Nothing is drawn until the first refresh has answered, or a signed-in client would see the sign-in
   // screen for a moment on every reload and wonder what had happened to them.
