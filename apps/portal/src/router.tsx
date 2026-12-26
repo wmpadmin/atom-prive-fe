@@ -39,9 +39,8 @@ import { SettingsPage as NewSettingsPage } from "./wealth/settings-page";
 /**
  * Signed out, there is one screen; signed in, there is the rest.
  *
- * <p>No dashboard. A client's landing place is their family group, because that is what this portal is for
- * today — the firm's money screens are read in the back-office, and giving a client a page of their own
- * would mean building what it shows first.
+ * <p>A client lands on the new look's Dashboard (26 Dec 2026). The classic portal keeps its own addresses and is
+ * opened from the account menu: leaving or renaming a family and answering a family's request are only there.
  */
 export const router = createBrowserRouter([
   { path: "/login", element: <OnlySignedOut /> },
@@ -83,7 +82,7 @@ export const router = createBrowserRouter([
     path: "/",
     element: <OnlySignedIn />,
     children: [
-      { index: true, element: <Navigate to="/family" replace /> },
+      { index: true, element: <Navigate to="/new" replace /> },
       { path: "family", element: <MyFamilyPage /> },
       { path: "accounts", element: <AccountsPage /> },
       { path: "accounts/:id", element: <AccountPage /> },
