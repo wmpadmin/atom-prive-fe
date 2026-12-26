@@ -15,12 +15,12 @@ const ROLE_LIST: { key: RoleKey; label: string; one: string }[] = [
   { key: "director", label: "Director", one: "director" },
   { key: "owner", label: "Owners", one: "owner" },
   { key: "ubo", label: "UBO", one: "UBO" },
-  // An entity that owns part of this one (25 Nov 2026, a trust until 26 Nov 2026): asked the same details as a person,
-  // with the share it owns. Kept as the trust kind of party, so what was added before reads back the same.
-  { key: "trust", label: "Entity", one: "entity" },
+  // A trust that owns part of this entity (25 Nov 2026; read Entity from 26 Nov to 26 Dec 2026, the user: "insteaad of
+  // enity there rename it to trust"): asked the same details as a person, with the share it owns.
+  { key: "trust", label: "Trust", one: "trust" },
 ];
 
-/** The roles a person holds; an entity is not one of them, and is asked what an owner is. */
+/** The roles a person holds; a trust is not one of them, and is asked what an owner is. */
 type PersonRole = Exclude<RoleKey, "trust">;
 const askedAs = (role: RoleKey): PersonRole => (role === "trust" ? "owner" : role);
 
@@ -138,13 +138,13 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
     setProblem(undefined);
     const wrong: Record<string, string> = {};
     if (!ROLE_LIST.some(({ key }) => roles[key])) wrong.roles = "Tick at least one role.";
-    // An entity gives what a person gives, and the share it owns, as the server asks.
+    // A trust gives what a person gives, and the share it owns, as the server asks.
     for (const one of roles.trust ?? []) {
       const share = Number(one.share);
       if (!one.name.trim()) wrong[`${one.key}.name`] = "Enter the name.";
       if (!one.email.trim()) wrong[`${one.key}.email`] = "Enter the email.";
       if (!one.phone.trim()) wrong[`${one.key}.phone`] = "Enter the phone number.";
-      // Blank or 0% may be left for an entity too (10 Dec 2026, the client's feedback point 3).
+      // Blank or 0% may be left for a trust too (10 Dec 2026, the client's feedback point 3).
       if (one.share.trim() && !(share >= 0 && share <= 100)) wrong[`${one.key}.share`] = "From 0 to 100.";
       for (const detail of detailsFor("owner", false, view.settings.details).filter((d) => owed(d, one))) {
         if (!(one.details[detail.id] ?? "").trim()) wrong[`${one.key}.${detail.id}`] = `Enter the ${detail.name.toLowerCase()}.`;
@@ -190,7 +190,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
   }
 
   return (
-    <Dialog open size="lg" onClose={onClose} title="Add stakeholder" description="Directors, owners, UBOs and entities, with their details. Tick Authorised signatory on whoever may sign.">
+    <Dialog open size="lg" onClose={onClose} title="Add stakeholder" description="Directors, owners, UBOs and trusts, with their details. Tick Authorised signatory on whoever may sign.">
       <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
         {problem && <Alert tone="danger">{problem}</Alert>}
         <fieldset>
@@ -281,7 +281,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
                       <TextInput id={`${person.key}-share`} inputMode="decimal" value={person.share} placeholder="40"
                         onChange={(event) => change(role, person.key, { share: event.target.value.replace(/[^0-9.]/g, "") })} />
                     </Field>
-                    {/* Only a person signs: the server keeps no signatory on an entity, so it isn't offered there. */}
+                    {/* Only a person signs: the server keeps no signatory on a trust, so it isn't offered there. */}
                     {role !== "trust" && (
                       <label className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium">
                         <input type="checkbox" checked={person.signatory}
