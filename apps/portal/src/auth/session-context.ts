@@ -14,6 +14,8 @@ import { createContext, useContext } from "react";
 export type Session = {
   accessToken: string | null;
   signedIn: boolean;
+  /** Sign out was pressed in this tab, so whoever signs in next starts afresh rather than on the last person's page. */
+  signedOut: boolean;
   /** Keeps the token for this tab's lifetime. */
   began: (accessToken: string) => void;
   ended: () => void;
