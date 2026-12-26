@@ -81,7 +81,7 @@ export function JoinPage() {
       <div className="grid min-h-screen place-items-center bg-slate-100 px-4 py-10">
         <Joined familyName={familyName} relationship={asked.relationship}>
           <Link
-            to="/family"
+            to="/new/family-access"
             className="block rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
           >
             Go to your family

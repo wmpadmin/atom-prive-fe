@@ -14,7 +14,7 @@ export function OnlySignedInNewLook() {
   return useSession().signedIn ? <WealthLayout /> : <Navigate to="/login" replace />;
 }
 
-/** And signed in, /login is not an address at all. */
+/** And signed in, /login is not an address at all: it opens the new look (26 Dec 2026, the classic one before that). */
 export function OnlySignedOut() {
-  return useSession().signedIn ? <Navigate to="/family" replace /> : <LoginPage />;
+  return useSession().signedIn ? <Navigate to="/new" replace /> : <LoginPage />;
 }
