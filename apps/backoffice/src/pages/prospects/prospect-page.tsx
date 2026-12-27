@@ -13,6 +13,7 @@ import type { LeaveAsk } from "../../components/save-or-discard";
 import { mayOpenScreen } from "../../lib/screen-access";
 import { PRICING, WEALTH_SHEET } from "./wealth-and-agreement";
 import { countryName } from "../../lib/countries";
+import { isTrust, kindOfClient, OwnedWord } from "../../lib/client-kind";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { ProspectPipeline } from "./next-step";
 import { AskPaperButton, ProspectAskedLines } from "./paper-asks";
@@ -224,7 +225,7 @@ export function ProspectPage() {
                 <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", shownStatus(row.status, row.worldCheck).pill)}>{shownStatus(row.status, row.worldCheck).label}</span>
               </h1>
               <p className="mt-0.5 text-sm text-ink-soft">
-                {[entity ? "Entity" : "Individual", rmNames(row) || "No RM yet"]
+                {[kindOfClient(row), rmNames(row) || "No RM yet"]
                   .filter(Boolean).join(" • ")}
               </p>
             </div>
@@ -294,7 +295,7 @@ export function ProspectPage() {
               </div>
               <dl className="mt-3 text-sm">
                 <Row label="Reference">{row.reference}</Row>
-                <Row label="Client type">{entity ? "Entity" : "Individual"}</Row>
+                <Row label="Client type">{kindOfClient(row)}</Row>
                 <Row label={rmsOf(row).length > 1 ? "Relationship managers" : "Relationship manager"}>{rmNames(row) || <Muted>Nobody yet</Muted>}</Row>
                 <Row label="Operations">
                   {opsOn.data?.byDefault?.includes(id) ? <ByDefaultTag />
@@ -332,7 +333,11 @@ export function ProspectPage() {
 
       {current !== "details" && current !== "holders" && current !== "world-check" && (
       <section className="rounded-2xl border border-line bg-white px-6 py-5">
-        {current === "people" && <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />}
+        {current === "people" && (
+          <OwnedWord value={isTrust(row) ? "trust" : "entity"}>
+            <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />
+          </OwnedWord>
+        )}
         {current === "documents" && <ProspectDocumentsTab detail={detail} readOnly={compliance} />}
         {current === "agreement" && (
           <ProspectAgreement key={holderAsked ?? "main"} prospectId={row.id} entity={entity} holder={holderAsked} onLeave={setLeaveAsk} />

@@ -15,6 +15,7 @@ import { ChevronLeft } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
+import { isTrust } from "../../lib/client-kind";
 import { formatDate } from "../../lib/labels";
 import { hasAnyAuthority, hasAuthority, NAMES_ANY_RELATIONSHIP_MANAGER, ONBOARDS_CLIENTS_CHANGE } from "../../lib/permissions";
 import { newApplication, toForm } from "./application";
@@ -287,7 +288,7 @@ function CaseOverview({
             {summary.submitted ? "The details as submitted. They can't be changed." : "The details entered so far."}
           </p>
         </div>
-        <ApplicationSummary application={toForm(detail.application)}
+        <ApplicationSummary application={toForm(detail.application)} trust={isTrust(detail.summary)}
           managers={detail.relationshipManagers.length > 0 ? detail.relationshipManagers : manager ? [manager] : []} />
       </section>
     </div>

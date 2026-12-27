@@ -24,6 +24,7 @@ import { PanelEdge } from "../../components/panel-edge";
 import { EntityParties } from "./entity-parties";
 import { LayoutStack, useViewLayout, type LayoutMeta } from "../layout/custom-view";
 import { formatDate, formatDateTime } from "../../lib/labels";
+import { isTrust, OwnedWord } from "../../lib/client-kind";
 import { rmNames } from "./relationship-managers";
 import {
   PROSPECT_PANEL_DEFAULT,
@@ -190,7 +191,11 @@ export function ProspectPanel({ id, onClose, onEdit }: {
                     <Fact label="Notes">{detail.notes ? <span className="whitespace-pre-wrap">{detail.notes}</span> : <Muted>None</Muted>}</Fact>
                   </dl>
                 ),
-                people: row.clientType === "ENTITY" ? <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && open} /> : (
+                people: row.clientType === "ENTITY" ? (
+                  <OwnedWord value={isTrust(row) ? "trust" : "entity"}>
+                    <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && open} />
+                  </OwnedWord>
+                ) : (
                   <p className="text-xs text-ink-muted">Directors, owners and signatories are kept for entity prospects.</p>
                 ),
                 "follow-ups": (

@@ -145,7 +145,7 @@ function Profile() {
   const remove = useRemoveMyPhoto<ApiError>(done);
   const busy = upload.isPending || remove.isPending;
   const data = me.data;
-  const kind = particulars.data?.kind === "ENTITY" ? "Entity" : "Individual";
+  const kind = particulars.data?.kind === "TRUST" ? "Trust" : particulars.data?.kind === "ENTITY" ? "Entity" : "Individual";
 
   return (
     <Panel
@@ -279,7 +279,8 @@ function Particulars() {
   const me = useMe<Me, ApiError>();
   const particulars = useParticulars<MyParticulars, ApiError>();
   const data = particulars.data;
-  const entity = data?.kind === "ENTITY";
+  // A trust (27 Dec 2026) is on file as an entity is.
+  const entity = data?.kind === "ENTITY" || data?.kind === "TRUST";
   const rows: [string, string | null][] = !data
     ? []
     : entity

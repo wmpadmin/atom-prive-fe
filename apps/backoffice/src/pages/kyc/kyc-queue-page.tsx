@@ -17,13 +17,13 @@ import { useStaffUser } from "../../auth/session";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { kindOfClient } from "../../lib/client-kind";
 import { useTableView } from "../../lib/table-view";
 import { formatRelative } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
 import { PagedFooter } from "../../lib/paged-rows";
 import { hasAuthority } from "../../lib/permissions";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
-import { clientTypeLabels } from "../clients/client-labels";
 import { countryName } from "../../lib/countries";
 import { standingLabels, standings } from "./kyc-labels-review";
 import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
@@ -332,7 +332,7 @@ export function KycReviewQueuePage() {
                   <div className="min-w-0">
                     <span className="block font-semibold">{one.clientName}</span>
                     <span className="block text-xs text-ink-muted">
-                      {clientTypeLabels[one.clientType]}
+                      {kindOfClient(one)}
                       {one.relationshipManager && ` · ${one.relationshipManager.fullName}`}
                       {` · updated ${formatRelative(one.updatedAt)}`}
                     </span>
@@ -507,7 +507,7 @@ function Lapsed({ client }: { client: ExpiredClient }) {
         <div className="min-w-0">
           <span className="block truncate font-semibold">{client.clientName}</span>
           <span className="block truncate text-xs text-ink-muted">
-            {clientTypeLabels[client.clientType]}
+            {kindOfClient(client)}
             {client.countryCode && ` · ${countryName(client.countryCode)}`}
             {client.advisorName && ` · RM ${client.advisorName}`}
           </span>
@@ -572,7 +572,7 @@ function Row({ row, columns, decides, fresh }: { row: ReviewRow; columns: Column
               {fresh && <NewTag />}
             </span>
             <span className="block truncate text-xs text-ink-muted">
-              {clientTypeLabels[row.clientType]}
+              {kindOfClient(row)}
               {row.countryCode && ` · ${countryName(row.countryCode)}`}
             </span>
           </div>

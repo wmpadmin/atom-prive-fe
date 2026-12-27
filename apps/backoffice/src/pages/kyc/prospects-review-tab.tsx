@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { kindOfClient } from "../../lib/client-kind";
 import { formatRelative } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
 import { PagedFooter } from "../../lib/paged-rows";
@@ -251,7 +252,7 @@ const documentsOf = (row: ProspectReviewRow) =>
 
 /** Under the name, only what kind of client (8 Dec 2026, the user: the name and its category, nothing more). */
 function who(row: ProspectReviewRow) {
-  return row.clientType === "ENTITY" ? "Entity" : "Individual";
+  return kindOfClient(row);
 }
 
 /**

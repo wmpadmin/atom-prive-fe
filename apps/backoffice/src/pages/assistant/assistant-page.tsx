@@ -24,6 +24,7 @@ import { useStaffUser } from "../../auth/session";
 import { Quotes } from "../../components/market-assistant";
 import { ActionCard, FollowUps, ModelPicker, Suggestion } from "../../components/portfolio-assistant";
 import { conversationFor, openConversation, startNewConversation } from "../../lib/assistant-conversation";
+import { kindOfClient } from "../../lib/client-kind";
 import { roleLabels } from "../../lib/labels";
 import { clientFileHref, clientListHref, hasAuthority } from "../../lib/permissions";
 import { usePreferences } from "../../lib/preferences";
@@ -736,7 +737,7 @@ function ClientCard({ clientId, detail, onClear }: { clientId: string; detail: C
       <p className="text-base font-semibold">{detail?.client.fullName ?? "…"}</p>
       {detail && (
         <div className="mt-2 space-y-1 text-sm text-ink-muted">
-          <p>{detail.client.code} · {detail.client.type === "ENTITY" ? "Entity" : "Individual"}</p>
+          <p>{detail.client.code} · {kindOfClient({ clientType: detail.client.clientType === "JOINT" ? "INDIVIDUAL" : detail.client.clientType })}</p>
           <p>Relationship manager: {managers.length ? managers.join(", ") : "none yet"}</p>
         </div>
       )}

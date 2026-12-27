@@ -23,8 +23,9 @@ import {
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Building2, Landmark, Pencil, Plus, Trash2, User } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
+import { OwnedWord } from "../../lib/client-kind";
 import { AddPeopleDialog } from "./entity-add-people";
 
 /**
@@ -140,6 +141,7 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
   /** The entity's own name, at the top of the flow chart; "The entity" when not known. */
   entityName?: string;
 }) {
+  const word = useContext(OwnedWord);
   const onProspect = useListProspectParties<PartiesView, ApiError>(prospectId ?? "", { query: { enabled: !caseId && Boolean(prospectId) } });
   const onCase = useListOnboardingParties<PartiesView, ApiError>(caseId ?? "", { query: { enabled: Boolean(caseId) } });
   const parties = caseId ? onCase : onProspect;
@@ -224,7 +226,7 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
         <EntityFlowChart rows={rows} shown={new Set(shown.map((one) => one.id))} entityName={entityName} onOpen={setViewing} />
       ) : shown.length === 0 ? (
         <p className="text-sm text-ink-muted">
-          {line != null ? `Nobody owns more than ${line}% of the entity.` : "Nobody in this group."}{" "}
+          {line != null ? `Nobody owns more than ${line}% of the ${word}.` : "Nobody in this group."}{" "}
           <button type="button" onClick={() => { setLine(null); setRole("ALL"); }} className="font-semibold text-primary-700 hover:underline">
             Show everyone
           </button>
@@ -260,7 +262,7 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
                   <span className="text-right whitespace-nowrap">
                     <span className="block font-semibold tabular-nums">{percent(one.sharePercent)}</span>
                     {one.ownedThrough && one.ofTheEntity != null && (
-                      <span className="block text-2xs text-ink-muted tabular-nums">{percent(one.ofTheEntity)} of the entity</span>
+                      <span className="block text-2xs text-ink-muted tabular-nums">{percent(one.ofTheEntity)} of the {word}</span>
                     )}
                   </span>
                 )}
@@ -282,7 +284,7 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
         </ul>
       )}
       {rows.some((one) => one.ownedThrough) && mode === "list" && (
-        <p className="text-2xs text-ink-muted">A share is of whatever is directly above; "of the entity" counts through every trust and company.</p>
+        <p className="text-2xs text-ink-muted">A share is of whatever is directly above; "of the {word}" counts through every trust and company.</p>
       )}
 
       {editing === "new" && <AddPeopleDialog api={api} view={parties.data} onClose={() => setEditing(null)} />}
@@ -296,7 +298,7 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
       )}
       {removing && (
         <Dialog open onClose={() => setRemoving(null)} title={`Remove ${removing.fullName}?`}
-          description={removing.kind === "PERSON" ? "They come off this entity's people and owners."
+          description={removing.kind === "PERSON" ? `They come off this ${word}'s people and owners.`
             : "Whoever owns a share through it moves up to own a share of what it owned."}>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button>
@@ -350,7 +352,7 @@ function stagedRow(id: string, body: PartyRequest, settings: PartySettings): Par
   };
 }
 
-function checkStaged(body: PartyRequest, id: string, rows: PartyRow[]) {
+function checkStaged(body: PartyRequest, id: string, rows: PartyRow[], word: string) {
   const wrong: Record<string, string> = {};
   if (!body.fullName.trim()) wrong.fullName = "Enter their name.";
   const person = body.kind === "PERSON";
@@ -370,7 +372,7 @@ function checkStaged(body: PartyRequest, id: string, rows: PartyRow[]) {
     const taken = rows.filter((one) => one.id !== id && (one.ownedThrough ?? null) === (body.ownedThrough ?? null))
       .reduce((sum, one) => sum + (one.sharePercent ?? 0), 0);
     if (taken + body.sharePercent > 100) {
-      const of = body.ownedThrough ? rows.find((one) => one.id === body.ownedThrough)?.fullName : "the entity";
+      const of = body.ownedThrough ? rows.find((one) => one.id === body.ownedThrough)?.fullName : `the ${word}`;
       wrong.sharePercent = `Only ${+(100 - taken).toFixed(2)}% of ${of} is left to own.`;
     }
   }
@@ -378,6 +380,7 @@ function checkStaged(body: PartyRequest, id: string, rows: PartyRow[]) {
 }
 
 export function StagedParties({ value, onChange }: { value: StagedParty[]; onChange: (next: StagedParty[]) => void }) {
+  const word = useContext(OwnedWord);
   const settings = useGetPartySettings<PartySettings, ApiError>();
   const [editing, setEditing] = useState<PartyRow | "new" | null>(null);
   // The list as it stands after each add: Add stakeholder saves several people one after another, and each must see
@@ -396,13 +399,13 @@ export function StagedParties({ value, onChange }: { value: StagedParty[]; onCha
     key: ["staged-parties"],
     add: async (body) => {
       const id = `staged-${crypto.randomUUID()}`;
-      checkStaged(body, id, latest.current);
+      checkStaged(body, id, latest.current, word);
       const next = [...latest.current, stagedRow(id, body, data)];
       keep(next);
       return { ...view, parties: ofTheEntityOf(next) };
     },
     update: async (partyId, body) => {
-      checkStaged(body, partyId, latest.current);
+      checkStaged(body, partyId, latest.current, word);
       const next = latest.current.map((one) => (one.id === partyId ? stagedRow(partyId, body, data) : one));
       keep(next);
       return { ...view, parties: ofTheEntityOf(next) };
@@ -439,7 +442,7 @@ export function StagedParties({ value, onChange }: { value: StagedParty[]; onCha
               {one.sharePercent != null && (
                 <span className="text-right text-xs whitespace-nowrap tabular-nums">
                   <span className="block font-semibold">{percent(one.sharePercent)}</span>
-                  {one.ownedThrough && one.ofTheEntity != null && <span className="block text-ink-muted">{percent(one.ofTheEntity)} of entity</span>}
+                  {one.ownedThrough && one.ofTheEntity != null && <span className="block text-ink-muted">{percent(one.ofTheEntity)} of {word}</span>}
                 </span>
               )}
               <button type="button" aria-label={`Change ${one.fullName}`} onClick={() => setEditing(one)}
@@ -504,6 +507,7 @@ function PartyDetails({ one, rows, details, mayChange, onClose, onEdit }: {
   onClose: () => void;
   onEdit: (one: PartyRow) => void;
 }) {
+  const word = useContext(OwnedWord);
   const above = one.ownedThrough ? rows.find((r) => r.id === one.ownedThrough) : null;
   const below = rows.filter((r) => r.ownedThrough === one.id);
   // Only what was filled in (23 Nov 2026): nothing empty, nothing marked missing.
@@ -523,8 +527,8 @@ function PartyDetails({ one, rows, details, mayChange, onClose, onEdit }: {
           {one.kind === "PERSON" && <Row label="Roles">{rolesOf(one) || none}</Row>}
           {one.sharePercent != null && (
             <Row label="Owns">
-              {percent(one.sharePercent)} of {above ? above.fullName : "the entity"}
-              {above && one.ofTheEntity != null && <span className="text-ink-muted"> · {percent(one.ofTheEntity)} of the entity</span>}
+              {percent(one.sharePercent)} of {above ? above.fullName : `the ${word}`}
+              {above && one.ofTheEntity != null && <span className="text-ink-muted"> · {percent(one.ofTheEntity)} of the {word}</span>}
             </Row>
           )}
           {below.length > 0 && <Row label="Owned by">{below.map((b) => `${b.fullName} (${percent(b.sharePercent)})`).join(", ")}</Row>}
@@ -544,6 +548,7 @@ function PartyDetails({ one, rows, details, mayChange, onClose, onEdit }: {
 
 /** Who owns whom, the entity at the top and every owner below what they own a share of. */
 function OwnershipGraph({ rows, shown, onOpen }: { rows: PartyRow[]; shown: Set<string>; onOpen: (one: PartyRow) => void }) {
+  const word = useContext(OwnedWord);
   const owners = rows.filter((one) => one.sharePercent != null);
   const others = rows.filter((one) => one.sharePercent == null && shown.has(one.id) && rolesOf(one, false));
   const W = 150;
@@ -585,7 +590,7 @@ function OwnershipGraph({ rows, shown, onOpen }: { rows: PartyRow[]; shown: Set<
       <div className="overflow-x-auto rounded-xl border border-line bg-white p-2">
         <svg viewBox={`-4 -4 ${viewWidth + 8} ${viewHeight + 8}`} width={viewWidth + 8} height={viewHeight + 8}
           className="mx-auto block max-w-none"
-          role="img" aria-label="Who owns the entity, through which trusts and companies">
+          role="img" aria-label={`Who owns the ${word}, through which trusts and companies`}>
           {placed.map(({ one, x, y, parentX, parentY }) => (
             <g key={`edge-${one.id}`} className={shown.has(one.id) ? undefined : "opacity-25"}>
               <line x1={x + W / 2} y1={y} x2={parentX + W / 2} y2={parentY + H} className="stroke-line" strokeWidth={1.5} />
@@ -596,20 +601,20 @@ function OwnershipGraph({ rows, shown, onOpen }: { rows: PartyRow[]; shown: Set<
           ))}
           <g>
             <rect x={rootX} y={0} width={W} height={H} rx={8} className="fill-canvas stroke-ink-muted" strokeWidth={1.5} />
-            <text x={rootX + W / 2} y={28} textAnchor="middle" className="fill-ink text-[12px] font-bold">The entity</text>
+            <text x={rootX + W / 2} y={28} textAnchor="middle" className="fill-ink text-[12px] font-bold">The {word}</text>
           </g>
           {placed.map(({ one, x, y }) => (
             <g key={one.id} className={cn("cursor-pointer", !shown.has(one.id) && "opacity-25")} role="button" tabIndex={0}
               aria-label={`Open ${one.fullName}`} onClick={() => onOpen(one)}
               onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(one); } }}>
-              <title>{`${one.fullName} · ${rolesOf(one, false)}${one.ofTheEntity != null ? ` · ${percent(one.ofTheEntity)} of the entity` : ""}`}</title>
+              <title>{`${one.fullName} · ${rolesOf(one, false)}${one.ofTheEntity != null ? ` · ${percent(one.ofTheEntity)} of the ${word}` : ""}`}</title>
               <rect x={x} y={y} width={W} height={H} rx={8} className={tone(one)} strokeWidth={1.5} />
               <text x={x + W / 2} y={y + 19} textAnchor="middle" className="fill-ink text-[12px] font-bold">
                 {one.fullName.length > 20 ? `${one.fullName.slice(0, 19)}…` : one.fullName}
               </text>
               <text x={x + W / 2} y={y + 35} textAnchor="middle" className="fill-ink-muted text-[10.5px]">
                 {one.ownedThrough && one.ofTheEntity != null
-                  ? `${percent(one.sharePercent)} · ${percent(one.ofTheEntity)} of entity`
+                  ? `${percent(one.sharePercent)} · ${percent(one.ofTheEntity)} of ${word}`
                   : (one.kind === "PERSON" ? rolesOf(one, false) : KIND_LABEL[one.kind]).slice(0, 26)}
               </text>
             </g>
@@ -617,7 +622,7 @@ function OwnershipGraph({ rows, shown, onOpen }: { rows: PartyRow[]; shown: Set<
         </svg>
       </div>
       <figcaption className="text-2xs text-ink-muted">
-        Each line carries the share of what is directly above; "of entity" counts through every trust and company.
+        Each line carries the share of what is directly above; "of {word}" counts through every trust and company.
       </figcaption>
       {others.length > 0 && (
         <p className="text-xs text-ink-soft">
@@ -646,6 +651,7 @@ function EntityFlowChart({ rows, shown, entityName, onOpen }: {
   entityName?: string;
   onOpen: (one: PartyRow) => void;
 }) {
+  const word = useContext(OwnedWord);
   const W = 168;
   const H = 50;
   const GAP_X = 16;
@@ -675,7 +681,7 @@ function EntityFlowChart({ rows, shown, entityName, onOpen }: {
   const ownersWide = Math.max(1, span(null)) * (W + GAP_X) - GAP_X;
   const cols = { directors: 0, owners: W + COL, ubos: W + COL + ownersWide + COL };
   const total = cols.ubos + W;
-  const entityW = Math.max(W + 40, Math.min(320, (entityName ?? "The entity").length * 8 + 40));
+  const entityW = Math.max(W + 40, Math.min(320, (entityName ?? `The ${word}`).length * 8 + 40));
   const entityX = total / 2 - entityW / 2;
   const busY = H + 22;
   const headY = busY + 20;
@@ -730,7 +736,7 @@ function EntityFlowChart({ rows, shown, entityName, onOpen }: {
     <figure className="space-y-2">
       <div className="overflow-x-auto rounded-xl border border-line bg-white p-3">
         <svg viewBox={`-4 -4 ${total + 8} ${bottom + 12}`} width={total + 8} height={bottom + 12} className="mx-auto block max-w-none"
-          role="img" aria-label="The entity's directors, and its owners through every trust and company">
+          role="img" aria-label={`The ${word}'s directors, and its owners through every trust and company`}>
           <line x1={total / 2} y1={H} x2={total / 2} y2={busY} className="stroke-line" strokeWidth={1.5} />
           <line x1={W / 2} y1={busY} x2={cols.ubos + W / 2} y2={busY} className="stroke-line" strokeWidth={1.5} />
           {heads.map((head) => (
@@ -750,7 +756,7 @@ function EntityFlowChart({ rows, shown, entityName, onOpen }: {
           ))}
           <g>
             <rect x={entityX} y={0} width={entityW} height={H} rx={8} className="fill-canvas stroke-ink-muted" strokeWidth={1.5} />
-            <text x={total / 2} y={H / 2 + 4} textAnchor="middle" className="fill-ink text-[13px] font-bold">{clip(entityName || "The entity", 36)}</text>
+            <text x={total / 2} y={H / 2 + 4} textAnchor="middle" className="fill-ink text-[13px] font-bold">{clip(entityName || `The ${word}`, 36)}</text>
           </g>
           {heads.map((head) => (
             <g key={head.key}>
@@ -772,7 +778,7 @@ function EntityFlowChart({ rows, shown, entityName, onOpen }: {
             <g key={key} className={cn("cursor-pointer", !shown.has(one.id) && "opacity-25")} role="button" tabIndex={0}
               aria-label={`Open ${one.fullName}`} onClick={() => onOpen(one)}
               onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(one); } }}>
-              <title>{`${one.fullName} · ${rolesOf(one, false)}${one.ofTheEntity != null ? ` · ${percent(one.ofTheEntity)} of the entity` : ""}`}</title>
+              <title>{`${one.fullName} · ${rolesOf(one, false)}${one.ofTheEntity != null ? ` · ${percent(one.ofTheEntity)} of the ${word}` : ""}`}</title>
               <rect x={x} y={y} width={W} height={H} rx={8} className={tone(one)} strokeWidth={1.5} />
               <text x={x + W / 2} y={sub ? y + 21 : y + H / 2 + 4} textAnchor="middle" className="fill-ink text-[12px] font-bold">{clip(one.fullName, 22)}</text>
               {sub && <text x={x + W / 2} y={y + 37} textAnchor="middle" className="fill-ink-muted text-[10.5px]">{clip(sub, 28)}</text>}
@@ -823,6 +829,7 @@ function PartyDialog({ api, view, editing, onClose }: {
     { query: { enabled: typedEmail.length > 4 || typedPhone.replace(/\D/g, "").length > 6 } },
   );
   const clash = duplicates.data;
+  const word = useContext(OwnedWord);
   const person = kind === "PERSON";
   const owns = !person || owner || ubo;
   // A holder can own through any trust or company of the entity but itself or anything under it.
@@ -934,7 +941,7 @@ function PartyDialog({ api, view, editing, onClose }: {
           <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
             <Field id="party-through" label="Owns a share of" error={errors.ownedThrough}>
               <SelectInput id="party-through" value={through} onChange={(event) => { setThrough(event.target.value); cleared("ownedThrough", "sharePercent"); }}>
-                <option value="">The entity itself</option>
+                <option value="">The {word} itself</option>
                 {holdings.map((one) => <option key={one.id} value={one.id}>{one.fullName} ({KIND_LABEL[one.kind].toLowerCase()})</option>)}
               </SelectInput>
             </Field>
@@ -959,7 +966,7 @@ function PartyDialog({ api, view, editing, onClose }: {
         )}
         {person && (
           <div className="grid items-end gap-3 sm:grid-cols-2">
-            <Field id="party-share" label="Owns (% of the entity)" error={errors.sharePercent}>
+            <Field id="party-share" label={`Owns (% of the ${word})`} error={errors.sharePercent}>
               <TextInput id="party-share" inputMode="decimal" value={share} aria-invalid={Boolean(errors.sharePercent) || undefined}
                 onChange={(event) => { setShare(event.target.value.replace(/[^0-9.]/g, "")); cleared("sharePercent"); }} placeholder="40" />
             </Field>

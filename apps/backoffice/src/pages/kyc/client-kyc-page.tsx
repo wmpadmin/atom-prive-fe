@@ -255,7 +255,7 @@ export function ClientKycPage() {
               <h1 className="text-[1.625rem] font-bold">{accountName}</h1>
               <p className="mt-0.5 text-xs text-ink-muted">
                 {shown && !shown.primary ? `${shown.name} · joint holder · ` : ""}
-                {clientLine(file.data.clientType, file.data.clientCode)}
+                {clientLine(file.data)}
                 {file.data.advisorName ? ` · relationship manager ${file.data.advisorName}` : ""}
               </p>
             </div>

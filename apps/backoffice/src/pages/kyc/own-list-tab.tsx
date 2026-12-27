@@ -1,5 +1,6 @@
 import { ApiError } from "@atomprive/api-client";
 import { useBelowHeading } from "../../lib/below-heading";
+import { kindOfClient } from "../../lib/client-kind";
 import {
   getGetOwnListQueryKey,
   getListOwnListPeopleQueryKey,
@@ -19,16 +20,13 @@ import { useSearchParams } from "react-router";
 import { formatDateTime } from "../../lib/labels";
 import { SECTIONS } from "../prospects/entity-checklist";
 
-/** A person's kind, as the picker and the list's heading say it. */
-const KIND: Record<OwnListPerson["clientType"], string> = { INDIVIDUAL: "Individual", ENTITY: "Entity" };
-
 /** Under a person's name: their kind, and whose account they hold jointly or which prospect they are. */
 function whoLine(person: OwnListPerson) {
   if (person.mainHolder) {
-    return `${KIND[person.clientType]} · joint holder of ${person.mainHolder}`;
+    return `${kindOfClient(person)} · joint holder of ${person.mainHolder}`;
   }
-  return person.prospectName === person.name ? `${KIND[person.clientType]} · Prospective client`
-    : `${KIND[person.clientType]} · ${person.prospectName}`;
+  return person.prospectName === person.name ? `${kindOfClient(person)} · Prospective client`
+    : `${kindOfClient(person)} · ${person.prospectName}`;
 }
 
 /**
@@ -313,7 +311,7 @@ function Editor({ view, onSaved }: { view: OwnListView; onSaved: (next: OwnListV
             {view.savedAt && <Badge tone="info">Own list</Badge>}
           </h2>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {KIND[person.clientType]} · {keptCount} of {view.defaultCount} default papers
+            {kindOfClient(person)} · {keptCount} of {view.defaultCount} default papers
             {added.length > 0 && ` · ${added.length} added`}
             {view.savedAt && ` · saved by ${view.savedBy ?? "Compliance"}, ${formatDateTime(view.savedAt)}`}
           </p>

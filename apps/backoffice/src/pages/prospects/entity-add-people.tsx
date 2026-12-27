@@ -3,10 +3,11 @@ import { type DetailRow, type PartiesView, type PartyRequest } from "@atomprive/
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { toFormErrors } from "../../lib/api-errors";
 import { isIndianNumber } from "../../lib/mobile-numbers";
+import { OwnedWord } from "../../lib/client-kind";
 import type { PartiesApi } from "./entity-parties";
 
 type RoleKey = "director" | "owner" | "ubo" | "trust";
@@ -57,6 +58,7 @@ function owed(detail: DetailRow, person: Person) {
 export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view: PartiesView; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [roles, setRoles] = useState<Record<RoleKey, Person[] | null>>({ director: null, owner: null, ubo: null, trust: null });
+  const word = useContext(OwnedWord);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -277,7 +279,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
                     </div>
                   )}
                   <div className="grid items-end gap-3 sm:grid-cols-2">
-                    <Field id={`${person.key}-share`} label="Owns (% of the entity)" error={errors[`${person.key}.share`]}>
+                    <Field id={`${person.key}-share`} label={`Owns (% of the ${word})`} error={errors[`${person.key}.share`]}>
                       <TextInput id={`${person.key}-share`} inputMode="decimal" value={person.share} placeholder="40"
                         onChange={(event) => change(role, person.key, { share: event.target.value.replace(/[^0-9.]/g, "") })} />
                     </Field>

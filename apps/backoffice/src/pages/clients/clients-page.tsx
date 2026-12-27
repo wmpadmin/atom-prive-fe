@@ -22,6 +22,7 @@ import { ColumnPicker } from "../../components/column-picker";
 import { ClearFiltersLink, ListPageHeader, RecordList } from "../../components/record-list";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { isTrust } from "../../lib/client-kind";
 import { useTableView } from "../../lib/table-view";
 import { formatDate, formatRelative } from "../../lib/labels";
 import { ListReportButton, saidFilters } from "../layout/list-report";
@@ -633,7 +634,7 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
                         <p className="truncate text-xs text-ink-muted">
                           {heldWith(customer).length > 0
                             ? `with ${heldWith(customer).map((held) => held.fullName).join(", ")}`
-                            : (customer.email ?? clientTypeLabels[customer.type])}
+                            : (customer.email ?? (isTrust(customer) ? "Trust" : clientTypeLabels[customer.type]))}
                         </p>
                       </div>
                     </div>

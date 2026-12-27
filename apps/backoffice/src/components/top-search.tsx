@@ -13,6 +13,7 @@ import { Briefcase, ChevronDown, ChevronRight, Diamond, FileText, FolderTree, La
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useStaffUser } from "../auth/session";
+import { kindOfClient } from "../lib/client-kind";
 import { fullNumber } from "../lib/money";
 import { clientFileHref, clientListHref, hasAnyAuthority, READS_CLIENT_PORTFOLIOS } from "../lib/permissions";
 import { Highlight, SuggestionSearch, type Suggestion } from "./suggestion-search";
@@ -262,7 +263,7 @@ export function TopSearch({ screens }: { screens: SearchableScreen[] }) {
     { id: "holdings", label: "Holdings", Icon: Layers, items: holdingItems, count: securities.length,
       openByDefault: securities.some((one) => one.bySecurity) },
     { id: "prospects", label: "Prospects", Icon: UserRound, items: (found?.prospects ?? []).map((one) => line(`prospect:${one.id}`, "Prospects", UserRound, one.name,
-      [one.email, one.clientType === "ENTITY" ? "Entity" : "Individual"].filter(Boolean).join(" · "), one.reference, `/prospective-clients/${one.id}`)) },
+      [one.email, kindOfClient(one)].filter(Boolean).join(" · "), one.reference, `/prospective-clients/${one.id}`)) },
     { id: "models", label: "Model portfolios", Icon: PieChart, items: (found?.models ?? []).map((one) => line(`model:${one.id}`, "Model portfolios", PieChart, one.name,
       one.riskProfile || null, null, `/model-portfolios/${one.id}`)) },
     { id: "proposals", label: "Proposals", Icon: FileText, items: (found?.proposals ?? []).map((one) => line(`proposal:${one.id}`, "Proposals", FileText, one.title,

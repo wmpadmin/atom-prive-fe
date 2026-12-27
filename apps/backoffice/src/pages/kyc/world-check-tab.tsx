@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { kindOfClient } from "../../lib/client-kind";
 import { countryName } from "../../lib/countries";
 import { formatDate } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
@@ -175,7 +176,7 @@ export function WorldCheckTab({ rows, failed }: {
                           {line.row.fullName}
                           {line.row.isNew && <NewTag />}
                         </span>
-                        <span className="block text-xs text-ink-muted">{line.row.clientType === "ENTITY" ? "Entity" : "Individual"}</span>
+                        <span className="block text-xs text-ink-muted">{kindOfClient(line.row)}</span>
                       </div>
                     </div>
                   </td>

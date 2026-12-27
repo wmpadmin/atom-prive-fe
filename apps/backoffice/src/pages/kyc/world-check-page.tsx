@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toFormErrors } from "../../lib/api-errors";
+import { kindOfClient } from "../../lib/client-kind";
 import { countryName } from "../../lib/countries";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { KYC_NEWS_KEY } from "./kyc-news";
@@ -83,7 +84,7 @@ export function WorldCheckPage() {
           <div>
             <h1 className="text-[1.625rem] font-bold">{row.fullName}</h1>
             <p className="mt-0.5 text-xs text-ink-muted">
-              {[row.clientType === "ENTITY" ? "Entity" : "Individual", row.reference, row.country ? countryName(row.country) : null]
+              {[kindOfClient(row), row.reference, row.country ? countryName(row.country) : null]
                 .filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -219,7 +220,7 @@ function Details({ row }: { row: WorldCheckWaiting }) {
   const people = row.people.length > 0 ? row.people.map((one) => `${one.fullName} (${one.role})`).join(", ") : "None";
   const individual = row.clientType !== "ENTITY";
   const details: [string, ReactNode][] = [
-    ["Client type", individual ? "Individual" : "Entity"],
+    ["Client type", kindOfClient(row)],
     ...(individual ? [
       ["Date of birth", row.dateOfBirth ? formatDate(row.dateOfBirth) : "—"],
       ["Passport number", row.passportNumber ?? "—"],

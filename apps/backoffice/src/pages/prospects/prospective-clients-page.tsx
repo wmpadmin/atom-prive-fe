@@ -15,6 +15,7 @@ import { ColumnPicker } from "../../components/column-picker";
 import { ListPageHeader, RecordList } from "../../components/record-list";
 import { useTableView } from "../../lib/table-view";
 import { formatDate } from "../../lib/labels";
+import { kindOfClient } from "../../lib/client-kind";
 import { hasAuthority } from "../../lib/permissions";
 import { AssignOperationsDialog, type ToAssignOps } from "../clients/assign-operations-dialog";
 import { operationsNotice, useOperationsAssigned } from "../clients/operations-assignments";
@@ -169,7 +170,7 @@ export function ProspectiveClientsPage() {
         <ListReportButton list="Prospective clients" load={async () => toCsv(
           ["Reference", "Name", "Type", "Email", "Phone", "Assigned to", "Next follow-up", "Overdue", "Status"],
           (await everyPage(async (at) => { const one = await listProspects({ ...asked, page: at, size: 100 }); return { items: one.items, totalItems: one.total }; })).map((row) => [
-            row.reference, row.fullName, row.clientType === "ENTITY" ? "Entity" : "Individual", row.email ?? "", row.phone ?? "",
+            row.reference, row.fullName, kindOfClient(row), row.email ?? "", row.phone ?? "",
             rmsOf(row).map((one) => one.fullName).join(", "), row.nextFollowUp ? formatDate(row.nextFollowUp) : "", row.overdue ? "Yes" : "No", shownStatus(row.status, row.worldCheck).label,
           ]),
         )} filters={saidFilters({
@@ -345,7 +346,7 @@ export function ProspectiveClientsPage() {
               <ProspectNewsMarks items={happened.get(row.id) ?? []} />
             </td>
             {show("type") && (
-              <td className="px-4 py-3">{row.clientType === "ENTITY" ? "Entity" : "Individual"}</td>
+              <td className="px-4 py-3">{kindOfClient(row)}</td>
             )}
             {show("assigned") && (
               <td className="px-4 py-3"><RmCell people={rmsOf(row)} /></td>

@@ -1,4 +1,5 @@
 import type { CaseSummary } from "@atomprive/api-client/backoffice";
+import { isTrust } from "../../lib/client-kind";
 import { countryName } from "../../lib/countries";
 import type { StaffRole } from "../../lib/labels";
 import { categoryLabels, categoryOf } from "./case-category";
@@ -15,7 +16,7 @@ export const caseStatuses = Object.keys(caseStatusLabels) as CaseStatus[];
 /** What's shown under the client's name, such as "Individual · Joint · India". */
 export function caseSubtitle(summary: CaseSummary) {
   // One category, not two: an individual application becomes joint the moment a second holder is added.
-  const parts = [categoryLabels[categoryOf(summary)]];
+  const parts = [isTrust(summary) ? "Trust" : categoryLabels[categoryOf(summary)]];
   if (summary.countryCode) parts.push(countryName(summary.countryCode));
   return parts.join(" · ");
 }
