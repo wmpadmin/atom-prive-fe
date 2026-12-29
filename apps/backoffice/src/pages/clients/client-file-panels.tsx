@@ -62,27 +62,6 @@ export function WaitingPanel({ icon, title, children, actions }: { icon: ReactNo
 }
 
 /**
- * Holdings, which the firm does not have yet.
- *
- * <p>This tab drew the allocation against the client's model — the asset classes, their sub-assets, each
- * one's target and what it would take to put it back. That is the portfolio, and it is not what a holding
- * is. A holding is a thing the client owns: a name, an identifier, an issuer, what it is worth. The firm
- * has none written down. What it has is money placed against buckets, typed into the Net AUM calculator by
- * the portfolio team, and the deepest row of it carries the name of the bucket it sits in.
- *
- * <p>Said in the same words the portfolio screen's own Holdings tab has always said them in, because the
- * two are the same empty thing and were describing it differently.
- */
-export function HoldingsPanel() {
-  return (
-    <WaitingPanel icon={<Landmark />} title="Holdings is not built yet">
-      The firm&apos;s own list of what this client holds, instrument by instrument — a name, an identifier,
-      an issuer and what each line is worth — goes here once the custodian feeds are connected.
-    </WaitingPanel>
-  );
-}
-
-/**
  * Where a client's portfolio stands against the plan it is measured on, class by class.
  *
  * <p>The overview carried the portfolio in full — every sub-asset under every class, line by line, each

@@ -1,6 +1,7 @@
 import type { ApiError } from "@atomprive/api-client";
 import {
   getListClientBankAccountsQueryKey,
+  getListClientBankHoldingsQueryKey,
   useDeactivateClientBankAccount,
   useLinkClientBankAccount,
   useListClientBankAccounts,
@@ -88,8 +89,8 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
   const accounts = useListClientBankAccounts<BankAccountRow[], ApiError>(client.id);
   const deactivate = useDeactivateClientBankAccount<ApiError>();
   const reactivate = useReactivateClientBankAccount<ApiError>();
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: getListClientBankAccountsQueryKey(client.id) });
+  const refresh = () => Promise.all([getListClientBankAccountsQueryKey(client.id), getListClientBankHoldingsQueryKey(client.id)]
+    .map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   // A trust's bank accounts are kept under its Atom Account, each with its Sub-account ID (29 Dec 2026).
   const atom = useAtomAccount(isTrust(client) ? client.id : null);
@@ -323,20 +324,25 @@ function LinkAccountDialog({
 
   const offered = banks.data?.items ?? [];
   const bankError = tried && !bankId ? "Choose the bank." : undefined;
-  const numberError = tried && !accountNumber.trim() ? "Enter the account number." : undefined;
+  const refused = link.error?.problem.errors ?? {};
+  const numberError = tried && !accountNumber.trim() ? "Enter the account number." : refused.accountNumber;
   const heldByError = tried && !heldBy.trim() ? "Enter the name the bank holds it in." : undefined;
 
   return (
     <Dialog open={open} title="Link a bank account" onClose={onClose}>
       <div className="space-y-4">
-        {link.isError && <Alert tone="danger">{link.error.message}</Alert>}
+        {link.isError && !refused.accountNumber && <Alert tone="danger">{link.error.message}</Alert>}
         {banks.isError && <Alert tone="danger">The list of banks could not be loaded: {banks.error.message}</Alert>}
         {banks.isSuccess && offered.length === 0 && (
           <Alert tone="warning">No bank is switched on yet. An admin adds or switches one on under Configuration → Supported banks.</Alert>
         )}
 
         <Field id="bank" label="Bank" required error={bankError}>
-          <SelectInput id="bank" aria-invalid={bankError ? true : undefined} value={bankId} onChange={(event) => setBankId(event.target.value)}>
+          <SelectInput id="bank" aria-invalid={bankError ? true : undefined} value={bankId}
+            onChange={(event) => {
+              setBankId(event.target.value);
+              link.reset();
+            }}>
             <option value="">Choose the bank</option>
             {offered.map((bank) => (
               <option key={bank.id} value={bank.id}>
@@ -349,7 +355,10 @@ function LinkAccountDialog({
         <Field id="account-number" label="Account number" required hint="Taken once. Only the last four are shown afterwards."
           error={numberError}>
           <TextInput id="account-number" aria-invalid={numberError ? true : undefined} value={accountNumber} autoComplete="off"
-            onChange={(event) => setAccountNumber(event.target.value)} />
+            onChange={(event) => {
+              setAccountNumber(event.target.value);
+              link.reset();
+            }} />
         </Field>
 
         <Field id="held-by" label="Name the bank holds it in" required hint="It has to read as the client's registered name."

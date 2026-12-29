@@ -5,14 +5,15 @@ import {
   type BankFeedDetail,
   type BankFeedLine,
 } from "@atomprive/api-client/backoffice";
-import { Alert, Badge, cn, SelectInput, TextInput } from "@atomprive/ui";
-import { ArrowLeft, Search } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { Alert, Badge, cn } from "@atomprive/ui";
+import { ArrowLeft } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useBookPanel } from "../../components/book-panel";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { opens } from "../portfolios/figure-opens";
-import { connectionLabels, feedStanding, scheduleLabels } from "./feed-labels";
+import { asSent as number, connectionLabels, feedStanding, scheduleLabels } from "./feed-labels";
+import { EmptyRow, Filters, SearchBox, Select } from "./line-table-parts";
 
 /**
  * One bank's feed on a page of its own, opened from a row on Ingestion monitoring: the feed, every account the firm
@@ -290,49 +291,6 @@ function Kpi({ label, value, note, onOpen }: { label: string; value: string | un
       <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
     </div>
   );
-}
-
-/** The app's filter bar: search first at a set width, then each filter sized to its words; wraps when narrow. */
-function Filters({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2 px-5 py-3">{children}</div>;
-}
-
-function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
-  return (
-    <label className="relative w-[360px] max-w-full">
-      <span className="sr-only">{placeholder}</span>
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-      <TextInput type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder}
-        className="w-full pl-9" />
-    </label>
-  );
-}
-
-function Select({ label, value, onChange, options }: {
-  label: string; value: string; onChange: (value: string) => void; options: (readonly [string, string])[];
-}) {
-  return (
-    <label className="max-w-full">
-      <span className="sr-only">{label}</span>
-      <SelectInput value={value} onChange={(event) => onChange(event.target.value)} title={label}
-        className="w-auto max-w-[220px] sm:min-w-[140px]">
-        <option value="">{`All ${label.toLowerCase()}`}</option>
-        {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </SelectInput>
-    </label>
-  );
-}
-
-function EmptyRow({ span, children }: { span: number; children: ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={span} className="px-5 py-10 text-center text-sm text-ink-muted">{children}</td>
-    </tr>
-  );
-}
-
-function number(value: number, digits?: number) {
-  return value.toLocaleString("en-GB", digits == null ? { maximumFractionDigits: 8 } : { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function titleCase(text: string) {

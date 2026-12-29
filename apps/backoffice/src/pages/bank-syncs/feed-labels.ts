@@ -28,3 +28,8 @@ export function feedStanding(feed: BankFeed): { label: string; tone: "neutral" |
   if (feed.lastOutcome === "SUCCEEDED") return { label: "Synced", tone: "success" };
   return { label: "Never run", tone: "neutral" };
 }
+
+/** A figure as the bank sent it: every decimal it gave, or a set number of them for money. */
+export function asSent(value: number, digits?: number) {
+  return value.toLocaleString("en-GB", digits == null ? { maximumFractionDigits: 8 } : { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}

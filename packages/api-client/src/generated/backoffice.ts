@@ -4692,6 +4692,47 @@ export interface CustomerNumberRequest {
   customerNumber: string;
 }
 
+export interface CustomerNumberSaved {
+  id: string;
+  bankId: string;
+  bankName: string;
+  customerNumber: string;
+  accountsLinked: number;
+  holdings: number;
+  notes: string[];
+  /** @nullable */
+  problem: string | null;
+}
+
+export interface VerifiedAccountLine {
+  id: string;
+  bankName: string;
+  maskedAccount: string;
+  /** @nullable */
+  isin: string | null;
+  /** @nullable */
+  instrument: string | null;
+  /** @nullable */
+  bankClass: string | null;
+  /** @nullable */
+  quantity: number | null;
+  /** @nullable */
+  price: number | null;
+  value: number;
+  currency: string;
+  asOf: string;
+}
+
+export interface VerifiedAccountTotal {
+  currency: string;
+  amount: number;
+}
+
+export interface VerifiedAccountLines {
+  lines: VerifiedAccountLine[];
+  totals: VerifiedAccountTotal[];
+}
+
 export interface CustomerNumberRow {
   id: string;
   bankId: string;
@@ -22005,7 +22046,7 @@ export const getChangeClientBankCustomerNumberUrl = (customerId: string,
 
 export const changeClientBankCustomerNumber = async (customerId: string,
     numberId: string,
-    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberRow> => {
+    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberSaved> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -22021,7 +22062,7 @@ export const changeClientBankCustomerNumber = async (customerId: string,
     }
     return headers;
   };
-return http<CustomerNumberRow>(getChangeClientBankCustomerNumberUrl(customerId,numberId),
+return http<CustomerNumberSaved>(getChangeClientBankCustomerNumberUrl(customerId,numberId),
   {
     ...options,
     method: 'PUT',
@@ -38635,6 +38676,101 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeactivateClientBankAccountMutationOptions(options), queryClient);
     }
 
+export const getListClientBankHoldingsUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/customers/${customerId}/bank-holdings`
+}
+
+export const listClientBankHoldings = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<VerifiedAccountLines> => {
+
+  return http<VerifiedAccountLines>(getListClientBankHoldingsUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListClientBankHoldingsQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/customers/${customerId}/bank-holdings`
+    ] as const;
+    }
+
+
+export const getListClientBankHoldingsQueryOptions = <TData = Awaited<ReturnType<typeof listClientBankHoldings>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClientBankHoldingsQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClientBankHoldings>>> = ({ signal }) => listClientBankHoldings(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListClientBankHoldingsQueryResult = NonNullable<Awaited<ReturnType<typeof listClientBankHoldings>>>
+export type ListClientBankHoldingsQueryError = unknown
+
+
+export function useListClientBankHoldings<TData = Awaited<ReturnType<typeof listClientBankHoldings>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClientBankHoldings>>,
+          TError,
+          Awaited<ReturnType<typeof listClientBankHoldings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClientBankHoldings<TData = Awaited<ReturnType<typeof listClientBankHoldings>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClientBankHoldings>>,
+          TError,
+          Awaited<ReturnType<typeof listClientBankHoldings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClientBankHoldings<TData = Awaited<ReturnType<typeof listClientBankHoldings>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListClientBankHoldings<TData = Awaited<ReturnType<typeof listClientBankHoldings>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClientBankHoldings>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListClientBankHoldingsQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListClientBankCustomerNumbersUrl = (customerId: string,) => {
 
 
@@ -38739,7 +38875,7 @@ export const getAddClientBankCustomerNumberUrl = (customerId: string,) => {
 }
 
 export const addClientBankCustomerNumber = async (customerId: string,
-    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberRow> => {
+    customerNumberRequest: CustomerNumberRequest, options?: Parameters<typeof http>[1]): Promise<CustomerNumberSaved> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -38755,7 +38891,7 @@ export const addClientBankCustomerNumber = async (customerId: string,
     }
     return headers;
   };
-return http<CustomerNumberRow>(getAddClientBankCustomerNumberUrl(customerId),
+return http<CustomerNumberSaved>(getAddClientBankCustomerNumberUrl(customerId),
   {
     ...options,
     method: 'POST',
