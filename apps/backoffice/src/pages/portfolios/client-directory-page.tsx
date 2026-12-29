@@ -27,6 +27,7 @@ import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { sharesFigure, type Figures } from "../layout/own-cards";
 import { INK } from "./asset-classes";
 import { fullMoney, fullNumber } from "../../lib/money";
+import { ringTextSize } from "../../lib/ring-text";
 
 /**
  * The portfolio manager's Client Directory, laid out the way the firm's own design draws it: how many clients and
@@ -452,11 +453,11 @@ function SegmentCard({ data, chart }: { data: ClientDirectory; chart: CardChart 
         <AumChart rows={slices} currency={data.currency} chart={chart} label="AUM by segment" onPick={pick} />
       ) : (
         <>
-          <div className="relative mx-auto w-full max-w-48">
+          <div className="@container relative mx-auto w-full max-w-48">
             <Chart option={option} height={180} label="AUM by segment" onPick={pick && ((_, at) => pick(at))} />
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-lg font-bold tabular-nums">{compact(total, data.currency)}</p>
+                <p className="font-bold tabular-nums" style={{ fontSize: ringTextSize(compact(total, data.currency), 180, "1.125rem") }}>{compact(total, data.currency)}</p>
                 <p className="text-3xs font-semibold tracking-wider text-ink-muted uppercase">AUM</p>
               </div>
             </div>

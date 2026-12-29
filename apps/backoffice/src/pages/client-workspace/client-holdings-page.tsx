@@ -677,7 +677,7 @@ function Positions({ data, onPick, picked, focus }: {
       if (by === "assetClass" && !file) {
         setOpenGroups((was) => {
           const next = new Set(was);
-          lines.forEach((one) => next.add(`${keyOf(one, by)}/${domicileGroup(one.countryDomicile, classWordOf(one.assetClass))}`));
+          lines.forEach((one) => next.add(`${keyOf(one, by)}/${domicileGroup(one.countryDomicile, classWordOf(one.assetClass), one.bankNamed)}`));
           return next;
         });
       }
@@ -922,7 +922,7 @@ function Positions({ data, onPick, picked, focus }: {
 function byCountry(lines: HoldingsPosition[]): [string, HoldingsPosition[]][] {
   const groups = new Map<string, HoldingsPosition[]>();
   lines.forEach((one) => {
-    const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass));
+    const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass), one.bankNamed);
     groups.set(name, [...(groups.get(name) ?? []), one]);
   });
   const worth = (some: HoldingsPosition[]) => some.reduce((sum, one) => sum + one.value, 0);

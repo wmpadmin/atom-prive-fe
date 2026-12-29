@@ -63,3 +63,11 @@ describe("a holding the Security master gives no country", () => {
     expect(domicileGroup("Switzerland", "Equities")).toBe("Switzerland Equities");
   });
 });
+
+describe("a holding PM groups by its bank's own name", () => {
+  it("shows the name exactly as it is, with no class word after it", () => {
+    expect(domicileGroup("Investment Grade", "Fixed Income", true)).toBe("Investment Grade");
+    expect(domicileGroup("Yield Enhancement Strategies", "Equities", true)).toBe("Yield Enhancement Strategies");
+    expect(domicileGroup("India", "Fixed Income")).toBe("India Fixed Income");
+  });
+});

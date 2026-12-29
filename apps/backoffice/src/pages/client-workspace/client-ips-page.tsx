@@ -20,6 +20,7 @@ import type { FigureDetail } from "./figure-panel";
 import { pct, STATUS, toneOf } from "./ips-format";
 import { Card, Empty, FileBlock, NotInFile, Toggle } from "./ips-parts";
 import { SourceTag } from "./source-tags";
+import { subTarget } from "./sub-target";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 
 /**
@@ -263,14 +264,15 @@ function Gauge({ check, onOpen }: { check: IpsCheck; onOpen?: () => void }) {
 
 function SubDeviations({ data, chart }: { data: ClientIps; chart: CardChart }) {
   const drill = useDrill();
-  const rows = data.subDeviations;
+  const rows = data.allocation.filter((one) => !one.assetClass && one.deviationPoints != null)
+    .sort((a, b) => (b.deviationPoints ?? 0) - (a.deviationPoints ?? 0));
   return (
     <Card title="Sub-class Deviations" picker={!data.bankFile && rows.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : rows.length === 0 ? <Empty>The model sets no sub-class targets for this client.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value > 0 ? "+" : ""}${value.toFixed(2)} pp`} height={chart.kind === "bar" ? 260 : 60 + rows.length * 24}
           label="Each sub-class's distance from its target"
           data={{ shape: "series", categories: rows.map((one) => one.name), series: [{ name: "Deviation", values: rows.map((one) => one.deviationPoints) }] }}
-          onPick={(at) => { const one = rows[at]; if (one) drill?.({ by: "subClass", key: one.name, name: one.name }); }} />
+          onPick={(at) => { const one = rows[at]; if (one) drill?.(subTarget(one)); }} />
       ) : (
         <GroupedDeviations data={data} />
       )}
@@ -316,10 +318,10 @@ function GroupedDeviations({ data }: { data: ClientIps }) {
               <span className="font-normal text-ink-muted">{pct(cls.actual)} held vs {pct(cls.target)} target</span>
             </h4>
             <ul>
-              {model.map((one) => (
-                <li key={one.key} className="grid min-h-7 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-1 text-xs">
+              {model.map((one, at) => (
+                <li key={`${one.key}-${at}`} className="grid min-h-7 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-1 text-xs">
                   <button type="button" className="text-left leading-snug break-words hover:text-primary-700 hover:underline"
-                    onClick={() => drill?.({ by: "subClass", key: one.name, name: one.name })}>{one.name}</button>
+                    onClick={() => drill?.(subTarget(one))}>{one.name}</button>
                   {bar(one.deviationPoints ?? 0, (one.deviationPoints ?? 0) >= 0 ? "bg-primary-600" : "bg-red-600")}
                   {value(one.deviationPoints ?? 0)}
                 </li>
@@ -335,10 +337,10 @@ function GroupedDeviations({ data }: { data: ClientIps }) {
                   {value(outsidePoints, true)}
                 </li>
               )}
-              {shown && outside.map((one) => (
-                <li key={one.key} className="grid min-h-6 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-0.5 pl-5 text-2xs text-ink-muted">
+              {shown && outside.map((one, at) => (
+                <li key={`${one.key}-${at}`} className="grid min-h-6 grid-cols-[17rem_1fr_4rem] items-center gap-4 py-0.5 pl-5 text-2xs text-ink-muted">
                   <button type="button" className="text-left hover:text-primary-700 hover:underline"
-                    onClick={() => drill?.({ by: "subClass", key: one.name, name: one.name })}>{one.name}</button>
+                    onClick={() => drill?.(subTarget(one))}>{one.name}</button>
                   {bar(one.deviationPoints ?? 0, "bg-slate-200")}
                   {value(one.deviationPoints ?? 0, true)}
                 </li>

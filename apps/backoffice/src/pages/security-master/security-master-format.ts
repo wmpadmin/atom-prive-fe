@@ -118,11 +118,13 @@ export const DOMICILE_NOT_STATED = "No Country of Domicile in the Security maste
 /**
  * A holding's Country of Domicile group on the client's screens (2 Dec 2026), named the way the Security master tree
  * names it: the file's own words where they say their class ("US Equities - S&P 500"), else the country then the class
- * word given (Switzerland Equities); nothing stated is {@link DOMICILE_NOT_STATED}.
+ * word given (Switzerland Equities); nothing stated is {@link DOMICILE_NOT_STATED}. A bank's own sub-asset name, which PM
+ * groups by where the Security master has none (29 Dec 2026), is no country and is shown exactly as it is.
  */
-export function domicileGroup(said: string | null | undefined, classWord: "Equities" | "Fixed Income" | ""): string {
+export function domicileGroup(said: string | null | undefined, classWord: "Equities" | "Fixed Income" | "", bankNamed = false): string {
   const value = said?.trim();
   if (!value) return DOMICILE_NOT_STATED;
+  if (bankNamed) return value;
   if (SECURITY_GROUPS.includes(value)) return value;
   if (/equit|fixed income/i.test(value)) return value;
   return classWord ? `${countryName(value)} ${classWord}` : countryName(value);

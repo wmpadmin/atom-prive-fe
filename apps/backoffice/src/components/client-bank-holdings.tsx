@@ -28,7 +28,7 @@ function isAsked(line: ClientBankLine, asked: BankLineFocus) {
 /** The groups a line sits under, as the card names them: its asset class, then its Country of Domicile. */
 function groupsOf(line: ClientBankLine): string[] {
   const top = line.assetClass?.trim() || NOT_STATED;
-  const country = domicileGroup(line.countryDomicile, classWordOf(line.assetClass)).trim() || NOT_STATED;
+  const country = domicileGroup(line.countryDomicile, classWordOf(line.assetClass), line.bankNamed).trim() || NOT_STATED;
   return [`/${top}`, `/${top}/${country}`];
 }
 
@@ -95,7 +95,7 @@ export function ClientBankHoldings({ customerId, focus = null }: { customerId: s
     // Asset class, then the Security master's Country of Domicile found by the line's ISIN, then the lines (2 Dec 2026,
     // "isko bhi same vaise show kro"), as Consolidated Holdings groups its positions.
     const levels: ((line: ClientBankLine) => string | null | undefined)[] = [
-      (line) => line.assetClass, (line) => domicileGroup(line.countryDomicile, classWordOf(line.assetClass)),
+      (line) => line.assetClass, (line) => domicileGroup(line.countryDomicile, classWordOf(line.assetClass), line.bankNamed),
     ];
     const worth = (some: ClientBankLine[]) => some.reduce((sum, one) => sum + (one.marketValueUsd ?? 0), 0);
     function group(some: ClientBankLine[], level: number, parent: string): Group[] {

@@ -31,6 +31,7 @@ import { seriesFigure, sharesFigure, type Figures } from "../layout/own-cards";
 import { INK } from "./asset-classes";
 import { latestFirst } from "./client-book-order";
 import { fullMoney, fullNumber, tick } from "../../lib/money";
+import { ringTextSize } from "../../lib/ring-text";
 
 echarts.use([ScatterChart]);
 
@@ -420,11 +421,11 @@ function MandateCard({ data, chart }: { data: BookOverview; chart: CardChart }) 
           data={{ shape: "shares", items: data.byMandate.map((one) => ({ name: one.name, value: one.amount })) }} />
       ) : (
         <>
-          <div className="relative mx-auto w-full max-w-56">
+          <div className="@container relative mx-auto w-full max-w-56">
             <Chart option={option} height={200} label="AUM by mandate" onPick={pick && ((_, at) => pick(at))} />
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-xl font-bold tabular-nums">{compact(total, data.currency)}</p>
+                <p className="font-bold tabular-nums" style={{ fontSize: ringTextSize(compact(total, data.currency), 200, "1.25rem") }}>{compact(total, data.currency)}</p>
                 <p className="text-3xs font-semibold tracking-wider text-ink-muted uppercase">Book AUM</p>
               </div>
             </div>
