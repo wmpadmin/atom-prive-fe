@@ -17,6 +17,7 @@ import { CalendarClock, CircleAlert, Clock, Upload } from "lucide-react";
 import { useState } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { formatDate } from "../../lib/labels";
+import { holderWord } from "./holder-count";
 import { AddDocumentDialog } from "./prospect-documents";
 import { daysLeft } from "./section-status";
 import { useAfterCompliance } from "./compliance-review";
@@ -73,7 +74,7 @@ export function AskPaperDialog({ holders, chosen, onClose, onDone, screen }: {
           <SelectInput id="ask-paper-whose" value={whose} onChange={(event) => setWhose(event.target.value)}>
             {holders.map((one) => (
               <option key={one.customerId} value={one.customerId}>
-                {one.name} · {one.primary ? "main holder" : "joint holder"}
+                {one.name} · {holderWord(one)}
               </option>
             ))}
           </SelectInput>

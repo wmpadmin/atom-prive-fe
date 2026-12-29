@@ -12,20 +12,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert, CircleX, Clock, FileText, Upload, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { writeDay } from "../lib/display";
+import { useViewer } from "../lib/trusts";
+import { groupOf } from "./waiting";
 
 /**
  * The client's KYC: every paper the firm asks them for and where each stands, read from the same checklist
  * Compliance work from. What they still have to send comes first, with why a copy was sent back; then what the
  * firm is checking; then what is approved. Uploading goes to Compliance's review queue, as it does from Documents.
  */
-
-type Group = "owed" | "waiting" | "approved";
-
-function groupOf(paper: KycRequirement): Group {
-  if (paper.stands === "APPROVED") return "approved";
-  if (paper.stands === "AWAITING_REVIEW") return "waiting";
-  return "owed";
-}
 
 function day(at: string | null | undefined) {
   return at ? writeDay(at) : "";
@@ -57,6 +51,7 @@ export function KycPage() {
   // Open with the paper it was opened from, or with none chosen yet from the button at the top.
   const [uploading, setUploading] = useState<{ paper?: KycRequirement }>();
   const [problem, setProblem] = useState<string>();
+  const { acts } = useViewer();
 
   if (!kyc.data) {
     return (
@@ -91,7 +86,7 @@ export function KycPage() {
   return (
     <div className="space-y-5">
       <Heading
-        action={papers.length > 0 && (
+        action={acts && papers.length > 0 && (
           <Button onClick={() => setUploading({})}>
             <Upload aria-hidden="true" />
             Upload a document
@@ -110,12 +105,12 @@ export function KycPage() {
                 const look = OWED_LOOK[paper.stands] ?? OWED_LOOK.NOT_SENT!;
                 return (
                   <Row key={paper.paperId} icon={look.icon} tone={look.tone} title={paper.kindTitle} line={owedLine(paper)}
-                    action={
+                    action={acts && (
                       <Button onClick={() => setUploading({ paper })}>
                         <Upload aria-hidden="true" />
                         {paper.stands === "NOT_SENT" || paper.stands === "EXPIRED" ? "Upload" : "Upload new copy"}
                       </Button>
-                    }
+                    )}
                   >
                     {paper.reason && (paper.stands === "RE_UPLOAD_REQUESTED" || paper.stands === "REJECTED") && (
                       <p className="mt-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-sm text-red-700">{paper.reason}</p>
@@ -198,15 +193,12 @@ export function KycPage() {
 
 function Heading({ action }: { action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[1.625rem] font-bold text-balance text-ink">KYC</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          The documents we need to keep your account verified. Upload what is missing and we&rsquo;ll review it.
-        </p>
       </div>
       {action}
-    </div>
+    </header>
   );
 }
 

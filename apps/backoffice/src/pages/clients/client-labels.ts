@@ -30,10 +30,12 @@ export const clientTypeLabels: Record<CustomerRow["type"], string> = {
  * What kind of account a client holds. A joint account is two people on one application rather than a kind of
  * client record, so it is worked out from who else came in with them.
  */
-export const clientKindLabels: Record<CustomerRow["clientType"], string> = {
+export const clientKindLabels: Record<CustomerRow["clientType"] | "TRUST", string> = {
   INDIVIDUAL: "Individual",
   JOINT: "Joint",
   ENTITY: "Entity",
+  // Since 27 Dec 2026; not in the API client's own list until it is next generated.
+  TRUST: "Trust",
 };
 
 /** The same, for a reading that sends the kind as plain text. */

@@ -23,7 +23,6 @@ export function DataPrivacyTab() {
         <Panel
           icon={<Download />}
           title="Your own record"
-          lead="Everything the platform holds about you as a member of staff, in one file."
         >
           <ul className="space-y-1.5 text-sm text-ink-soft">
             <li className="flex gap-2">
@@ -51,16 +50,12 @@ export function DataPrivacyTab() {
               Download as CSV
             </Button>
           </div>
-          <NotYet>
-            Not connected yet. There is no endpoint that gathers a staff member's own record, and nothing
-            here would produce a file.
-          </NotYet>
+          <NotYet>Not connected yet</NotYet>
         </Panel>
 
         <Panel
           icon={<Eye />}
           title="What is recorded about you"
-          lead="The firm records what staff do on client data. This is not a setting — it is how the platform works."
         >
           <SwitchRow title="Every action you take" lead="Who, what, which client, when and from where.">
             <Badge tone="neutral">Always on</Badge>
@@ -72,12 +67,7 @@ export function DataPrivacyTab() {
             <Badge tone="neutral">Always on</Badge>
           </SwitchRow>
           <p className="mt-4 text-xs text-ink-muted">
-            None of these can be turned off by anybody, including an Admin. A regulated firm has to be able
-            to say afterwards who saw what. The{" "}
-            <Link to="/audit-log" className="underline">
-              audit log
-            </Link>{" "}
-            is where it is read.
+            <Link to="/audit-log" className="underline">Audit log</Link>
           </p>
         </Panel>
       </Pair>
@@ -85,7 +75,6 @@ export function DataPrivacyTab() {
       <Panel
         icon={<ShieldAlert />}
         title="How long things are kept"
-        lead="How far back the platform's own records go before they are thinned out."
       >
         <Settings>
           <Setting label="Audit trail" hint="Every action on client data.">
@@ -109,18 +98,12 @@ export function DataPrivacyTab() {
             </SelectInput>
           </Setting>
         </Settings>
-        <NotYet>
-          Not connected yet, and shown as it actually behaves: nothing is thinned out or deleted on a
-          schedule today, so every one of these reads indefinitely because that is the truth. Retention
-          periods are a firm-wide policy decision, not a reader's, so when they arrive they will belong to
-          an Admin rather than to this tab.
-        </NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
 
       <Panel
         icon={<Plug />}
         title="Connected applications"
-        lead="Anything outside the platform that has been given a way into your account."
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[30rem]">
@@ -141,23 +124,16 @@ export function DataPrivacyTab() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-ink-muted">
-          Accurate today: the platform issues no third-party access of any kind, so there is nothing here to
-          revoke. Bank feeds are a firm-wide connection an Admin manages, not one of yours.
-        </p>
       </Panel>
 
       <Panel
         icon={<Trash2 />}
         title="Leaving"
-        lead="Closing your own account, and what the firm keeps when you do."
       >
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4">
           <p className="text-sm font-semibold text-ink">Deactivate my account</p>
           <p className="mt-1 text-sm text-ink-soft">
-            Ends every session and takes away every way in. Your record and your trail stay — a regulated
-            firm cannot delete who did what — and any client assigned to you has to be moved to another desk
-            first.
+            Ends every session and takes away every way in. Your clients have to be moved to another desk first.
           </p>
           <div className="mt-3 flex items-center gap-3">
             <Button variant="secondary" disabled>
@@ -166,11 +142,7 @@ export function DataPrivacyTab() {
             <Switch on={false} label="I understand what deactivating does" disabled onChange={() => {}} />
           </div>
         </div>
-        <NotYet>
-          Not connected yet, and deliberately: a member of staff deactivating themselves would leave their
-          clients unassigned and an approval queue with nobody at it. An Admin does it from Manage staff
-          users, which also moves the book first.
-        </NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
     </div>
   );

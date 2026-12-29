@@ -14,7 +14,6 @@ interface AssignedStaffPanelProps {
   /** What the heading is written under, so the section says what it is to a screen reader too. */
   id: string;
   title: string;
-  lead: string;
   people: AssignedStaff[];
   /** The words under each name, such as "Relationship manager since" or "Managing since". */
   sinceLabel: string;
@@ -39,7 +38,7 @@ interface AssignedStaffPanelProps {
  * copy of the first.
  */
 export function AssignedStaffPanel({
-  id, title, lead, people, sinceLabel, empty, assignLabel, assignIcon, canAssign, onAssign, onRemove, busy,
+  id, title, people, sinceLabel, empty, assignLabel, assignIcon, canAssign, onAssign, onRemove, busy,
 }: AssignedStaffPanelProps) {
   return (
     <section aria-labelledby={`${id}-title`} className="rounded-2xl border border-line bg-white">
@@ -48,7 +47,6 @@ export function AssignedStaffPanel({
           <h2 id={`${id}-title`} className="text-base font-bold">
             {title}
           </h2>
-          <p className="mt-0.5 text-xs text-ink-muted">{lead}</p>
         </div>
         {canAssign && (
           <Button variant="secondary" size="sm" onClick={onAssign}>

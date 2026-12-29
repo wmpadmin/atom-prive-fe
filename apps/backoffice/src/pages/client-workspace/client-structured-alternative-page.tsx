@@ -53,7 +53,6 @@ export function ClientStructuredAlternativePage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Structured Products / Alternatives
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Alternative Structured Products</h1>
-        <p className="mt-1 text-sm text-ink-muted">Commodity, FX, hedge fund, digital asset, volatility and real estate-linked notes</p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
           Benchmark: House Alternatives SAA
         </p>
@@ -72,23 +71,16 @@ export function ClientStructuredAlternativePage() {
         liquidity: <LiquidityCard data={data} onOpen={openNote} />,
         fx: <FxCard data={data} onOpen={openNote} />,
         calendar: (
-          <CalendarCard data={data} title="Observation Calendar" lead="Next 90 days" empty="Nothing falls due in the next 90 days." events={data.calendar}
+          <CalendarCard data={data} title="Observation Calendar · next 90 days" empty="Nothing falls due in the next 90 days." events={data.calendar}
             onOpen={(one, at) => open(`event.${one.on}.${at}`, one.title, eventFigure(data, one, "Observation calendar"))} />
         ),
         issuers: (
-          <IssuersCard data={data} lead="Unsecured issuer obligations across alternative-linked notes" issuers={data.issuers} limit={data.issuerLimit}
+          <IssuersCard data={data} issuers={data.issuers} limit={data.issuerLimit}
             empty="No alternative structured notes on file for this client." onOpen={(one) => open(`issuer.${one.issuer}`, one.issuer, issuerFigure(data, one))} />
         ),
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.source === "FEED" ? `Nothing on this screen is in the bank file for this client as of ${fullDay(data.asOf)}.`
-            : data.source === "EXCEL" ? `Values in USD as the bank holdings Excels state them unless another currency is picked, as of ${fullDay(data.asOf)}. ${data.note ?? ""}`
-              : `Values in ${data.currency} unless stated; MTM are issuer indicative bids as of ${fullDay(data.asOf)} close. ${data.note ?? ""}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {fullDay(data.asOf)}</footer>
     </div>
   );
 }
@@ -127,7 +119,6 @@ function NotesCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen
   const shown = filter === "ALL" ? data.notes : data.notes.filter((one) => one.category === filter);
   return (
     <Card title="Live Alternative Structured Notes" flush
-      lead={data.source === "EXCEL" ? `${data.name} · the bank holdings Excels' alternative structured lines, as sent` : `${data.name} · all entities · indicative issuer bids`}
       action={data.source === "PLATFORM" && data.notes.length > 0 ? <Tabs value={filter} onChange={setFilter} options={FILTERS} label="Asset" /> : undefined}>
       {data.source === "FEED" ? <div className="px-5"><FileBlock /></div> : data.source === "EXCEL" ? (
         <FileLines data={data} lines={data.fileLines} kind="alternative"
@@ -188,7 +179,7 @@ function NotesCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen
 function ExposureCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen: (one: SpShare) => void }) {
   const largest = Math.max(1, ...data.exposure.map((one) => one.value));
   return (
-    <Card title="Exposure by Underlying" lead={`MTM, ${data.currency} · look-through to the asset driving the payoff`}>
+    <Card title="Exposure by Underlying">
       {data.source !== "PLATFORM" ? <FileBlock /> : data.exposure.length === 0 ? <Empty>No alternative structured notes on file for this client.</Empty> : (
         <div className="space-y-4">
           <ul className="space-y-1">
@@ -213,7 +204,7 @@ function ExposureCard({ data, onOpen }: { data: ClientStructuredAlternative; onO
 
 function ScenariosCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen: (one: SpAltScenario) => void }) {
   return (
-    <Card title="Alternative Scenarios" flush lead={`MTM change, ${data.currency} · single-factor shocks and a combined risk-off case`}>
+    <Card title="Alternative Scenarios" flush>
       {data.source !== "PLATFORM" ? <div className="px-5"><FileBlock /></div> : data.scenarios.length === 0 ? <Empty>No scenarios for these notes.</Empty> : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -251,7 +242,7 @@ function ScenariosCard({ data, onOpen }: { data: ClientStructuredAlternative; on
 function LiquidityCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen: (id: string) => void }) {
   const percent = (value: number | null | undefined) => (value == null ? "—" : `${value.toFixed(1)}%`);
   return (
-    <Card title="Liquidity & Valuation" flush lead="How quickly each note can be sold, and how fresh the price is">
+    <Card title="Liquidity & Valuation" flush>
       {data.source !== "PLATFORM" ? <div className="px-5"><FileBlock /></div> : data.liquidity.length === 0 ? <Empty>No alternative structured notes on file for this client.</Empty> : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -290,7 +281,7 @@ function LiquidityCard({ data, onOpen }: { data: ClientStructuredAlternative; on
 
 function FxCard({ data, onOpen }: { data: ClientStructuredAlternative; onOpen: (id: string) => void }) {
   return (
-    <Card title="FX Trigger Monitor" lead="Spot vs strike and range">
+    <Card title="FX Trigger Monitor">
       {data.source !== "PLATFORM" ? <FileBlock /> : data.fxTriggers.length === 0 ? <Empty>No FX-linked notes on file for this client.</Empty> : (
         <>
           <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-ink-muted">

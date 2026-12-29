@@ -14,10 +14,11 @@ import { getAt, setAt, type Copy } from "./agreement-to-onboarding";
  * (agreement-copies.ts) is filled the other way while it is still empty, and so are the first page's client name,
  * address and country and the Notices address, which that copy leaves alone. A box holding anything is never changed; a
  * tick box is ticked only when none of its question's boxes is ticked yet. A joint holder's agreement from their own
- * details (14 Dec 2026): `holder` is their place on the onboarding details.
+ * details (14 Dec 2026): `holder` is their place on the onboarding details. A trust's agreement is in its trustee's name
+ * (29 Dec 2026): `clientName`, "XYZ Trustees Ltd, as trustee of the Khan Family Trust", is who the first page names.
  */
 export function fillFromOnboarding(application: FormApplication, values: AgreementValues, entity: boolean,
-  today: Date = new Date(), holder = 0): AgreementValues {
+  today: Date = new Date(), holder = 0, clientName: string | null = null): AgreementValues {
   const fill: AgreementValues = {};
   const empty = (key: string) => {
     const value = values[key];
@@ -27,6 +28,8 @@ export function fillFromOnboarding(application: FormApplication, values: Agreeme
     if (value && value.trim() !== "" && empty(key) && fill[key] === undefined) fill[key] = value.trim();
   };
   const copies = copiesFor(entity, holder);
+
+  if (clientName) put(CLIENT_NAME, clientName);
 
   // The ones that take a written answer.
   for (const copy of copies) {
@@ -89,6 +92,9 @@ export function fillFromOnboarding(application: FormApplication, values: Agreeme
   }
   return fill;
 }
+
+/** The first page's "BETWEEN A.": who the agreement is with. */
+export const CLIENT_NAME = "t2";
 
 /** Schedule 6's boxes the questionnaire answers that no onboarding field holds; both Word files number them alike. */
 const ABILITY_TOTAL = "t218";

@@ -66,9 +66,6 @@ export function MyFamilyPage() {
           and the card below it did not, so the two columns started on different lines. */}
       <header>
         <h1 className="text-2xl font-bold text-slate-900">My Family</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          View your family group, your relationships and who can see which accounts.
-        </p>
       </header>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">

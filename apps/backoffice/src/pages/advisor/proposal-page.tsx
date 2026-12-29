@@ -722,9 +722,6 @@ export function ProposalPage() {
             <h2 id="trail-title" className="text-sm font-semibold">
               Audit trail
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Immutable record. A sent proposal is never altered — a change is issued as a new one.
-            </p>
           </div>
           <ProposalTrail trail={proposal?.trail ?? []} />
         </section>

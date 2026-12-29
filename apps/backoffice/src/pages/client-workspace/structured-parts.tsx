@@ -179,11 +179,9 @@ export function FileLines({ data, lines, kind, onOpen }: { data: Screen; lines: 
 /**
  * A scenarios card: its tabs, each note's change for each shock, the book, and what the shocks show. A note a tab does
  * not move shows a dash.
- *
- * @param lead the line under the title, for the tab shown
  */
-export function ScenariosCard({ data, title, sets, note, lead, empty, onOpen }: {
-  data: Screen; title: string; sets: SpScenarioSet[]; note: string | null; lead: (set: SpScenarioSet | undefined) => string; empty: string;
+export function ScenariosCard({ data, title, sets, note, empty, onOpen }: {
+  data: Screen; title: string; sets: SpScenarioSet[]; note: string | null; empty: string;
   onOpen: (set: SpScenarioSet, row: SpScenarioSet["rows"][number] | null, at: number) => void;
 }) {
   const [key, setKey] = useState(sets[0]?.key ?? "");
@@ -195,7 +193,7 @@ export function ScenariosCard({ data, title, sets, note, lead, empty, onOpen }: 
     </td>
   );
   return (
-    <Card title={title} flush lead={lead(set)}
+    <Card title={title} flush
       action={data.source === "PLATFORM" && sets.length > 0 ? <Tabs value={set?.key ?? key} onChange={setKey} options={sets.map((one) => [one.key, one.label])} label="Scenario" /> : undefined}>
       {data.source !== "PLATFORM" ? <div className="px-5"><FileBlock /></div> : !set ? <Empty>{empty}</Empty> : (
         <div className="space-y-3">
@@ -231,11 +229,11 @@ export function ScenariosCard({ data, title, sets, note, lead, empty, onOpen }: 
 }
 
 /** What falls due next on each note, as the designs list it. */
-export function CalendarCard({ data, title, lead, empty, events, onOpen }: {
-  data: Screen; title: string; lead: string; empty: string; events: SpEvent[]; onOpen: (one: SpEvent, at: number) => void;
+export function CalendarCard({ data, title, empty, events, onOpen }: {
+  data: Screen; title: string; empty: string; events: SpEvent[]; onOpen: (one: SpEvent, at: number) => void;
 }) {
   return (
-    <Card title={title} lead={lead}>
+    <Card title={title}>
       {data.source !== "PLATFORM" ? <FileBlock /> : events.length === 0 ? <Empty>{empty}</Empty> : (
         <ul className="divide-y divide-line">
           {events.map((one, at) => (
@@ -260,12 +258,12 @@ export function CalendarCard({ data, title, lead, empty, events, onOpen }: {
 }
 
 /** The issuers the notes are owed by, against the issuer limit; a bank Excel's ratings, CDS and limit are not in it. */
-export function IssuersCard({ data, lead, issuers, limit, empty, onOpen }: {
-  data: Screen; lead: string; issuers: SpIssuer[]; limit: number | null; empty: string; onOpen: (one: SpIssuer) => void;
+export function IssuersCard({ data, issuers, limit, empty, onOpen }: {
+  data: Screen; issuers: SpIssuer[]; limit: number | null; empty: string; onOpen: (one: SpIssuer) => void;
 }) {
   const excel = data.source === "EXCEL";
   return (
-    <Card title="Issuer Exposure" flush lead={lead}>
+    <Card title="Issuer Exposure" flush>
       {data.source === "FEED" ? <div className="px-5"><FileBlock /></div> : issuers.length === 0 ? <Empty>{empty}</Empty> : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">

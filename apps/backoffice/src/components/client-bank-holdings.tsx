@@ -305,11 +305,6 @@ export function ClientBankHoldings({ customerId, focus = null }: { customerId: s
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-ink-muted">
-        Grouped by Asset Class, then the Security master's Country of Domicile for each line's ISIN. A bank feed's own classes are shown under the Excel files' names
-        (EQUITIES as Equity, BONDS as Fixed Income, CASH AND CASH EQUIVALENTS as Cash &amp; Cash Equivalents, Miscellaneous as Alternative).
-        The Excel files state every line in USD.
-      </p>
     </section>
   );
 }

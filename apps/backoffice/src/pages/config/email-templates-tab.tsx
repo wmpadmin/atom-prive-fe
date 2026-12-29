@@ -342,7 +342,6 @@ function EditorForm({ template, onDirtyChange, previewClient }: {
           <h3 id="versions-title" className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">
             Saved versions
           </h3>
-          <p className="mt-0.5 text-xs text-ink-muted">Newest first. Open one to read it.</p>
         </div>
         {template.versions.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-ink-muted">

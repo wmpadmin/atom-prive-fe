@@ -38,7 +38,9 @@ import {
 import { createElement, useState } from "react";
 import { useSearchParams } from "react-router";
 import { HowOftenAsked } from "./how-often-asked";
+import { useStaffUser } from "../../auth/session";
 import { OwnListTab } from "./own-list-tab";
+import { TrustListsTab } from "./trust-lists-tab";
 
 type ClientType = ChecklistForA["clientType"];
 type Reach = "ALL" | "NEW" | "EXISTING";
@@ -81,7 +83,8 @@ const WHICH_CLIENTS: { key: Reach | "SPECIFIC"; label: string; hint: string }[] 
 
 const KIND_OF_CLIENT: Record<ClientType, string> = {
   INDIVIDUAL: "An individual",
-  ENTITY: "A company or trust",
+  // A trust has lists of its own, on the Trust tab (28 Dec 2026).
+  ENTITY: "A company",
 };
 
 const BOTH: ClientType[] = ["INDIVIDUAL", "ENTITY"];
@@ -106,6 +109,55 @@ const BOTH: ClientType[] = ["INDIVIDUAL", "ENTITY"];
  * their own file.
  */
 export function KycChecklistPage() {
+  // The Admin keeps a trust's roles and lists with Compliance (28 Dec 2026); the rest of the page is Compliance's alone.
+  return useStaffUser().activeRole === "ADMIN"
+    ? <div className="space-y-6"><header className="space-y-5"><Heading /></header><Tabs shown={["trust"]} /><TrustListsTab /></div>
+    : <FirmsChecklist />;
+}
+
+function Heading() {
+  return (
+    <div className="flex items-center gap-4">
+      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+        <ShieldCheck aria-hidden="true" className="size-7" />
+      </span>
+      <div>
+        <h1 className="text-[1.625rem] font-bold">KYC Compliance</h1>
+      </div>
+    </div>
+  );
+}
+
+const TABS = [["checklist", "The firm's checklist"], ["trust", "Trust"], ["often", "How often it's asked"],
+  ["client", "Custom list per client"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** Two tabs since 26 Nov 2026: the checklist itself, and how often each paper is asked for again; a third since 10 Dec
+ *  2026, one prospect holder's own list; a trust's own lists since 28 Dec 2026. Kept in the address, so a reload or a
+ *  link opens the same one. */
+function Tabs({ shown }: { shown?: Tab[] }) {
+  const [tab, setTab] = useTab();
+  return (
+    <div role="tablist" aria-label="What KYC asks for" className="flex flex-wrap gap-2">
+      {TABS.filter(([key]) => !shown || shown.includes(key)).map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={tab === key || shown?.length === 1} onClick={() => setTab(key)}
+          className={cn("rounded-xl border px-4 py-2 text-sm font-semibold",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600",
+            tab === key || shown?.length === 1 ? "border-primary-600 bg-primary-600 text-white" : "border-line bg-white text-ink-soft hover:text-ink")}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function useTab(): [Tab, (next: Tab) => void] {
+  const [searchParams, setSearchParams] = useSearchParams();
+  return [TABS.find(([key]) => key === searchParams.get("tab"))?.[0] ?? "checklist",
+    (next) => setSearchParams(next === "checklist" ? {} : { tab: next }, { replace: true })];
+}
+
+function FirmsChecklist() {
   const queryClient = useQueryClient();
   const checklist = useGetKycChecklist<ChecklistView, ApiError>({
     query: { refetchOnWindowFocus: true },
@@ -122,9 +174,7 @@ export function KycChecklistPage() {
 }
 
 function Checklist({ view, onChanged }: { view: ChecklistView; onChanged: () => void }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const asked = searchParams.get("tab");
-  const tab = asked === "often" || asked === "client" ? asked : "checklist";
+  const [tab] = useTab();
   const [managing, setManaging] = useState(false);
   // The paper whose clients are being changed, or null while adding a new one.
   const [editing, setEditing] = useState<PaperRow | null>(null);
@@ -162,17 +212,7 @@ function Checklist({ view, onChanged }: { view: ChecklistView; onChanged: () => 
   return (
     <div className="space-y-6">
       <header className="space-y-5">
-        <div className="flex items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
-            <ShieldCheck aria-hidden="true" className="size-7" />
-          </span>
-          <div>
-            <h1 className="text-[1.625rem] font-bold">KYC Compliance</h1>
-            <p className="mt-0.5 text-sm text-ink-muted">
-              Manage the required KYC documents and compliance settings for your clients.
-            </p>
-          </div>
-        </div>
+        <Heading />
         <dl className="grid gap-3 sm:grid-cols-3">
           {[
             { label: "Total documents", value: view.papers.filter((one) => !one.retired).length, icon: FileText, tone: "bg-primary-50 text-primary-600" },
@@ -192,27 +232,15 @@ function Checklist({ view, onChanged }: { view: ChecklistView; onChanged: () => 
         </dl>
       </header>
 
-      {/* Two tabs since 26 Nov 2026: the checklist itself, and how often each paper is asked for again; a third since
-          10 Dec 2026, one prospect holder's own list. Kept in the address, so a reload or a link opens the same one. */}
-      <div role="tablist" aria-label="What KYC asks for" className="flex gap-2">
-        {([["checklist", "The firm's checklist"], ["often", "How often it's asked"], ["client", "Custom list per client"]] as const).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key}
-            onClick={() => setSearchParams(key === "checklist" ? {} : { tab: key }, { replace: true })}
-            className={cn("rounded-xl border px-4 py-2 text-sm font-semibold",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600",
-              tab === key ? "border-primary-600 bg-primary-600 text-white" : "border-line bg-white text-ink-soft hover:text-ink")}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs />
 
-      {tab === "often" ? <HowOftenAsked view={view} /> : tab === "client" ? <OwnListTab /> : (
+      {tab === "trust" ? <TrustListsTab /> : tab === "often" ? <HowOftenAsked view={view} /> : tab === "client" ? <OwnListTab /> : (
       <section className="rounded-2xl border border-line bg-white">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5">
           <div>
             <h2 className="text-base font-bold">The firm's checklist</h2>
             <p className="mt-0.5 text-xs text-ink-muted">
-              {counted}. Both switches off means nobody is asked for it.
+              {counted}
             </p>
           </div>
           <Button onClick={() => setManaging(true)}>

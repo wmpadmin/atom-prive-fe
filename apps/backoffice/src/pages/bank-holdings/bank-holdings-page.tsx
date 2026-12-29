@@ -99,7 +99,6 @@ export function BankHoldingsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold">Bank holdings</h1>
-          <p className="mt-1 text-sm text-ink-muted">Clients and the banks that hold their assets</p>
         </div>
         <Button onClick={() => setUploading(true)}>
           <CloudUpload aria-hidden="true" className="size-4" />

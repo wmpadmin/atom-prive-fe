@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { kindOfClient } from "../../lib/client-kind";
 import { countryName } from "../../lib/countries";
 import { formatDate } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
@@ -91,8 +92,7 @@ export function WorldCheckTab({ rows, failed }: {
         <Tile label="Waiting" count={rows?.length} hint={rows ? `${waiting.filter((row) => row.isNew).length} new to you` : ""} />
         <Tile label="Oldest waiting" count={rows ? (oldest ? waitedFor(oldest.addedAt) : "—") : undefined}
           hint={oldest ? `Added ${formatDate(oldest.addedAt)}` : rows ? "Nobody waiting" : ""} />
-        <Tile label="Files waiting" count={decidedOnes.data?.filter((one) => one.filesWaiting > 0).length}
-          hint="Approved, the desk sent more files" />
+        <Tile label="Files waiting" count={decidedOnes.data?.filter((one) => one.filesWaiting > 0).length} />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -175,7 +175,7 @@ export function WorldCheckTab({ rows, failed }: {
                           {line.row.fullName}
                           {line.row.isNew && <NewTag />}
                         </span>
-                        <span className="block text-xs text-ink-muted">{line.row.clientType === "ENTITY" ? "Entity" : "Individual"}</span>
+                        <span className="block text-xs text-ink-muted">{kindOfClient(line.row)}</span>
                       </div>
                     </div>
                   </td>
@@ -204,12 +204,12 @@ export function WorldCheckTab({ rows, failed }: {
   );
 }
 
-function Tile({ label, count, hint }: { label: string; count?: number | string; hint: string }) {
+function Tile({ label, count, hint }: { label: string; count?: number | string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-line bg-white px-5 py-4">
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
       <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
+      {hint && <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>}
     </div>
   );
 }

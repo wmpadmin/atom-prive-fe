@@ -101,8 +101,8 @@ export function useProfileTabs(detail: CustomerDetail, clientRows: (customerId: 
       ? `${prospect.prospect.expectedCurrency ?? ""} ${usd.format(prospect.prospect.expectedAum)}`.trim() : null],
     ...(passport !== undefined ? ([["Passport number", passport]] as Row[]) : []),
   ] : []);
-  const kind = (client as { clientType?: "INDIVIDUAL" | "JOINT" | "ENTITY" }).clientType;
-  const kindWord = kind === "JOINT" ? "Joint" : kind === "ENTITY" || client.type === "ENTITY" ? "Entity" : "Individual";
+  const kind = (client as { clientType?: "INDIVIDUAL" | "JOINT" | "ENTITY" | "TRUST" }).clientType;
+  const kindWord = kind === "JOINT" ? "Joint" : kind === "TRUST" ? "Trust" : kind === "ENTITY" || client.type === "ENTITY" ? "Entity" : "Individual";
   const netWorth = (customerId: string | null, primary: boolean): Row[] => {
     const theirs = wealth && customerId ? wealthOf(wealth, { customerId, primary }) : undefined;
     // In the currency their wealth table is typed in (12 Dec 2026).
@@ -132,7 +132,7 @@ export function useProfileTabs(detail: CustomerDetail, clientRows: (customerId: 
     return [{
       key: client.id, name: client.fullName, code: client.code, own: true,
       sections: [
-        { id: "client", title: "Client", rows: [["Client code", client.code], ["Client type", "Entity"], ...prospectRows(undefined),
+        { id: "client", title: "Client", rows: [["Client code", client.code], ["Client type", kindWord], ...prospectRows(undefined),
           ...netWorth(client.id, true), ...clientRows(client.id)] },
         ...sections.filter((one) => one.id !== "client"),
         ...(risk ? [{ id: "risk", title: "Risk profile", rows: risk }] : []),

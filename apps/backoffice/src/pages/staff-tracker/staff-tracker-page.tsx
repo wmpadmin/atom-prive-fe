@@ -12,7 +12,6 @@ export function StaffTrackerPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="Staff tracker"
-        lead="What the firm's staff owe it, in one place."
       />
 
       <section className="rounded-2xl border border-dashed border-line bg-white px-5 py-16 text-center">

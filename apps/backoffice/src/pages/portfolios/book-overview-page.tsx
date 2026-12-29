@@ -108,7 +108,6 @@ const CARDS: Record<BookCard, LayoutMeta> = {
 const DEFAULT_CARDS = Object.keys(CARDS) as BookCard[];
 
 function Board({ data, view }: { data: BookOverview; view: ViewLayoutState<BookCard> }) {
-  const cur = data.currency;
   return (
     <>
       <LayoutGrid view={view} screen="Book Overview" figures={bookFigures(data)} render={{
@@ -123,10 +122,7 @@ function Board({ data, view }: { data: BookOverview; view: ViewLayoutState<BookC
         dispersion: <DispersionCard data={data} chart={cardChart(view, "dispersion")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>Values in {cur} unless stated; market data as of {formatDate(data.asOf)} close.</span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}</footer>
     </>
   );
 }
@@ -171,7 +167,7 @@ function Kpis({ data }: { data: BookOverview }) {
                 </>
               )}
               <FootNote>
-                Measured on {bookReturn.measured} of {bookReturn.clients} clients, weighted by AUM
+                Measured on {bookReturn.measured} of {bookReturn.clients} clients, weighted by AUM{comparedOn(bookReturn)}
                 {fileNote ? `; ${fileNote}: no return in the bank file.` : "."}
               </FootNote>
             </>
@@ -339,7 +335,7 @@ function AumCard({ data, chart }: { data: BookOverview; chart: CardChart }) {
     if (slice) panel({ name: slice.name, figure: mixFigure(data, at) });
   } : undefined;
   return (
-    <Card title="Assets Under Management" lead={`Month-end AUM, all client families, ${data.currency}`} picker={points.length >= 2 && chart.picker}
+    <Card title="Assets Under Management" picker={points.length >= 2 && chart.picker}
       action={
         <div role="group" aria-label="Period shown" className="flex rounded-lg border border-line p-0.5">
           {RANGES.map((one) => (
@@ -415,7 +411,7 @@ function MandateCard({ data, chart }: { data: BookOverview; chart: CardChart }) 
     };
   }, [data.byMandate, data.currency]);
   return (
-    <Card title="AUM by Mandate" lead="Model per signed IPS" picker={data.byMandate.length > 0 && chart.picker}>
+    <Card title="AUM by Mandate" picker={data.byMandate.length > 0 && chart.picker}>
       {data.byMandate.length === 0 ? (
         <Empty>No client family is on a model yet.</Empty>
       ) : !chart.own ? (
@@ -719,7 +715,7 @@ function AlertQueue({ alerts }: { alerts: BookAlert[] }) {
     severity === "CRITICAL" ? "bg-red-50 text-red-700" : severity === "WARNING" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-ink-soft";
   const label = (severity: string) => (severity === "CRITICAL" ? "Critical" : severity === "WARNING" ? "Warning" : "Info");
   return (
-    <Card title="Alert Queue" lead="IPS, data-quality and risk monitors"
+    <Card title="Alert Queue"
       action={<Link to="/drift" className="text-xs font-semibold text-primary-700 hover:underline">View all {alerts.length}</Link>}>
       {alerts.length === 0 ? <Empty>Nothing needs looking at.</Empty> : (
         <ul className="-my-2 max-h-96 divide-y divide-line overflow-y-auto">
@@ -747,7 +743,7 @@ function AlertQueue({ alerts }: { alerts: BookAlert[] }) {
 
 function NextThirtyDays({ upcoming }: { upcoming: BookUpcoming[] }) {
   return (
-    <Card title="Next 30 Days" lead="Cash events and client milestones"
+    <Card title="Next 30 Days"
       action={
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft">
           <CalendarDays className="size-3.5" aria-hidden="true" />
@@ -793,7 +789,7 @@ function CustodianFeeds({ data, chart }: { data: BookOverview; chart: CardChart 
     if (feed) panel({ name: feed.bank, figure: feedFigure(data, at) });
   } : undefined;
   return (
-    <Card title="Custodian Data Feeds" lead="Overnight bank position files · IST" picker={data.custodians.length > 0 && chart.picker}>
+    <Card title="Custodian Data Feeds" picker={data.custodians.length > 0 && chart.picker}>
       {data.custodians.length === 0 ? <Empty>No client family has a bank account linked.</Empty> : !chart.own ? (
         // Accounts, not AUM: the files state holdings in each bank's own currencies, which do not add up.
         <KindChart kind={chart.kind!} format={(value) => `${Math.round(value)} accounts`} height={220} label="Accounts linked at each custodian" onPick={pick}
@@ -904,7 +900,7 @@ function RiskReturnCard({ data, chart }: { data: BookOverview; chart: CardChart 
     if (point) panel({ name: point.name, figure: riskReturnFigure(data, at) });
   } : undefined;
   return (
-    <Card title="Return vs Risk — All Clients" lead="YTD return against 3-year annualised volatility · bubble size = AUM"
+    <Card title="Return vs Risk — All Clients"
       picker={data.riskReturn.length > 0 && chart.picker}>
       {data.riskReturn.length === 0 ? (
         <Empty>No client has both a year-to-date return and a volatility on file yet.</Empty>
@@ -939,7 +935,7 @@ function DispersionCard({ data, chart }: { data: BookOverview; chart: CardChart 
     if (row) panel({ name: row.mandate, figure: dispersionFigure(data, index) });
   } : undefined;
   return (
-    <Card title="YTD Dispersion by Mandate" lead="Min–max of client returns within each mandate" picker={rows.length > 0 && chart.picker}>
+    <Card title="YTD Dispersion by Mandate" picker={rows.length > 0 && chart.picker}>
       {rows.length === 0 ? <Empty>No client on a mandate has a year-to-date return yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={260} label="Lowest, median and highest client return in each mandate" onPick={pick}
           data={{ shape: "series", categories: rows.map((one) => one.mandate), series: [
@@ -1082,13 +1078,19 @@ function flowsFigure(data: BookOverview): FigureDetail {
   };
 }
 
+/** Said where some measured clients have no benchmark this year: how many are compared with it, and their own return. */
+function comparedOn(ret: BookOverview["kpis"]["bookReturn"]) {
+  if (ret.comparedYearToDate == null || ret.compared >= ret.measured) return "";
+  return `; ${ret.compared} of them against the benchmark, at ${signedPercent(ret.comparedYearToDate)}`;
+}
+
 function returnFigure(data: BookOverview): FigureDetail {
   const ret = data.kpis.bookReturn;
   const measured = byReturn(data.clients);
   return {
     label: "Key figure",
     value: ret.yearToDate == null ? "—" : signedPercent(ret.yearToDate),
-    note: `Each measured client's year-to-date return, weighted by their AUM, against the blend of their mandates' benchmarks. Measured on ${ret.measured} of ${ret.clients} clients.${fileLine(data, "no return in the bank file.")}`,
+    note: `Each measured client's year-to-date return, weighted by their AUM, against the blend of their mandates' benchmarks. Measured on ${ret.measured} of ${ret.clients} clients${comparedOn(ret)}.${fileLine(data, "no return in the bank file.")}`,
     facts: [
       { label: "Book YTD", value: ret.yearToDate == null ? "—" : signedPercent(ret.yearToDate) },
       { label: "Blended benchmark", value: ret.blendedBenchmark == null ? "—" : signedPercent(ret.blendedBenchmark) },

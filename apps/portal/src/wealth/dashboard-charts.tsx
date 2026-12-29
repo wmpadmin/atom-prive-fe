@@ -108,12 +108,12 @@ export function LineChart({
   const stepOf = (day: string) =>
     long ? String(new Date(day).getFullYear()) : `${new Date(day).getFullYear()}-${new Date(day).getMonth()}`;
   const starts = main.points.filter((one, index, points) => index === 0 || stepOf(points[index - 1]!.on) !== stepOf(one.on));
-  // A label too close to the one before is dropped, so a line opening late in a month does not print that month
-  // on top of the next one. The later label is the one kept: it marks a whole month.
-  const marks = starts.filter((one, index) => {
-    const next = starts[index + 1];
-    return !next || x(next.on) - x(one.on) >= 40;
-  });
+  // Read back from the latest, a label too close to the next one shown is dropped, so a line opening late in a month
+  // does not print that month on top of the next one, and a narrow chart shows every second or third month.
+  const marks = starts.reduceRight<LinePoint[]>((kept, one) => {
+    const next = kept[0];
+    return !next || x(next.on) - x(one.on) >= 40 ? [one, ...kept] : kept;
+  }, []);
 
   /** The point of a line nearest a day, for the tooltip. */
   const near = (points: LinePoint[], at: number) =>

@@ -42,6 +42,8 @@ import { KycPapersPanel } from "./kyc-papers-panel";
 import { DeactivationTab } from "../deactivation/deactivation-tab";
 import { ClientFormsPanel } from "./client-forms-panel";
 import { SecurityTab } from "./security-tab";
+import { trustFileOf } from "./trust-people";
+import { TrustStakeholders } from "./trust-stakeholders";
 import { CallNotes } from "../prospects/call-notes";
 import { ClientOverviewTab, GenerateReport } from "./client-overview";
 import { Popover } from "../book/overview-dialogs";
@@ -180,6 +182,7 @@ export function ClientPage() {
   }
 
   const { client, advisors, portfolioManagers, family, familyInvitations, familyGroup, activity } = detail.data;
+  const trust = trustFileOf(detail.data);
   return (
     <div className="space-y-6">
       <header className="space-y-3">
@@ -304,7 +307,8 @@ export function ClientPage() {
         </section>
       )}
       {tab === "security" && <SecurityTab clientId={client.id} clientName={client.fullName} />}
-      {tab === "family" && (
+      {tab === "family" && trust && <TrustStakeholders trust={trust} />}
+      {tab === "family" && !trust && (
         <FamilyPanel
           client={client}
           family={family}
@@ -316,7 +320,6 @@ export function ClientPage() {
         <AssignedStaffPanel
           id="advisors"
           title="Relationship managers"
-          lead="A client can have several relationship managers. Only they, and staff who see every client, can open this client."
           people={advisors.map(({ advisor, since }) => ({ person: advisor, since }))}
           sinceLabel="Relationship manager since"
           empty="No relationship manager yet."
@@ -332,7 +335,6 @@ export function ClientPage() {
         <AssignedStaffPanel
           id="portfolio-managers"
           title="Portfolio managers"
-          lead="A client can have several portfolio managers."
           people={portfolioManagers.map(({ manager, since }) => ({ person: manager, since }))}
           sinceLabel="Managing since"
           empty="No portfolio manager yet."

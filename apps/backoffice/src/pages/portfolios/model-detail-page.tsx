@@ -124,9 +124,7 @@ export function ModelDetailPage() {
             {/* What the plan asks for, and nothing about who is on it: a client's drift moves with their
                 money, and reading it here made a fixed plan look like it was moving. */}
             <p className="mt-0.5 text-xs text-ink-muted">
-              What this plan asks for. How far any client has wandered from it is on their own portfolio.
-              {assignedPortfolios > 0
-                && ` ${assignedPortfolios} ${assignedPortfolios === 1 ? "portfolio is" : "portfolios are"} on it.`}
+              {assignedPortfolios} {assignedPortfolios === 1 ? "portfolio" : "portfolios"} on it
             </p>
           </div>
           <div className="mt-4 overflow-x-auto">
@@ -191,9 +189,6 @@ export function ModelDetailPage() {
 
           <section className="rounded-2xl border border-line bg-white p-6">
             <h2 className="text-base font-bold">Version history</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              A plan is versioned rather than edited: changing a live plan re-judges every client on it.
-            </p>
             <ol className="mt-4 divide-y divide-line">
               {revisions.map((one) => (
                 <li key={one.revision} className="flex gap-3 py-3 first:pt-0 last:pb-0">

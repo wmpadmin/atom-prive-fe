@@ -23,6 +23,7 @@ import { ChevronLeft } from "lucide-react";
 import { Link } from "react-router";
 import { day } from "./figures";
 import { writeDate } from "../lib/display";
+import { useViewer } from "../lib/trusts";
 
 /**
  * The client's own Security page (S19, S7): their password, their authenticator, everywhere they are signed in,
@@ -34,6 +35,7 @@ export function SecurityPage() {
   const [open, setOpen] = useState<"password" | "phone" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: getMySecurityQueryKey() });
+  const { acts } = useViewer();
   const signOutOne = useSignOutMyDevice<ApiError>({ mutation: { onSuccess: refresh } });
   const signOutOthers = useSignOutMyOtherDevices<ApiError>({
     mutation: { onSuccess: () => { refresh(); setNotice("Every other device is signed out."); } },
@@ -45,14 +47,15 @@ export function SecurityPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/new/settings" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline">
-        <ChevronLeft aria-hidden="true" className="size-4" />
-        Back to Settings
-      </Link>
-      <div>
-        <h1 className="text-[1.625rem] font-bold text-balance text-ink">Security</h1>
-        <p className="mt-1 text-sm text-ink-muted">Your password, your authenticator, and everywhere you're signed in.</p>
-      </div>
+      <header className="space-y-4">
+        <Link to="/new/settings" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline">
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          Back to Settings
+        </Link>
+        <div>
+          <h1 className="text-[1.625rem] font-bold text-balance text-ink">Security</h1>
+        </div>
+      </header>
       {notice && <Alert tone="success">{notice}</Alert>}
       {(signOutOne.error ?? signOutOthers.error) && <Alert tone="danger">{(signOutOne.error ?? signOutOthers.error)?.message}</Alert>}
 
@@ -162,7 +165,7 @@ export function SecurityPage() {
           </Panel>
 
           <Panel>
-            <Row title="Recent security activity" lead="The last sign-ins and changes on your account." />
+            <Row title="Recent security activity" />
             {data.history.length === 0 ? (
               <p className="border-t border-line px-5 py-4 text-sm text-ink-muted">Nothing yet.</p>
             ) : (
@@ -180,7 +183,7 @@ export function SecurityPage() {
             )}
           </Panel>
 
-          <CloseAccount />
+          {acts && <CloseAccount />}
         </>
       )}
 
@@ -205,12 +208,12 @@ function Panel({ children }: { children: ReactNode }) {
   return <section className="overflow-hidden rounded-2xl border border-line bg-white">{children}</section>;
 }
 
-function Row({ title, lead, action }: { title: ReactNode; lead: string; action?: ReactNode }) {
+function Row({ title, lead, action }: { title: ReactNode; lead?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
       <div className="min-w-0">
         <h2 className="text-base font-bold text-ink">{title}</h2>
-        <p className="mt-0.5 text-sm text-ink-muted">{lead}</p>
+        {lead && <p className="mt-0.5 text-sm text-ink-muted">{lead}</p>}
       </div>
       {action}
     </div>

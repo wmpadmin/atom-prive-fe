@@ -20,6 +20,7 @@ import { ArrowLeft, ArrowRight, Check, FileText } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
+import { isTrust } from "../../lib/client-kind";
 import { hasAnyAuthority } from "../../lib/permissions";
 import {
   oneQuestionnaireEach,
@@ -134,7 +135,7 @@ export function ProspectOnboardDetails({ detail, onGate, onLeave, startOnHolder 
   if (!shown || typeof shown !== "object" || !("saved" in shown)) return shown;
   // One form throughout: the first save starts their onboarding details, and the form carries on in them as it was.
   return <OnboardDetailsForm prospectId={row.id} prospectCountry={row.country ?? null} caseId={caseId} onGate={onGate} onLeave={onLeave}
-    startOnHolder={startOnHolder} {...shown} />;
+    startOnHolder={startOnHolder} trust={isTrust(row)} {...shown} />;
 }
 
 /**
@@ -155,16 +156,18 @@ function startingApplication(detail: ProspectDetail, joint: HolderRow[]): Onboar
       ...joint.map((one) => holder({ fullName: one.fullName, relationshipToPrimary: one.relationship, email: one.email,
         phone: one.phone, dateOfBirth: one.dateOfBirth, idNumber: one.passportNumber })),
     ],
-    entity: entity ? ({ legalName: row.fullName } as OnboardingApplication["entity"]) : null,
+    entity: entity ? ({ legalName: row.fullName, ...(isTrust(row) && { company: { form: "Trust" } }) } as OnboardingApplication["entity"]) : null,
   } as OnboardingApplication;
 }
 
-function OnboardDetailsForm({ prospectId, prospectCountry, caseId, saved, mayEdit, withTheAdmin, onGate, onLeave, startOnHolder }: {
+function OnboardDetailsForm({ prospectId, prospectCountry, caseId, saved, mayEdit, withTheAdmin, onGate, onLeave, startOnHolder, trust }: {
   prospectId: string;
   /** The prospect's Country, for the boxes still empty (14 Dec 2026). */
   prospectCountry: string | null;
   /** Opens for writing on this holder's first step (13 Dec 2026). */
   startOnHolder: string | null;
+  /** A trust (27 Dec 2026): the steps are an entity's, named for a trust. */
+  trust: boolean;
   /** Null until the first save starts their onboarding details. */
   caseId: string | null;
   saved: OnboardingApplication;
@@ -214,7 +217,8 @@ function OnboardDetailsForm({ prospectId, prospectCountry, caseId, saved, mayEdi
     added: everyone(application.holders.length),
     addedOwners: everyone(application.beneficialOwners.length),
     finish: [],
-  }).filter((step) => !step.question && ASKED.test(step.id));
+  }).filter((step) => !step.question && ASKED.test(step.id))
+    .map((step) => (trust ? { ...step, label: step.label.replace("Company", "Trust") } : step));
   const [currentId, setCurrentId] = useState(() => {
     const named = startOnHolder?.trim().toLowerCase();
     const at = named ? application.holders.findIndex((one) => one.fullName?.trim().toLowerCase() === named) : -1;
@@ -419,7 +423,7 @@ function OnboardDetailsForm({ prospectId, prospectCountry, caseId, saved, mayEdi
     const owner = /^Beneficial owner (\d+)/.exec(step.group)?.[1];
     const label = client ? `${step.group} · ${application.holders[Number(client) - 1]?.fullName?.trim() ?? ""}`
       : owner ? `${step.group} · ${application.beneficialOwners[Number(owner) - 1]?.fullName?.trim() ?? ""}`
-        : step.group.startsWith("Company") ? `Company · ${application.entity.legalName?.trim() || ""}`
+        : step.group.startsWith("Company") ? `${trust ? "Trust" : "Company"} · ${application.entity.legalName?.trim() || ""}`
           : step.label;
     return label.replace(/ · $/, "");
   };

@@ -1,4 +1,4 @@
-import { ChartLine, ChartNoAxesCombined, ListFilter, Star, Gauge, Gem, Landmark, Layers, LayoutDashboard, List, Network, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
+import { ChartLine, ChartNoAxesCombined, FileText, ListFilter, Star, Gauge, Gem, Landmark, Layers, LayoutDashboard, List, Network, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
 
 /**
  * The screens of a client's workspace, in the order its side menu lists them.
@@ -13,6 +13,7 @@ export type WorkspaceScreen = { id: string; label: string; path: string; icon: L
 
 export const WORKSPACE_SCREENS: WorkspaceScreen[] = [
   { id: "overview", label: "Overview", path: "", icon: LayoutDashboard },
+  { id: "review", label: "Portfolio Review", path: "review", icon: FileText },
   { id: "structure", label: "Entity Structure", path: "structure", icon: Network },
   { id: "ips", label: "IPS Monitoring", path: "ips", icon: ShieldCheck },
   { id: "holdings", label: "Consolidated Holdings", path: "holdings", icon: List },
@@ -31,3 +32,6 @@ export const WORKSPACE_SCREENS: WorkspaceScreen[] = [
 export function workspaceOf(customerId: string, screen = "") {
   return `/client-workspace/${customerId}${screen ? `/${screen}` : ""}`;
 }
+
+/** Goes with every click on the client's menu, for a screen that greets whoever opens it from there. */
+export const FROM_MENU = { fromMenu: true };

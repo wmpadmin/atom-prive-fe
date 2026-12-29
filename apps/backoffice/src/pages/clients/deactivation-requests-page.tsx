@@ -53,10 +53,6 @@ export function DeactivationRequestsPage() {
       <div className="space-y-5">
         <header>
           <h1 className="text-[1.625rem] font-bold">Deactivation requests</h1>
-          <p className="mt-1 max-w-[84ch] text-sm text-ink-muted">
-            Clients the firm has been asked to stop acting for, and where each request has got to. The Admin
-            answers them.
-          </p>
         </header>
         <PipelinePanel />
       </div>
@@ -67,10 +63,6 @@ export function DeactivationRequestsPage() {
     <div className="space-y-5">
       <header>
         <h1 className="text-[1.625rem] font-bold">Deactivation requests</h1>
-        <p className="mt-1 max-w-[84ch] text-sm text-ink-muted">
-          Clients a relationship manager or Operations has asked the firm to stop acting for. Nothing happens
-          to the client until you answer.
-        </p>
       </header>
 
       {queue.isError && <Alert tone="danger">{queue.error.message}</Alert>}

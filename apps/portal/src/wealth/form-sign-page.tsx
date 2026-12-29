@@ -13,13 +13,14 @@ import { partsOf } from "@atomprive/forms/document-parts";
 import { DocumentWording } from "@atomprive/forms/document-wording";
 import { readBack } from "@atomprive/forms/read-back";
 import { SignatureMark } from "@atomprive/forms/signature-mark";
-import { SignaturePad } from "@atomprive/forms/signature-pad";
 import { Alert, Button } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, PenLine, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { when } from "../lib/dates";
+import { useViewer } from "../lib/trusts";
+import { NOT_SIGNED, SignatureChoice, signatureOf } from "./signature-choice";
 
 /**
  * One form the firm sent the client: read through exactly as the firm prepared it, then signed — by typing their
@@ -76,9 +77,7 @@ type PackKind = Parameters<typeof getMyPackFormQueryKey>[0];
 function SignPanel({ formId, kind, title }: { formId?: string; kind?: PackKind; title: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [how, setHow] = useState<"TYPED" | "DRAWN">("TYPED");
-  const [typed, setTyped] = useState("");
-  const [drawn, setDrawn] = useState<string | null>(null);
+  const [made, setMade] = useState(NOT_SIGNED);
   const [agreed, setAgreed] = useState(false);
   const done = (signed: PortalFormDetail) => {
     void queryClient.invalidateQueries({ queryKey: getMyFormsQueryKey() });
@@ -92,7 +91,7 @@ function SignPanel({ formId, kind, title }: { formId?: string; kind?: PackKind; 
   const byId = useSignMyForm<ApiError>({ mutation: { onSuccess: done } });
   const byKind = useSignMyPackForm<ApiError>({ mutation: { onSuccess: done } });
   const sign = formId ? byId : byKind;
-  const signature = how === "TYPED" ? typed.trim() : (drawn ?? "");
+  const signature = signatureOf(made);
 
   return (
     <section aria-labelledby="sign-title" className="rounded-2xl border border-line bg-white p-6 print:hidden">
@@ -101,44 +100,8 @@ function SignPanel({ formId, kind, title }: { formId?: string; kind?: PackKind; 
       </h2>
       <p className="mt-1 text-sm text-ink-muted">Your signature is recorded with your name, the time and where you signed from.</p>
 
-      <div role="radiogroup" aria-label="How to sign" className="mt-4 inline-flex rounded-lg bg-canvas p-0.5">
-        {(
-          [
-            ["TYPED", "Type my name"],
-            ["DRAWN", "Draw my signature"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={how === value}
-            onClick={() => setHow(value)}
-            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${how === value ? "bg-white text-ink shadow-xs" : "text-ink-muted hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 max-w-xl">
-        {how === "TYPED" ? (
-          <>
-            <label htmlFor="typed-signature" className="mb-1.5 block text-2xs font-semibold tracking-wider text-ink-muted uppercase">
-              Your full name
-              <span aria-hidden="true" className="ml-0.5 text-red-600">*</span>
-            </label>
-            <input
-              id="typed-signature"
-              value={typed}
-              maxLength={200}
-              onChange={(event) => setTyped(event.target.value)}
-              className="h-12 w-full rounded-xl border border-line bg-white px-4 font-serif text-xl italic focus-visible:border-primary-600 focus-visible:outline-2 focus-visible:outline-primary-600"
-            />
-          </>
-        ) : (
-          <SignaturePad onChange={setDrawn} disabled={sign.isPending} />
-        )}
+      <div className="mt-4">
+        <SignatureChoice made={made} onChange={setMade} disabled={sign.isPending} />
       </div>
 
       <label className="mt-4 flex max-w-xl items-start gap-3 text-sm text-ink">
@@ -157,7 +120,7 @@ function SignPanel({ formId, kind, title }: { formId?: string; kind?: PackKind; 
         className="mt-5"
         disabled={!signature || !agreed || sign.isPending}
         onClick={() => {
-          const data = { signatureKind: how, signature, agreed };
+          const data = { signatureKind: made.how, signature, agreed };
           if (formId) byId.mutate({ id: formId, data });
           else if (kind) byKind.mutate({ kind, data });
         }}
@@ -174,6 +137,8 @@ export function FormSignPage() {
   const byId = useMyForm<PortalFormDetail, ApiError>(id, { query: { enabled: Boolean(id) } });
   const byKind = useMyPackForm<PortalFormDetail, ApiError>(kind as PackKind, { query: { enabled: Boolean(kind) } });
   const detail = kind ? byKind : byId;
+  // A trust's form is signed by one of its signatories, who is named on it; whoever only looks is not asked to sign.
+  const { trust, acts } = useViewer();
 
   if (detail.isError) {
     return (
@@ -191,35 +156,37 @@ export function FormSignPage() {
 
   return (
     <div className="space-y-5">
-      <BackLink />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[1.625rem] font-bold text-balance text-ink">{form.title}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{form.reference}</p>
+      <header className="space-y-5">
+        <BackLink />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[1.625rem] font-bold text-balance text-ink">{form.title}</h1>
+            <p className="mt-1 text-sm text-ink-muted">{form.reference}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {!done && form.dueOn && (
+              <span className={`flex items-center gap-1.5 text-sm font-semibold ${form.status === "EXPIRED" ? "text-access-none-ink" : "text-orange-600"}`}>
+                <CalendarClock aria-hidden="true" className="size-4" />
+                {form.status === "EXPIRED" ? "Was due" : "Due"} {when(form.dueOn)}
+              </span>
+            )}
+            {done && (
+              <Button variant="secondary" onClick={() => window.print()} className="print:hidden">
+                <Printer aria-hidden="true" />
+                Print or save as PDF
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          {!done && form.dueOn && (
-            <span className={`flex items-center gap-1.5 text-sm font-semibold ${form.status === "EXPIRED" ? "text-access-none-ink" : "text-orange-600"}`}>
-              <CalendarClock aria-hidden="true" className="size-4" />
-              {form.status === "EXPIRED" ? "Was due" : "Due"} {when(form.dueOn)}
-            </span>
-          )}
-          {done && (
-            <Button variant="secondary" onClick={() => window.print()} className="print:hidden">
-              <Printer aria-hidden="true" />
-              Print or save as PDF
-            </Button>
-          )}
-        </div>
-      </div>
+      </header>
 
       {done ? (
         <Alert tone="success">
-          {signature ? `You signed this on ${when(signature.signedAt)}.` : `Your signed copy is on file${form.completedAt ? `, from ${when(form.completedAt)}` : ""}.`} This is the
+          {signature ? `${trust ? signature.signerName : "You"} signed this on ${when(signature.signedAt)}.` : `Your signed copy is on file${form.completedAt ? `, from ${when(form.completedAt)}` : ""}.`} This is the
           record of what was signed.
         </Alert>
       ) : (
-        <Alert tone="info">Read the form through. If anything in it is wrong, contact your relationship manager before you sign.</Alert>
+        acts && <Alert tone="info">Read the form through. If anything in it is wrong, contact your relationship manager before you sign.</Alert>
       )}
 
       <section className="rounded-2xl border border-line bg-white">
@@ -237,14 +204,14 @@ export function FormSignPage() {
 
       {signature && (
         <section className="rounded-2xl border border-line bg-white p-6">
-          <h2 className="mb-3 text-base font-bold text-ink">Your signature</h2>
+          <h2 className="mb-3 text-base font-bold text-ink">{trust ? "Signature" : "Your signature"}</h2>
           <div className="max-w-sm">
             <SignatureMark made={{ kind: signature.signatureKind, signature: signature.signature ?? "", signerName: signature.signerName, at: signature.signedAt }} />
           </div>
         </section>
       )}
 
-      {form.canSign && <SignPanel formId={id || undefined} kind={kind ? (kind as PackKind) : undefined} title={form.title} />}
+      {form.canSign && acts && <SignPanel formId={id || undefined} kind={kind ? (kind as PackKind) : undefined} title={form.title} />}
     </div>
   );
 }

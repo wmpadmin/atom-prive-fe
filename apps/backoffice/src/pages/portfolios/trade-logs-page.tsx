@@ -26,7 +26,6 @@ export function TradeLogsPage() {
       <div className="space-y-5">
         <ListPageHeader
           title="Trade logs"
-          lead="Every bulk rebalance the firm has asked for, and what became of it."
         >
           {/* The list's own buttons, lifted on to this line rather than left in a row of their own. */}
           <QueueActionsBox className="flex flex-wrap items-center gap-2" />

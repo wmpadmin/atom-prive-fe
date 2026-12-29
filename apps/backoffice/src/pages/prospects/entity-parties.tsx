@@ -26,6 +26,7 @@ import { Building2, Landmark, Pencil, Plus, Trash2, User } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { AddPeopleDialog } from "./entity-add-people";
+import { NOT_A_TRUSTS } from "./trust-roles";
 
 /**
  * The people and owners behind an entity prospect (22 Nov 2026): directors, owners, ultimate beneficial owners and
@@ -43,7 +44,7 @@ const ROLES: { id: Role; label: string; has: (one: PartyRow) => boolean }[] = [
   { id: "UBO", label: "UBOs", has: (one) => one.ubo },
 ];
 
-const KIND_LABEL: Record<PartyRow["kind"], string> = { PERSON: "Person", TRUST: "Trust", COMPANY: "Company" };
+const KIND_LABEL: Record<PartyRow["kind"], string> = { PERSON: "Person", TRUST: "Trust", COMPANY: "Company", GROUP: "Group" };
 
 const OVER = 25;
 
@@ -281,9 +282,6 @@ export function EntityParties({ prospectId, caseId, mayChange, startOn = "list",
           })}
         </ul>
       )}
-      {rows.some((one) => one.ownedThrough) && mode === "list" && (
-        <p className="text-2xs text-ink-muted">A share is of whatever is directly above; "of the entity" counts through every trust and company.</p>
-      )}
 
       {editing === "new" && <AddPeopleDialog api={api} view={parties.data} onClose={() => setEditing(null)} />}
       {editing && editing !== "new" && (
@@ -347,6 +345,7 @@ function stagedRow(id: string, body: PartyRequest, settings: PartySettings): Par
     contactMethod: settings.contactMethods.find((one) => one.id === body.contactMethodId)?.name ?? null,
     details: body.details ?? {},
     indian: isIndianNumber(body.phone),
+    trustRoles: [], registrationNumber: null, directorOf: null, customerCode: null,
   };
 }
 
@@ -424,7 +423,6 @@ export function StagedParties({ value, onChange }: { value: StagedParty[]; onCha
           Add stakeholder
         </Button>
       </div>
-      <p className="text-xs text-ink-muted">Directors, owners, UBOs and authorised signatories, and any trust or company an owner holds through. Saved with the prospect; more can be added later.</p>
       {rows.length > 0 && (
         <ul className="divide-y divide-line border-y border-line">
           {rows.map((one) => (
@@ -484,7 +482,7 @@ export async function saveStaged(prospectId: string, staged: StagedParty[]): Pro
       const view = await addProspectParty(prospectId, {
         kind: one.kind, fullName: one.fullName, director: one.director, owner: one.owner, ubo: one.ubo, signatory: one.signatory,
         ownedThrough: one.ownedThrough ? (real.get(one.ownedThrough) ?? null) : null, sharePercent: one.sharePercent,
-        email: one.email, phone: one.phone, contactMethodId: one.contactMethodId, details: one.details,
+        email: one.email, phone: one.phone, contactMethodId: one.contactMethodId, details: one.details, ...NOT_A_TRUSTS,
       });
       const saved = [...view.parties].reverse().find((row) => row.fullName === one.fullName);
       if (saved) real.set(one.id, saved.id);
@@ -616,9 +614,6 @@ function OwnershipGraph({ rows, shown, onOpen }: { rows: PartyRow[]; shown: Set<
           ))}
         </svg>
       </div>
-      <figcaption className="text-2xs text-ink-muted">
-        Each line carries the share of what is directly above; "of entity" counts through every trust and company.
-      </figcaption>
       {others.length > 0 && (
         <p className="text-xs text-ink-soft">
           <span className="font-semibold">Own no share:</span>{" "}
@@ -859,6 +854,7 @@ function PartyDialog({ api, view, editing, onClose }: {
       sharePercent: (owns || person) && share.trim() ? Number(share) : null,
       email: email.trim() || null, phone: phone.trim() || null, contactMethodId: method || null,
       details: Object.fromEntries(fields.map((one) => [one.id, details[one.id] ?? ""]).filter(([, value]) => value.trim() !== "")),
+      ...NOT_A_TRUSTS,
     };
     setSaving(true);
     try {

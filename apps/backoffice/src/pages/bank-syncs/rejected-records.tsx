@@ -33,10 +33,6 @@ export function RejectedRecords() {
     <section className="rounded-2xl border border-line bg-white">
       <div className="border-b border-line px-5 py-4">
         <h2 className="text-sm font-bold">Records that were refused</h2>
-        <p className="mt-0.5 text-sm text-ink-muted">
-          Lines a bank sent that the platform would not store. The run itself worked — these are about what
-          came back, and are usually a mapping to correct rather than a bank to chase.
-        </p>
       </div>
 
       <div className="overflow-x-auto">

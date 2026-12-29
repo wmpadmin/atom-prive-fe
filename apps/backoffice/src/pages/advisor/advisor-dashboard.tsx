@@ -309,7 +309,6 @@ export function AdvisorDashboard() {
           </span>
           <div>
             <h1 className="text-[1.625rem] leading-tight font-bold">Relationship manager dashboard</h1>
-            <p className="text-sm text-ink-muted">Your clients, approvals, KYC and portfolio oversight.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -19,10 +19,6 @@ export function MyDeclarationsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">My declarations</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          The nine declarations everyone at the firm signs. Each is kept for the regulator and asked for again on
-          its own cycle.
-        </p>
       </header>
 
       {mine.isError && <Alert tone="danger">{mine.error.message}</Alert>}

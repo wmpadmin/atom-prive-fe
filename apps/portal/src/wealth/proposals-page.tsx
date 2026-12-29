@@ -4,6 +4,7 @@ import { Inbox } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { day, whole } from "./figures";
 import { writeDate } from "../lib/display";
+import { useViewer } from "../lib/trusts";
 
 /**
  * Proposals: the changes the firm suggests to the client's portfolio, for them to approve or reject (S91). Newest
@@ -24,18 +25,16 @@ export function ProposalsPage() {
   const [params, setParams] = useSearchParams();
   const tab: TabId = TABS.find((one) => one.id === params.get("tab"))?.id ?? "all";
   const proposals = useMyProposals<ClientProposalRow[], ApiError>();
+  const { acts } = useViewer();
   const all = proposals.data ?? [];
   const wanted = TABS.find((one) => one.id === tab)?.status ?? null;
   const shown = wanted === null ? all : all.filter((one) => one.status === wanted);
 
   return (
     <div className="space-y-5">
-      <div>
+      <header>
         <h1 className="text-[1.625rem] font-bold text-balance text-ink">Proposals</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Changes your relationship manager suggests to your portfolio. Nothing moves until you approve.
-        </p>
-      </div>
+      </header>
 
       <section className="rounded-2xl border border-line bg-white">
         <div role="tablist" aria-label="Proposals" className="flex gap-2 overflow-x-auto border-b border-line p-3">
@@ -50,7 +49,7 @@ export function ProposalsPage() {
                 tab === one.id ? "border-brand-900 bg-brand-900 text-on-fill" : "border-line text-ink-soft hover:bg-sidebar"
               }`}
             >
-              {one.label}{" "}
+              {one.id === "waiting" && !acts ? "Waiting" : one.label}{" "}
               <span className="font-bold opacity-75">
                 {one.status === null ? all.length : all.filter((row) => row.status === one.status).length}
               </span>
@@ -132,12 +131,12 @@ export function ProposalsPage() {
                       <Link
                         to={`/new/proposals/${row.id}`}
                         className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold ${
-                          row.status === "PENDING"
+                          row.status === "PENDING" && acts
                             ? "bg-primary-600 text-on-accent shadow-xs hover:bg-primary-700"
                             : "border border-line bg-white text-ink shadow-xs hover:bg-slate-50"
                         }`}
                       >
-                        {row.status === "PENDING" ? "Review" : "Open"}
+                        {row.status === "PENDING" && acts ? "Review" : "Open"}
                       </Link>
                     </td>
                   </tr>
@@ -158,9 +157,10 @@ function shortDay(at: string | null | undefined) {
 
 /** Where a proposal has got to, in a word and a colour, with the day it ended where it has. */
 export function StatusPill({ row }: { row: ClientProposalRow }) {
+  const { acts } = useViewer();
   const [label, tone] =
     row.status === "PENDING"
-      ? ["Waiting for you", "bg-access-view-soft text-access-view-ink"]
+      ? [acts ? "Waiting for you" : "Waiting for a signatory", "bg-access-view-soft text-access-view-ink"]
       : row.status === "APPROVED"
         ? [`Approved ${shortDay(row.decidedAt)}`, "bg-access-full-soft text-access-full-ink"]
         : row.status === "REJECTED"

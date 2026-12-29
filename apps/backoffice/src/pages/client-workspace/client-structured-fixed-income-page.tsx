@@ -49,7 +49,6 @@ export function ClientStructuredFixedIncomePage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Structured Products / Fixed Income
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Fixed Income Structured Products</h1>
-        <p className="mt-1 text-sm text-ink-muted">Credit-linked, range accrual, callable, CMS, inflation-linked and rate-linked notes</p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
           Benchmark: {real ? "No benchmark recorded" : "Bloomberg Global Agg (USD-hedged)"}
         </p>
@@ -60,28 +59,21 @@ export function ClientStructuredFixedIncomePage() {
         notes: <NotesCard data={data} />,
         scenarios: (
           <ScenariosCard data={data} title="Rate & Spread Scenarios" sets={data.scenarios} note={data.scenarioNote}
-            lead={() => `MTM change, ${data.currency} · instantaneous shock`} empty="No scenarios for these notes."
+            empty="No scenarios for these notes."
             onOpen={(set, row, at) => open(`scenario.${set.key}.${row?.noteId ?? "book"}.${at}`, `${row?.label ?? "Book"} · ${set.moves[at]}`,
               scenarioFigure(data.currency, "Rate & spread scenarios", set, row, at))} />
         ),
         calendar: (
-          <CalendarCard data={data} title="Coupon, Call & Fixing Calendar" lead="Next 6 months" empty="Nothing falls due in the next 6 months."
+          <CalendarCard data={data} title="Coupon, Call & Fixing Calendar · next 6 months" empty="Nothing falls due in the next 6 months."
             events={data.calendar} onOpen={(one, at) => open(`event.${one.on}.${at}`, one.title, eventFigure(data, one, "Coupon, call & fixing calendar"))} />
         ),
         issuers: (
-          <IssuersCard data={data} lead="Unsecured issuer obligations" issuers={data.issuers} limit={data.issuerLimit}
+          <IssuersCard data={data} issuers={data.issuers} limit={data.issuerLimit}
             empty="No fixed income structured notes on file for this client." onOpen={(one) => open(`issuer.${one.issuer}`, one.issuer, issuerFigure(data, one))} />
         ),
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.source === "FEED" ? `Nothing on this screen is in the bank file for this client as of ${fullDay(data.asOf)}.`
-            : data.source === "EXCEL" ? `Values in USD as the bank holdings Excels state them unless another currency is picked, as of ${fullDay(data.asOf)}. ${data.note ?? ""}`
-              : `Values in ${data.currency} unless stated; MTM are issuer indicative bids as of ${fullDay(data.asOf)} close. ${data.note ?? ""}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {fullDay(data.asOf)}</footer>
     </div>
   );
 }
@@ -116,7 +108,6 @@ function NotesCard({ data }: { data: ClientStructuredFixedIncome }) {
   const open = (one: SpFiNote) => drill?.({ by: "figure", key: `structured-fixed-income.note.${one.id}`, name: one.label, figure: noteFigure(data, one) });
   return (
     <Card title="Live Fixed Income Structured Notes" flush
-      lead={data.source === "EXCEL" ? `${data.name} · the bank holdings Excels' fixed income structured lines, as sent` : `${data.name} · all entities · indicative issuer bids`}
       action={data.source === "PLATFORM" && data.notes.length > 0 ? <Tabs value={filter} onChange={setFilter} options={FILTERS} label="Note type" /> : undefined}>
       {data.source === "FEED" ? <div className="px-5"><FileBlock /></div> : data.source === "EXCEL" ? (
         <FileLines data={data} lines={data.fileLines} kind="fixed income"

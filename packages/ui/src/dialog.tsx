@@ -17,6 +17,10 @@ interface DialogProps {
   tall?: boolean;
   title: string;
   description?: ReactNode;
+  /** Stands at the right of the title, beside the way out: which step of the dialog this is, say. */
+  aside?: ReactNode;
+  /** A band under the contents that stays put while they scroll, for totals and the buttons that end it. */
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -25,7 +29,7 @@ interface DialogProps {
 const WIDTHS = { md: "max-w-lg", "md-wide": "max-w-2xl", lg: "max-w-3xl", "lg-wide": "max-w-4xl", xl: "max-w-5xl", "2xl": "max-w-7xl" } as const;
 
 /** Modal built on the native dialog element: focus trapping, Escape and the backdrop come for free. */
-export function Dialog({ open, size = "md", tall, title, description, onClose, children }: DialogProps) {
+export function Dialog({ open, size = "md", tall, title, description, aside, footer, onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -56,11 +60,14 @@ export function Dialog({ open, size = "md", tall, title, description, onClose, c
             >
               <X className="size-4" />
             </button>
-            <div className="pr-8">
-              <h2 id={titleId} className="text-lg font-bold">
-                {title}
-              </h2>
-              {description && <div className="mt-1 text-sm text-ink-muted">{description}</div>}
+            <div className={aside ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pr-12" : "pr-8"}>
+              <div>
+                <h2 id={titleId} className="text-lg font-bold">
+                  {title}
+                </h2>
+                {description && <div className="mt-1 text-sm text-ink-muted">{description}</div>}
+              </div>
+              {aside}
             </div>
           </div>
           <div
@@ -68,6 +75,7 @@ export function Dialog({ open, size = "md", tall, title, description, onClose, c
           >
             {children}
           </div>
+          {footer && <div className="shrink-0 border-t border-line bg-canvas/60 px-6 py-4">{footer}</div>}
         </>
       )}
     </dialog>

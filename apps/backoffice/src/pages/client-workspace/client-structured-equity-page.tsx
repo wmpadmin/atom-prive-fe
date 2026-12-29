@@ -56,7 +56,6 @@ export function ClientStructuredEquityPage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Structured Products / Equity
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Equity Structured Products</h1>
-        <p className="mt-1 text-sm text-ink-muted">Autocalls, reverse convertibles, capital-protected and participation notes on equity underlyings</p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
           Benchmark: {real ? "No benchmark recorded" : "MSCI ACWI (USD)"}
         </p>
@@ -74,30 +73,23 @@ export function ClientStructuredEquityPage() {
         barriers: <BarriersCard data={data} />,
         scenarios: (
           <ScenariosCard data={data} title="Equity Scenarios & Sensitivities" sets={data.scenarios} note={data.scenarioNote}
-            lead={(set) => set?.lead ?? "MTM change for a uniform move in all underlyings · vol and rates held constant"} empty="No scenarios for these notes."
+            empty="No scenarios for these notes."
             onOpen={(set, row, at) => open(`scenario.${set.key}.${row?.noteId ?? "book"}.${at}`, `${row?.label ?? "Book"} · ${set.moves[at]}`,
               scenarioFigure(data.currency, "Equity scenarios", set, row, at))} />
         ),
         mix: <MixCard data={data} />,
         calendar: (
-          <CalendarCard data={data} title="Observation Calendar" lead="Next 90 days" empty="Nothing falls due in the next 90 days." events={data.calendar}
+          <CalendarCard data={data} title="Observation Calendar · next 90 days" empty="Nothing falls due in the next 90 days." events={data.calendar}
             onOpen={(one, at) => open(`event.${one.on}.${at}`, one.title, eventFigure(data, one, "Observation calendar"))} />
         ),
         issuers: (
-          <IssuersCard data={data} lead="Structured notes are unsecured issuer obligations · credit risk sits on top of payoff risk"
+          <IssuersCard data={data}
             issuers={data.issuers} limit={data.issuerLimit} empty="No equity structured notes on file for this client."
             onOpen={(one) => open(`issuer.${one.issuer}`, one.issuer, issuerFigure(data, one))} />
         ),
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.source === "FEED" ? `Nothing on this screen is in the bank file for this client as of ${fullDay(data.asOf)}.`
-            : data.source === "EXCEL" ? `Values in USD as the bank holdings Excels state them unless another currency is picked, as of ${fullDay(data.asOf)}. ${data.note ?? ""}`
-              : `Values in ${data.currency} unless stated; MTM are issuer indicative bids as of ${fullDay(data.asOf)} close. ${data.note ?? ""}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {fullDay(data.asOf)}</footer>
     </div>
   );
 }
@@ -137,7 +129,6 @@ function NotesCard({ data }: { data: ClientStructuredEquity }) {
   const open = (one: SpEquityNote) => drill?.({ by: "figure", key: `structured-equity.note.${one.id}`, name: one.label, figure: noteFigure(data, one) });
   return (
     <Card title="Live Equity Structured Notes" flush
-      lead={data.source === "EXCEL" ? `${data.name} · the bank holdings Excels' equity structured lines, as sent` : `${data.name} · all entities · indicative issuer bids`}
       action={data.source === "PLATFORM" && data.notes.length > 0 ? <Tabs value={filter} onChange={setFilter} options={FILTERS} label="Payoff family" /> : undefined}>
       {data.source === "FEED" ? <div className="px-5"><FileBlock /></div> : data.source === "EXCEL" ? (
         <FileLines data={data} lines={data.fileLines} kind="equity"
@@ -221,8 +212,7 @@ function PayoffCard({ data }: { data: ClientStructuredEquity }) {
   const knockIn = payoff?.markers.find((one) => one.kind === "KNOCK_IN");
   const knockOut = payoff?.markers.find((one) => one.kind === "KNOCK_OUT");
   return (
-    <Card title="Payoff at Maturity"
-      lead={payoff ? `${payoff.title} · ${compact(payoff.notional, data.currency)} · excludes coupons already paid` : "What each note repays at maturity"}>
+    <Card title="Payoff at Maturity" lead={payoff ? `${payoff.title} · ${compact(payoff.notional, data.currency)}` : undefined}>
       {data.source !== "PLATFORM" ? <FileBlock /> : !payoff ? <Empty>No equity structured notes on file for this client.</Empty> : (
         <div className="flex flex-1 flex-col gap-3">
           <Tabs value={payoff.noteId} onChange={setPicked} options={data.payoffs.map((one) => [one.noteId, one.tab])} label="Note" scroll />
@@ -282,7 +272,7 @@ function BarriersCard({ data }: { data: ClientStructuredEquity }) {
   };
   const at = (value: number) => `${Math.min(100, Math.max(0, (value / 150) * 100))}%`;
   return (
-    <Card title="Barrier Monitor" lead="Worst performer vs barrier, % of initial level · sorted by distance">
+    <Card title="Barrier Monitor">
       {data.source !== "PLATFORM" ? <FileBlock /> : data.barriers.length === 0 ? <Empty>No note has a barrier.</Empty> : (
         <>
           <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-ink-muted">
@@ -336,12 +326,11 @@ function BarriersCard({ data }: { data: ClientStructuredEquity }) {
 
 function MixCard({ data }: { data: ClientStructuredEquity }) {
   const drill = useDrill();
-  const excel = data.source === "EXCEL";
   const open = (one: SpShare, by: "family" | "region") =>
     drill?.({ by: "figure", key: `structured-equity.mix.${by}.${one.key}`, name: one.label, figure: shareFigure(data, one, by) });
   const largest = Math.max(1, ...data.byRegion.map((one) => one.value));
   return (
-    <Card title="Payoff Mix" lead={excel ? "Market value by the sheets' Product Type and Geography" : "% of notional by structure family"}>
+    <Card title="Payoff Mix">
       {data.source === "FEED" ? <FileBlock /> : data.byFamily.length === 0 ? <Empty>No equity structured notes on file for this client.</Empty> : (
         <div className="space-y-6">
           <Bars rows={data.byFamily.map((one) => ({ key: one.key, label: one.label, width: one.percent, value: `${one.percent.toFixed(1)}%`, onClick: () => open(one, "family") }))}

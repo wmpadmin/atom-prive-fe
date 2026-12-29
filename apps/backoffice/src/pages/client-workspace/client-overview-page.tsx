@@ -118,12 +118,7 @@ export function ClientOverviewPage() {
         alerts: <AlertsAndNotes data={data} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {file ? `Values in ${file.converted.currency}, converted from the bank's own currencies at FX rates${file.converted.ratesOn ? ` of ${formatDate(file.converted.ratesOn)}` : ""}` : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}{file?.converted.ratesOn && ` · FX rates of ${formatDate(file.converted.ratesOn)}`}</footer>
     </div>
   );
 }
@@ -265,15 +260,14 @@ function Headline({ data }: { data: ClientWorkspace }) {
             rows: income.map((one) => [formatDate(one.on), `${one.title}${one.detail ? ` · ${one.detail}` : ""}`, signedCompact(one.amount, one.currency)]) },
         })}
         value={h.incomeNext12Months == null ? null : compact(h.incomeNext12Months, cur)}
-        note="Coupons, dividends, distributions" />
+        note={null} />
     </>
   );
   // As a table: net worth first, then the same figures one to a row.
   if (rows) {
     return (
       <FigureStrip>
-        <FigureRow label="Total net worth" value={file ? compact(file.converted.total, file.converted.currency) : h.netWorth == null ? "—" : compact(h.netWorth, cur)}
-          note={file ? `Bank holdings converted to ${file.converted.currency}${file.converted.ratesOn ? ` at FX rates of ${formatDate(file.converted.ratesOn)}` : ""}` : `Investable ${money(h.investable, cur)} · Owned outright ${money(h.ownedOutright, cur)} · Liabilities ${money(h.liabilities, cur)}`} />
+        <FigureRow label="Total net worth" value={file ? compact(file.converted.total, file.converted.currency) : h.netWorth == null ? "—" : compact(h.netWorth, cur)} />
         {stats}
       </FigureStrip>
     );
@@ -305,21 +299,6 @@ function Headline({ data }: { data: ClientWorkspace }) {
           </>
         )}
       </div>
-      <p className="mt-1 text-xs text-ink-muted">
-        {file ? (
-          <>
-            Investable {money(file.converted.total, file.converted.currency)} · Owned outright <NotInFile /> · Liabilities <NotInFile />
-            {data.entityCount > 0 && <>{" · "}{data.entityCount} {data.entityCount === 1 ? "entity" : "entities"} (entered by staff)</>}
-            {" · "}{h.accounts} accounts · {h.custodians} custodian{h.custodians === 1 ? "" : "s"} · as of {file.asOf ? formatDate(file.asOf) : "—"}
-          </>
-        ) : (
-          <>
-            Investable {money(h.investable, cur)} · Owned outright {money(h.ownedOutright, cur)} · Liabilities {money(h.liabilities, cur)}
-            {" · "}{data.entityCount} {data.entityCount === 1 ? "entity" : "entities"}
-            {" · "}{h.accounts} accounts · {h.custodians} custodian{h.custodians === 1 ? "" : "s"}
-          </>
-        )}
-      </p>
       </div>
       </div>
       <ModelBox customerId={data.customerId} />
@@ -406,7 +385,6 @@ function WorthCard({ data, chart }: { data: ClientWorkspace; chart: CardChart })
   const worth = conv ? conv.history : cut(data.worth);
   const bench = conv ? [] : cut(data.benchmarkEquivalent);
   const total = conv ? [] : cut(data.totalWorth ?? []);
-  const flows = data.externalFlows.filter((one) => one.on >= from).reduce((sum, one) => sum + one.amount, 0);
   const option = useMemo(() => {
     const colours = ink();
     const days = worth.map((one) => one.on);
@@ -472,8 +450,6 @@ function WorthCard({ data, chart }: { data: ClientWorkspace; chart: CardChart })
   } : undefined;
   return (
     <Card title="Net Worth Evaluation" picker={(!data.bankFile || conv) && chart.picker}
-      lead={conv ? `Bank holdings in ${cur} · each day the bank's files state, at today's FX rates` : data.bankFile ? undefined
-        : `Quarter-end values, ${cur} · after net external flows of ${signedCompact(flows, cur)}`}
       action={!data.bankFile && <Toggle label="Period shown" value={range} onChange={setRange} options={RANGES.map((one) => [one.id, one.id])} />}>
       {data.bankFile && !conv ? <FileBlock /> : (
         <>
@@ -485,13 +461,6 @@ function WorthCard({ data, chart }: { data: ClientWorkspace; chart: CardChart })
               onPick={pickPoint} />
           )}
           {conv && <ConvertedNote converted={conv} />}
-          {!conv && <p className="mt-2 text-3xs text-ink-muted italic">
-            {worth.length === 1 && "One reading on file so far: it is marked as a point, and the line starts with the next. "}
-            {total.length > 1
-              ? "Total net worth adds what is owned outright, valued at each month end between its appraisals (demo history), and loans at today's balance. "
-              : "Total net worth is not drawn: what is owned outright and what is owed have no history on file."}
-            {worth.length > 1 && data.benchmarkEquivalent.length < 2 && " No benchmark history is on file for this mandate."}
-          </p>}
         </>
       )}
     </Card>
@@ -546,7 +515,6 @@ function AllocationCard({ data, chart }: { data: ClientWorkspace; chart: CardCha
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-3xs text-ink-muted italic">His file's lines summed in each currency the bank used; not converted, so no shares.</p>
           </>
         )
       ) : !chart.own ? (
@@ -560,8 +528,6 @@ function AllocationCard({ data, chart }: { data: ClientWorkspace; chart: CardCha
           centreLabel={conv ? "Bank holdings" : by === "currency" ? "Holdings" : "Net worth"} />
       )}
       {conv && by !== "entity" && <ConvertedNote converted={conv} />}
-      {!file && by === "entity" && <p className="mt-2 text-3xs text-ink-muted italic">Each top-level entity at look-through value; what no entity holds is a slice of its own.</p>}
-      {!file && by === "currency" && <p className="mt-2 text-3xs text-ink-muted italic">The portfolio's lines by the currency each is exposed to; what is owned outright is not in it.</p>}
     </Card>
   );
 }
@@ -632,15 +598,11 @@ function BandsCard({ data, chart }: { data: ClientWorkspace; chart: CardChart })
   const scale = Math.max(10, ...bands.map((one) => Math.max(one.upper, one.actual))) * 1.1;
   // A share below nothing (a class a loan outweighs) is drawn at the axis, never off the left of it.
   const at = (value: number) => `${Math.max(0, Math.min(100, (value / scale) * 100))}%`;
-  const conv = data.bankFile?.converted ?? null;
   const drill = useDrill();
   // A class opens its breakdown; a bank-file client's classes are EFG's read as the house's, so they are not opened.
   const pick = drill && !data.bankFile ? (one: (typeof bands)[number]) => drill({ by: "class", key: one.assetClass, name: one.name }) : undefined;
   return (
     <Card title="Target vs Actual Allocation" picker={(!data.bankFile || bands.length > 0) && chart.picker}
-      lead={data.bankFile
-        ? (bands.length === 0 ? undefined : `EFG's classes read as the house's · his bank lines in ${conv?.currency ?? "USD"} at FX rates${conv?.ratesOn ? ` of ${formatDate(conv.ratesOn)}` : ""}, as IPS Monitoring reads them`)
-        : `% of investable assets (${money(data.headline.investable, data.currency)}) · owned outright excluded`}
       action={!data.bankFile && (
         <Link to={`/client-workspace/${data.customerId}/holdings`} className="text-xs font-semibold text-primary-700 hover:underline">
           Sub-class detail ({data.subClasses})
@@ -743,7 +705,7 @@ function PerformanceCard({ data, chart }: { data: ClientWorkspace; chart: CardCh
   };
   const canPick = (one: (typeof periods)[number]) => !!drill && one.portfolio != null;
   return (
-    <Card title="Performance" lead="Time-weighted, net of fees" picker={!data.bankFile && chart.picker}
+    <Card title="Performance" picker={!data.bankFile && chart.picker}
       action={<Link to={`/client-workspace/${data.customerId}/performance`} className="text-xs font-semibold text-primary-700 hover:underline">Attribution</Link>}>
       {data.bankFile ? <FileBlock /> : periods.length === 0 ? <Empty>Not enough history to measure yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(2)}%`} height={240}
@@ -808,7 +770,7 @@ function LiquidityCard({ data, chart }: { data: ClientWorkspace; chart: CardChar
   // A rung opens the lines stated in it, read by the rung's name as the holdings book writes it; none stated, by nothing.
   const pick = drill ? (one: WorkspaceSlice) => drill({ by: "liquidity", key: one.key ? one.name : "", name: one.name }) : undefined;
   return (
-    <Card title="Liquidity Profile" lead="Time to convert to cash at fair value" picker={!data.bankFile && chart.picker}>
+    <Card title="Liquidity Profile" picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <FileBlock /> : !liquidity ? <Empty>No holdings written down yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="Holdings by how quickly they turn to cash"
           data={{ shape: "shares", items: liquidity.buckets.map((one) => ({ name: one.name, value: one.amount })) }}
@@ -860,7 +822,7 @@ function TopPositionsCard({ data, chart }: { data: ClientWorkspace; chart: CardC
   const weight = positions.reduce((sum, one) => sum + one.weightPercent, 0);
   const [fileView, setFileView] = useState<FileView>("converted");
   return (
-    <Card title="Top 10 Positions" lead={data.bankFile ? undefined : "Look-through across all entities"} picker={!data.bankFile && chart.picker}
+    <Card title="Top 10 Positions" picker={!data.bankFile && chart.picker}
       action={<div className="flex flex-wrap items-center gap-2">
         {data.bankFile && <FileViewToggle value={fileView} onChange={setFileView} />}
         <Link to={`/client-workspace/${data.customerId}/holdings`} className="text-xs font-semibold text-primary-700 hover:underline">All holdings</Link>
@@ -968,7 +930,7 @@ function CashFlowCard({ data, chart }: { data: ClientWorkspace; chart: CardChart
     };
   }, [data.cashFlowMonths, data.currency]);
   return (
-    <Card title="Projected Cash Flows · 12 Months" lead="Coupons, dividends, distributions, calls, running costs" picker={!data.bankFile && chart.picker}>
+    <Card title="Projected Cash Flows · 12 Months" picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <FileMovements file={data.bankFile} /> : (
       <div className="space-y-3">
         {data.cashFlows.length === 0 ? <Empty>Nothing expected in the next twelve months.</Empty> : (
@@ -1013,7 +975,7 @@ function HoldingEntitiesCard({ data, chart }: { data: ClientWorkspace; chart: Ca
   const largest = Math.max(1, ...data.holdingEntities.map((one) => one.value));
   const drill = useDrill();
   return (
-    <Card title="Holding Entities" lead="Top-level ownership · subsidiaries rolled up" picker={!data.bankFile && chart.picker}
+    <Card title="Holding Entities" picker={!data.bankFile && chart.picker}
       action={<Link to={`/client-workspace/${data.customerId}/structure`} className="text-xs font-semibold text-primary-700 hover:underline">Structure</Link>}>
       {data.bankFile ? <FileBlock /> : data.holdingEntities.length === 0 ? <Empty>No entity is on file for this client yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="What each top-level entity holds"
@@ -1050,7 +1012,7 @@ function LookThroughCard({ data, chart }: { data: ClientWorkspace; chart: CardCh
   const drill = useDrill();
   const pick = drill ? (one: (typeof people)[number]) => drill({ by: "beneficiary", key: one.id, name: one.name }) : undefined;
   return (
-    <Card title="Beneficial Look-through" lead="Economic interest after trust and entity look-through" picker={!data.bankFile && chart.picker}>
+    <Card title="Beneficial Look-through" picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <FileBlock /> : people.length === 0 ? <Empty>No beneficiary is on file for this client yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={240} label="Each beneficiary's economic interest"
           data={{ shape: "shares", items: people.map((one) => ({ name: one.name, value: one.sharePercent })) }}
@@ -1139,7 +1101,7 @@ function FilePositions({ file }: { file: WorkspaceBankFile }) {
         ))}
       </table>
       <p className="mt-2 px-5 text-3xs text-ink-muted italic">
-        {file.banks.join(", ") || "No bank"} · as of {file.asOf ? formatDate(file.asOf) : "—"} · ranked within each currency, not across them: that would need a rate the bank did not send.
+        {file.banks.join(", ") || "No bank"} · as of {file.asOf ? formatDate(file.asOf) : "—"}
       </p>
     </div>
   );
@@ -1195,7 +1157,6 @@ function FileMovements({ file }: { file: WorkspaceBankFile }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      <p className="mb-2 text-xs font-semibold text-ink-soft">As the bank's files state them</p>
       {file.movements.length === 0 ? <FileBlock /> : (
         <ul className="divide-y divide-line text-sm">
           {/* Whole rows, the first dozen and the rest on request, descriptions wrapping rather than cut. */}
@@ -1309,9 +1270,9 @@ function AlertsAndNotes({ data }: { data: ClientWorkspace }) {
 /* Small pieces                                                                                                  */
 
 /** @param picker the chart type switcher, beside the card's own action, for a card that draws a chart */
-function Card({ title, lead, action, picker, children }: { title: string; lead?: string; action?: ReactNode; picker?: ReactNode; children: ReactNode }) {
+function Card({ title, action, picker, children }: { title: string; action?: ReactNode; picker?: ReactNode; children: ReactNode }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5">
@@ -1418,7 +1379,7 @@ function subtitle(data: ClientWorkspace) {
   const entities = data.bankFile ? null
     : data.entityCount === 0 ? "no entities on file"
     : `${data.entityCount} ${data.entityCount === 1 ? "entity" : "entities"}${places ? ` across ${places}` : ""}`;
-  return [kind, entities, "consolidated net worth view"].filter(Boolean).join(" · ");
+  return [kind, entities].filter(Boolean).join(" · ");
 }
 
 /**

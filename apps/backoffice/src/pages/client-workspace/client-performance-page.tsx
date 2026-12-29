@@ -21,7 +21,7 @@ import { FIGURE_KINDS, FigureRow, FigureStrip, useFigureRow } from "../layout/fi
 import { useCardLabel } from "../layout/card-settings";
 import { cardChart, KindChart, type CardChart, type ChartData } from "../layout/chart-kinds";
 import type { Figures } from "../layout/own-cards";
-import { periodName, useDrill } from "./drill-panel";
+import { benchmarkTo, periodName, useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
@@ -50,19 +50,11 @@ export function ClientPerformancePage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Performance &amp; Attribution
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Performance &amp; Attribution</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Time- and money-weighted returns, Brinson attribution and risk-adjusted statistics against the IPS policy benchmark
-          </p>
         </div>
         <div className="flex items-start gap-2"><ReportButton />{!data.bankFile && <CustomizeButton view={view} />}</div>
       </header>
       {data.bankFile ? <FileClient data={data} /> : <Board data={data} view={view} />}
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.fileFees ? `Fees in ${data.fileFees.currency} at FX rates${data.fileFees.ratesOn ? ` of ${formatDate(data.fileFees.ratesOn)}` : ""}; returns not in bank file` : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}{data.fileFees?.ratesOn && ` · FX rates of ${formatDate(data.fileFees.ratesOn)}`}</footer>
     </div>
   );
 }
@@ -79,19 +71,19 @@ function FileClient({ data }: { data: ClientPerformance }) {
       <Card title="Benchmark"><FileBlock /></Card>
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card title="Growth of $100 · Since Inception"><FileBlock /></Card>
-        <Card title="Excess Return Bridge · YTD" lead="Benchmark to portfolio, investable assets"><FileBlock /></Card>
+        <Card title="Excess Return Bridge · YTD"><FileBlock /></Card>
       </div>
       <Card title="Returns by Asset Class"><FileBlock /></Card>
       <Card title="Brinson-Fachler Attribution · YTD"><FileBlock /></Card>
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card title="Calendar-year Returns"><FileBlock /></Card>
-        <Card title="Rolling 12-month Return" lead="Monthly observations"><FileBlock /></Card>
+        <Card title="Rolling 12-month Return"><FileBlock /></Card>
       </div>
       <Card title="Monthly Returns"><FileBlock /></Card>
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Risk-adjusted Statistics"><FileBlock /></Card>
         {data.fileFees && (data.fileFees.rates.length > 0 || data.fileFees.paid.length > 0) ? <FileFeesCard fees={data.fileFees} />
-          : data.fees ? <FileFees fees={data.fees} /> : <Card title="Fee Impact · YTD" lead="Return drag by fee type"><FileBlock /></Card>}
+          : data.fees ? <FileFees fees={data.fees} /> : <Card title="Fee Impact · YTD"><FileBlock /></Card>}
       </div>
     </>
   );
@@ -103,7 +95,7 @@ function FileClient({ data }: { data: ClientPerformance }) {
  */
 function FileFees({ fees }: { fees: NonNullable<ClientPerformance["fees"]> }) {
   return (
-    <Card title="Fee Impact · YTD" lead="Agreed annual rate by fee type" action={<StaffEntered />}>
+    <Card title="Fee Impact · YTD" action={<StaffEntered />}>
       <ul className="divide-y divide-line">
         {fees.byType.map((one) => (
           <li key={one.type} className="flex items-center justify-between gap-3 py-1.5 text-sm">
@@ -255,12 +247,12 @@ function Board({ data, view }: { data: ClientPerformance; view: ViewLayoutState<
       benchmark: <BenchmarkCard data={data} chart={cardChart(view, "benchmark")} />,
       classes: <ClassCard data={data} chart={cardChart(view, "classes")} />,
       bridge: data.attribution ? <BridgeCard data={data} chart={cardChart(view, "bridge")} /> : (
-        <Card title="Excess Return Bridge · YTD" lead="Benchmark to portfolio, investable assets">
+        <Card title="Excess Return Bridge · YTD">
           <NotMeasured reason={data.brinson.reason} />
         </Card>
       ),
       brinson: data.attribution ? <BrinsonCard data={data} chart={cardChart(view, "brinson")} /> : (
-        <Card title="Brinson-Fachler Attribution · YTD" lead="Average weights · effects in basis points · investable assets, owned outright excluded">
+        <Card title="Brinson-Fachler Attribution · YTD">
           <NotMeasured reason={data.brinson.reason} />
         </Card>
       ),
@@ -309,7 +301,7 @@ function Kpis({ data, weighting, basis }: { data: ClientPerformance; weighting: 
         note={k.upCapture == null ? (k.riskWhyNot ?? "—") : `vs policy benchmark, ${window} monthly`} />
       <Kpi label="Value added · ITD" value={k.valueAdded == null ? "—" : signedMoney(k.valueAdded, data.currency)} tone={toneOf(k.valueAdded)}
         onOpen={openKpi("value", "Value added · ITD")}
-        note={k.valueAdded == null ? "No benchmark history on the mandate" : "vs benchmark-equivalent after flows"} />
+        note={k.valueAdded == null ? noEquivalent(data) : `vs benchmark-equivalent after flows${k.valueAddedTo ? `, to ${formatDate(k.valueAddedTo)}` : ""}`} />
     </FigureStrip>
   );
 }
@@ -338,7 +330,7 @@ function BenchmarkCard({ data, chart }: { data: ClientPerformance; chart: CardCh
     };
   }, [b]);
   return (
-    <Card title="Benchmark" lead="The benchmark on the client's mandate, as recorded · view only" picker={(b?.ytdLine.length ?? 0) >= 2 && chart.picker}>
+    <Card title="Benchmark" picker={(b?.ytdLine.length ?? 0) >= 2 && chart.picker}>
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div>
           <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Total family · investable</p>
@@ -427,14 +419,8 @@ function GrowthCard({ data, weighting, setWeighting, basis, setBasis, chart }: {
               ] }}
               onPick={toMonth && ((index) => toMonth(data.growth[index]?.on))} />
           )}
-          {data.growth.length === 1 && <p className="mt-1 text-3xs text-ink-muted italic">One reading on file so far: it is marked as a point, and the line starts with the next.</p>}
           <GrowthLegend data={data} basis={basis} />
         </>
-      )}
-      {weighting === "mwr" && (
-        <p className="mt-2 text-3xs text-ink-muted italic">
-          Growth is drawn time-weighted: a money-weighted return is one rate for the client's own money, shown in the cards, not a path.
-        </p>
       )}
     </Card>
   );
@@ -509,10 +495,8 @@ function BridgeCard({ data, chart }: { data: ClientPerformance; chart: CardChart
     ...(Math.abs(period.residual) >= 0.01 ? [{ name: "Residual", value: period.residual }] : []),
     { name: "Portfolio", value: period.portfolio },
   ];
-  const largest = period.rows.reduce<{ name: string; bp: number } | null>(
-    (best, row) => (best == null || Math.abs(row.totalBp) > Math.abs(best.bp) ? { name: row.name, bp: row.totalBp } : best), null);
   return (
-    <Card title={`Excess Return Bridge · ${period.label}`} lead="Benchmark to portfolio, investable assets · percentage points" picker={chart.picker}>
+    <Card title={`Excess Return Bridge · ${period.label}`} picker={chart.picker}>
       {chart.own ? (
         <div className="relative min-h-[240px] flex-1">
           <div className="absolute inset-0">
@@ -526,11 +510,6 @@ function BridgeCard({ data, chart }: { data: ClientPerformance; chart: CardChart
           data={{ shape: "series", categories: walk.map((one) => one.name), series: [{ name: "Percentage points", values: walk.map((one) => one.value) }] }}
           onPick={drill ? (index) => openEffect(walk[index]?.name ?? "") : undefined} />
       )}
-      <p className="mt-2 text-xs text-ink-muted">
-        {largest && `${largest.name} is the largest single driver (${largest.bp >= 0 ? "+" : ""}${largest.bp} bp). `}
-        The residual, {period.residual >= 0 ? "+" : ""}{period.residual.toFixed(2)} pp, is what month-by-month linking leaves unexplained.
-      </p>
-      <p className="mt-1 text-3xs text-ink-muted italic">{data.attribution?.note}</p>
     </Card>
   );
 }
@@ -545,11 +524,9 @@ function BrinsonCard({ data, chart }: { data: ClientPerformance; chart: CardChar
     allocation: sum.allocation + row.allocationBp, selection: sum.selection + row.selectionBp,
     interaction: sum.interaction + row.interactionBp, total: sum.total + row.totalBp,
   }), { allocation: 0, selection: 0, interaction: 0, total: 0 });
-  const excess = period.portfolio - period.benchmark;
   const openEffect = (key: string, name: string) => (drill ? () => drill({ by: "effect", key, name }) : undefined);
   return (
     <Card title={`Brinson-Fachler Attribution · ${period.label}`}
-      lead="Average weights · effects in basis points · investable assets, owned outright excluded"
       action={periods.length > 1 && <Toggle label="Period" value={period.key} onChange={setKey} options={periods.map((one) => [one.key, one.key])} />}
       picker={chart.picker}>
       {!chart.own ? (
@@ -611,10 +588,6 @@ function BrinsonCard({ data, chart }: { data: ClientPerformance; chart: CardChar
         </table>
       </div>
       )}
-      <p className="mt-2 text-3xs text-ink-muted italic">
-        {data.attribution?.note}. The portfolio is the time-weighted return and the benchmark the page's; of the {excess >= 0 ? "+" : ""}{excess.toFixed(2)} pp
-        between them, {period.residual >= 0 ? "+" : ""}{period.residual.toFixed(2)} pp is the residual month-by-month linking leaves.
-      </p>
     </Card>
   );
 }
@@ -641,8 +614,7 @@ function ClassCard({ data, chart }: { data: ClientPerformance; chart: CardChart 
     if (row && row.key !== "OWNED_OUTRIGHT") drill?.({ by: "class", key: row.key, name: row.name });
   };
   return (
-    <Card title="Returns by Asset Class" lead={`Portfolio return with benchmark beneath · time-weighted, net of fees, ${data.currency}${
-      data.classesTo ? ` · classes to ${formatDate(data.classesTo)}` : ""}`}
+    <Card title="Returns by Asset Class" lead={data.classesTo ? `Classes to ${formatDate(data.classesTo)}` : undefined}
       picker={classes.length > 0 && chart.picker}>
       {data.byClass.length === 0 ? <Empty>Nothing written down to measure yet.</Empty> : chart.kind === "heatmap" ? (
         // Each class a row, each period a column, as the table has them.
@@ -694,9 +666,6 @@ function ClassCard({ data, chart }: { data: ClientPerformance; chart: CardChart 
           </table>
         </div>
       )}
-      <p className="mt-2 text-3xs text-ink-muted italic">
-        {data.classNote ?? "No benchmark is recorded for each asset class, so the line beneath a class is a dash; the total's is the policy benchmark. Class figures count money moved in or out of a class as change."}
-      </p>
     </Card>
   );
 }
@@ -762,7 +731,7 @@ function RollingCard({ data, chart }: { data: ClientPerformance; chart: CardChar
     };
   }, [data.rolling]);
   return (
-    <Card title="Rolling 12-month Return" lead="Monthly observations" picker={data.rolling.length > 0 && chart.picker}>
+    <Card title="Rolling 12-month Return" picker={data.rolling.length > 0 && chart.picker}>
       {data.rolling.length === 0 ? <Empty>Needs twelve monthly returns; {data.months} on file.</Empty> : chart.own ? (
         <Chart option={option} height={220} label="Each month's trailing twelve-month return against the benchmark"
           onPick={toMonth && ((_, index) => toMonth(data.rolling[index]?.on))} />
@@ -788,7 +757,7 @@ function MonthlyCard({ months, asOf, chart }: { months: PerformanceMonth[]; asOf
     return (of.reduce((grown, one) => grown * (1 + one.value / 100), 1) - 1) * 100;
   };
   return (
-    <Card title="Monthly Returns" lead={`Net TWR % · ${new Date(asOf).toLocaleString("en-GB", { month: "short", year: "numeric" })} month-to-date`}
+    <Card title="Monthly Returns" lead={`${new Date(asOf).toLocaleString("en-GB", { month: "short", year: "numeric" })} month-to-date`}
       picker={months.length > 0 && chart.picker}>
       {months.length === 0 ? <Empty>No month measured yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={percent} height={240} label="Each month's net time-weighted return"
@@ -863,8 +832,7 @@ function RiskCard({ data }: { data: ClientPerformance }) {
   const drill = useDrill();
   const risk = data.risk;
   return (
-    <Card title={`Risk-adjusted Statistics · ${risk?.window ?? "3Y"}`}
-      lead={`Monthly returns${data.riskFreePercent != null ? `, risk-free = ${data.riskFreePercent}% (3M T-bill)` : ", no risk-free rate set"}`}>
+    <Card title={`Risk-adjusted Statistics · ${risk?.window ?? "3Y"}`}>
       {!risk || risk.measures.length === 0 ? <Empty>{risk?.whyNot ?? "Nothing to measure yet."}</Empty> : (
         <div className="-mx-5 overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -908,7 +876,7 @@ function FeesCard({ data, chart }: { data: ClientPerformance; chart: CardChart }
   const openFee = (one: PerformanceFee | undefined) => { if (one && f && drill) drill({ by: "figure", key: `fee.${one.type}`, name: one.label, figure: feeFigure(one, f) }); };
   const largest = Math.max(0.01, ...(f?.byType ?? []).map((one) => one.ytdPercent));
   return (
-    <Card title="Fee Impact · YTD" lead="Return drag by fee type" picker={!!f && f.byType.length > 0 && chart.picker}>
+    <Card title="Fee Impact · YTD" picker={!!f && f.byType.length > 0 && chart.picker}>
       {!f ? <Empty>No fees are recorded for this client.</Empty> : (
         <>
           <div className="grid grid-cols-3 gap-2">
@@ -964,7 +932,7 @@ function FileFeesCard({ fees }: { fees: PerformanceFileFees }) {
   const largest = Math.max(0.01, ...fees.rates.map((one) => one.annualAmount));
   const usd = (value: number) => money(value, fees.currency);
   return (
-    <Card title="Fee Impact · YTD" lead={`Agreed rates on his gross assets in ${fees.currency}, and fees the bank's movements show taken`}
+    <Card title="Fee Impact · YTD"
       action={fees.rates.length > 0 && <StaffEntered />}>
       {fees.rates.length === 0 && fees.paid.length === 0 ? <Empty>No fees are recorded for this client.</Empty> : (
         <>
@@ -1025,7 +993,7 @@ function FileFeesCard({ fees }: { fees: PerformanceFileFees }) {
             </div>
           )}
           <p className="mt-3 text-xs text-ink-muted">
-            Gross assets {usd(fees.grossAssets)}: his lines worth something, as a fee is charged on what is held, not on a loan ·
+            Gross assets {usd(fees.grossAssets)} ·
             {` ${fees.currency}`} at FX rates{fees.ratesOn ? ` of ${formatDate(fees.ratesOn)}` : ""}
             {fees.noRate.length > 0 ? ` · ${fees.noRate.join(", ")} left out: no FX rate` : ""}
           </p>
@@ -1114,15 +1082,21 @@ function kpiFigure(data: ClientPerformance, key: KpiKey): FigureDetail {
         chart: rollingChart(data) };
     case "value":
       return { label: "Value added", value: k.valueAdded == null ? "—" : signedMoney(k.valueAdded, data.currency), link,
-        note: k.valueAdded == null ? "No benchmark history on the mandate." : "What the portfolio is worth against the same money, with the same flows, held in the benchmark since inception.",
+        note: k.valueAdded == null ? `${noEquivalent(data)}.` : "What the portfolio is worth against the same money, with the same flows, held in the benchmark since inception.",
         facts: [
           { label: "Return ITD", value: pct(k.itd) },
           ...(k.itdBenchmark != null ? [{ label: "Benchmark ITD", value: pct(k.itdBenchmark) }] : []),
           ...(k.netFlowsYtd != null ? [{ label: "Net flows YTD", value: money(k.netFlowsYtd, data.currency) }] : []),
           ...(k.since ? [{ label: "Since", value: formatDate(k.since) }] : []),
+          ...(k.valueAddedTo ? [{ label: "To", value: formatDate(k.valueAddedTo) }] : []),
         ],
         chart: growthChart(data) };
   }
+}
+
+/** Why there is no value added: a mandate with no benchmark, or one whose benchmark has no figure for these months. */
+function noEquivalent(data: ClientPerformance) {
+  return data.benchmark?.name ? "Benchmark not on file for these months" : "No benchmark history on the mandate";
 }
 
 /** A risk-adjusted statistic: the portfolio's and the benchmark's, and the monthly returns it is measured on. */
@@ -1361,6 +1335,9 @@ function yearsNote(data: ClientPerformance) {
   const first = data.calendarYears[0];
   const parts: string[] = [];
   if (first?.partial && data.kpis?.since) parts.push(`* ${first.year} from inception, ${formatDate(data.kpis.since)}.`);
+  const latest = data.calendarYears.at(-1);
+  const stops = latest && benchmarkTo(data, latest.year);
+  if (stops) parts.push(`Benchmark for ${latest.year} to ${formatDate(stops)}.`);
   const summary = data.yearsSummary;
   if (summary) {
     parts.push(`Outperformed benchmark in ${summary.outperformed} of ${summary.periods} periods; ${summary.negative} negative ${summary.negative === 1 ? "year" : "years"}.`);

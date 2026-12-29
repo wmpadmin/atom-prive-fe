@@ -8,8 +8,10 @@ import {
   getGetClientManagementOverviewQueryKey,
   useAddProspect,
   useCheckProspectDuplicates,
+  useGetPartySettings,
   useListProspectAssignees,
   useUpdateProspect,
+  type PartySettings,
   type ProspectDetail,
   type ProspectRequest,
 } from "@atomprive/api-client/backoffice";
@@ -27,13 +29,18 @@ import { rmsOf, type AssigneeChoice } from "./relationship-managers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { saveStaged, StagedParties, type StagedParty } from "./entity-parties";
+import { TrustPeopleBox } from "./trust-parties";
+import { requestOf as stakeholderOf, rolesIn, stillNeeded, type TrustPerson } from "./trust-roles";
 import { useStaffUser } from "../../auth/session";
 import { CountrySelect } from "../../components/country-select";
 import { mobileNumberMessage } from "../../lib/mobile-numbers";
+import { isTrust } from "../../lib/client-kind";
 
 type Draft = {
   fullName: string;
   clientType: "INDIVIDUAL" | "ENTITY";
+  /** A trust (27 Dec 2026): an entity in every step, and named Trust. */
+  trust: boolean;
   email: string;
   phone: string;
   /** ISO two-letter code, or empty when not said (scope §10). */
@@ -48,11 +55,19 @@ type Draft = {
   passportNumber: string;
 };
 
+/** The kinds of client offered (Trust since 27 Dec 2026). */
+const CLIENT_TYPES = [
+  { label: "Individual", clientType: "INDIVIDUAL", trust: false },
+  { label: "Entity", clientType: "ENTITY", trust: false },
+  { label: "Trust", clientType: "ENTITY", trust: true },
+] as const;
+
 function draftOf(detail: ProspectDetail | null, me: string | null): Draft {
   const prospect = detail?.prospect;
   return {
     fullName: prospect?.fullName ?? "",
     clientType: prospect?.clientType ?? "INDIVIDUAL",
+    trust: isTrust(prospect),
     email: prospect?.email ?? "",
     phone: prospect?.phone ?? "",
     country: prospect?.country ?? "",
@@ -129,9 +144,12 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
 
   // An entity's people, held here until the prospect exists, then saved onto it (22 Nov 2026).
   const [staged, setStaged] = useState<StagedParty[]>([]);
+  // A trust's go with it in the same request (28 Dec 2026): it isn't added without a Settlor and a Trustee.
+  const [trustPeople, setTrustPeople] = useState<TrustPerson[]>([]);
+  const partySettings = useGetPartySettings<PartySettings, ApiError>({ query: { enabled: open && !editing && draft.trust } });
   const [savingPeople, setSavingPeople] = useState(false);
   const saved = async (detail: ProspectDetail) => {
-    if (!editing && draft.clientType === "ENTITY" && staged.length > 0) {
+    if (!editing && draft.clientType === "ENTITY" && !draft.trust && staged.length > 0) {
       setSavingPeople(true);
       const failed = await saveStaged(detail.prospect.id, staged);
       setSavingPeople(false);
@@ -193,6 +211,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       operations: !editing && mayChooseOps && opsShown.length > 0 ? opsShown : null,
       fullName: draft.fullName,
       clientType: draft.clientType,
+      trust: draft.trust,
+      parties: !editing && draft.trust ? trustPeople.map(stakeholderOf) : null,
       email: email || null,
       phone: phone || null,
       country: draft.country || null,
@@ -254,6 +274,11 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       setErrors((was) => ({ ...was, phone: badPhone }));
       return;
     }
+    const needed = !editing && draft.trust ? stillNeeded(trustPeople, rolesIn(partySettings.data)) : [];
+    if (needed.length > 0) {
+      setErrors((was) => ({ ...was, parties: `Add ${needed.map((one) => `a ${one}`).join(" and ")} first.` }));
+      return;
+    }
     if (duplicates.data?.prospectName && !duplicates.data.clientName && askedAboutClash !== "yes") {
       setAskedAboutClash("asking");
       return;
@@ -263,6 +288,7 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
   };
 
   const clash = duplicates.data;
+  const chosen = (type: (typeof CLIENT_TYPES)[number]) => draft.clientType === type.clientType && draft.trust === type.trust;
   return (
     <Dialog
       open={open}
@@ -274,20 +300,20 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
         {/* Chosen when they are added; editing keeps it (23 Nov 2026). */}
         {!editing && (
         <Field id="prospect-type" label="Client type" required>
-          <div id="prospect-type" role="radiogroup" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line">
-            {(["INDIVIDUAL", "ENTITY"] as const).map((type) => (
+          <div id="prospect-type" role="radiogroup" className="grid grid-cols-3 overflow-hidden rounded-lg border border-line">
+            {CLIENT_TYPES.map((type) => (
               <button
-                key={type}
+                key={type.label}
                 type="button"
                 role="radio"
-                aria-checked={draft.clientType === type}
-                onClick={() => set("clientType", type)}
+                aria-checked={chosen(type)}
+                onClick={() => setDraft((was) => ({ ...was, clientType: type.clientType, trust: type.trust }))}
                 className={cn(
                   "h-10 text-sm",
-                  draft.clientType === type ? "bg-primary-50 font-semibold text-primary-700" : "text-ink-soft hover:bg-slate-50",
+                  chosen(type) ? "bg-primary-50 font-semibold text-primary-700" : "text-ink-soft hover:bg-slate-50",
                 )}
               >
-                {type === "INDIVIDUAL" ? "Individual" : "Entity"}
+                {type.label}
               </button>
             ))}
           </div>
@@ -296,7 +322,7 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
 
         {/* Name, email, date of birth, passport number, country, phone (11 Dec 2026); an entity has no birth date or passport. */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="prospect-name" label={draft.clientType === "ENTITY" ? "Entity name" : "Name"} required error={errors.fullName}>
+          <Field id="prospect-name" label={draft.trust ? "Trust name" : draft.clientType === "ENTITY" ? "Entity name" : "Name"} required error={errors.fullName}>
             <TextInput id="prospect-name" value={draft.fullName} onChange={(event) => set("fullName", event.target.value)} />
           </Field>
           <Field id="prospect-email" label="Email" required error={errors.email}>
@@ -416,10 +442,14 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
           {draft.notes.trim() !== "" && <span className="mt-1 block"><SigningAs name={user.fullName} /></span>}
         </Field>
 
-        {!editing && draft.clientType === "ENTITY" && <StagedParties value={staged} onChange={setStaged} />}
-        {editing && draft.clientType === "ENTITY" && (
-          <p className="text-xs text-ink-muted">Directors, owners, UBOs and signatories are kept in the prospect's Stakeholders section.</p>
+        {!editing && draft.clientType === "ENTITY" && !draft.trust && <StagedParties value={staged} onChange={setStaged} />}
+        {!editing && draft.trust && (
+          <TrustPeopleBox value={trustPeople} error={errors.parties} onChange={(next) => {
+            setTrustPeople(next);
+            setErrors(({ parties: _was, ...rest }) => rest);
+          }} />
         )}
+        {editing && draft.trust && errors.parties && <Alert tone="danger">{errors.parties}</Alert>}
 
         {problem && <Alert tone="danger">{problem}</Alert>}
 

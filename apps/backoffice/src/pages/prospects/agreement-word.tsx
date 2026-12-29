@@ -103,7 +103,7 @@ const NONE: ReadonlySet<string> = new Set();
 const held = (value: string | boolean | undefined | null) => (value === undefined || value === null || value === false ? "" : value);
 
 export function AgreementWord({ prospectId, entity, signed, sent = false, holderId = null, holderIndex = 0, holderName = null,
-  mainHolderId = null, beside, onBlank, onFlush, onDownload, onLeave }: {
+  clientName = null, mainHolderId = null, beside, onBlank, onFlush, onDownload, onLeave }: {
   prospectId: string;
   entity: boolean;
   signed: boolean;
@@ -113,6 +113,8 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
   holderIndex?: number;
   /** A joint holder's name, which names their downloaded file; null names it after the prospect. */
   holderName?: string | null;
+  /** A trust's: whose name its agreement is in, its trustee's (29 Dec 2026). */
+  clientName?: string | null;
   /** The main holder's agreement, for a joint holder's boxes not about the person; null for the main holder's own. */
   mainHolderId?: string | null;
   /** Shown after the title: the holders' buttons in a joint account. */
@@ -404,7 +406,7 @@ export function AgreementWord({ prospectId, entity, signed, sent = false, holder
           if (!blank(theirs) && blank(values.current[key])) shared[key] = theirs as string | boolean;
         }
       }
-      const fill = { ...shared, ...fillFromOnboarding(application, { ...values.current, ...shared }, entity, new Date(), holderIndex), ...answered };
+      const fill = { ...shared, ...fillFromOnboarding(application, { ...values.current, ...shared }, entity, new Date(), holderIndex, clientName), ...answered };
       if (Object.keys(fill).length > 0) {
         changeAll(fill);
         void saveKeys(Object.keys(fill));
@@ -728,7 +730,8 @@ export function ProspectSelfCertification({ prospectId, entity, locked, holderKe
   const agreement = useGetProspectAgreement<AgreementState, ApiError>(prospectId);
   const values = useAllAgreementValues(prospectId, entity, agreement.data?.holders,
     !sentCopy && Boolean(caseId) && !agreement.isPending);
-  const fill = useMemo(() => (draft && values.data ? fillFromAgreements(draft, values.data, entity) : null), [draft, values.data, entity]);
+  const trust = Boolean(agreement.data?.inTheNameOf);
+  const fill = useMemo(() => (draft && values.data ? fillFromAgreements(draft, values.data, entity, trust) : null), [draft, values.data, entity, trust]);
   const application = kept ?? fill?.application ?? draft;
   const agreed = useMemo(() => fill?.written ?? new Set<string>(), [fill]);
   const current = useRef<FormApplication | null>(null);

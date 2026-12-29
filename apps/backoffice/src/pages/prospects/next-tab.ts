@@ -2,10 +2,12 @@
  * The prospect tabs Next walks through, in order (11 Dec 2026, the user: "on each tab there should be button on bottom to
  * go to next tab; if I am on details and click on next as a rm I should go and fill the client onboard details"; order
  * "Details first" chosen from the mockup). World-Check and Call notes stay as tabs but are not steps, so Next
- * passes over them. An entity has Stakeholders where an individual has Account holders.
+ * passes over them. An entity has Stakeholders where an individual has Account holders. A trust's ends on Accounts,
+ * then Portal access (29 Dec 2026).
  */
 export const STEP_TABS: readonly string[] = [
-  "details", "onboard-details", "holders", "people", "documents", "wealth", "pricing", "forms", "agreement",
+  "details", "onboard-details", "holders", "people", "documents", "wealth", "pricing", "forms", "agreement", "accounts",
+  "portal-access",
 ];
 
 /** The next step among the tabs this desk sees, to the right of the open one; none on the last. */

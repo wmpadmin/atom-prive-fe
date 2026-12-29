@@ -11,13 +11,15 @@ interface SummaryProps {
   managers: StaffMember[] | undefined;
   /** When given, each section offers Edit, which opens that step. */
   onEdit?: (stepId: string) => void;
+  /** A trust (27 Dec 2026): an entity in every step, and named Trust. */
+  trust?: boolean;
 }
 
 /** Everything entered, section by section, as the last step of the form and for cases already submitted. */
-export function ApplicationSummary({ application, managers, onEdit }: SummaryProps) {
+export function ApplicationSummary({ application, managers, onEdit, trust }: SummaryProps) {
   const { steps } = reviewApplication(application, managers);
   const complete = (id: string) => steps.find((step) => step.id === id)?.complete ?? false;
-  const { sections, certSections, signingSection } = summarySections(application, managers, Boolean(onEdit));
+  const { sections, certSections, signingSection } = summarySections(application, managers, Boolean(onEdit), trust);
 
   const drawSection = (section: { id: string; title: string; rows: Row[] }) => (
         <section key={section.id} className="rounded-xl border border-line">

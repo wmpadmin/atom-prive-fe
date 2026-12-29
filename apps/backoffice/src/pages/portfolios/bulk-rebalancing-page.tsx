@@ -12,9 +12,9 @@ import {
   type PortfolioStanding,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, Button, DateInput, Dialog, RequiredMark, SelectInput, cn } from "@atomprive/ui";
-import { Receipt } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { ChevronRight, Receipt } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useStaffUser } from "../../auth/session";
 import { useBookPanel } from "../../components/book-panel";
 import type { FigureDetail } from "../client-workspace/figure-panel";
@@ -26,11 +26,13 @@ import { useTableView } from "../../lib/table-view";
 import { hasAnyAuthority, WRITES_PROPOSALS } from "../../lib/permissions";
 import { formatDate } from "../../lib/labels";
 import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
-import { ClassStandingTable } from "./class-standing-table";
 import { driftLabel, driftTones, standingLabels, standingTones, underManagementLabel } from "./portfolio-labels";
 import { StaffStack } from "../clients/staff-stack";
+import { ClientScreenHeader } from "./client-screen-header";
 import { OPENS, clientsTable, opens } from "./figure-opens";
 import { ClientStandingMore } from "./portfolio-figures";
+import type { Recommendations } from "./rebalance-lines";
+import { RebalancePanel } from "./rebalance-panel";
 
 /** The columns whose figure opens the client's breakdown. */
 const OPENS_FIGURE = new Set(["aum", "drift", "standing"]);
@@ -180,10 +182,20 @@ function yearsAgo(years: number) {
 /**
  * The columns a reader may move and take off, in the order the firm wrote them.
  *
- * <p>The tick box and the client stay where they are, and so does the way into the trade list at the
+ * <p>The tick box and the client stay where they are, and so does the arrow that opens the row at the
  * end: a row that cannot be identified cannot be ticked for anything, and an action with no heading
  * cannot be dragged or found in a list.
  */
+function standingBadge(client: ClientRebalance) {
+  return client.standing && <Badge tone={standingTones[client.standing]}>{standingLabels[client.standing]}</Badge>;
+}
+
+/** Where the client's own request has got to; nothing where none was asked. */
+function requestBadge(client: ClientRebalance) {
+  if (client.requestStanding === "BEING_PLACED") return <Badge tone="success">Agreed · being placed</Badge>;
+  return client.requestStanding === "WAITING" ? <Badge tone="info">Waiting on their manager</Badge> : null;
+}
+
 /** What share of the table each column is given, kept beside the list it belongs to. */
 const WIDTHS: Record<string, string> = {
   advisors: "w-[18%]",
@@ -243,11 +255,7 @@ const MOVABLE: {
     label: "Standing",
     align: "left",
     pad: "pr-4 pl-6",
-    cell: (client) => (client.standing ? (
-      <Badge tone={standingTones[client.standing]}>{standingLabels[client.standing]}</Badge>
-    ) : (
-      <span className="text-ink-muted">Nothing written down</span>
-    )),
+    cell: (client) => standingBadge(client) ?? <span className="text-ink-muted">Nothing written down</span>,
   },
   {
     id: "request",
@@ -258,21 +266,21 @@ const MOVABLE: {
      * to tick them, and a client whose manager has already agreed still reads as deviating with the same
      * trades beside them — the money does not move until the desk places it.
      */
-    cell: (client) => (client.requestStanding === "BEING_PLACED" ? (
-      <Badge tone="success">Agreed · being placed</Badge>
-    ) : client.requestStanding === "WAITING" ? (
-      <Badge tone="info">Waiting on their manager</Badge>
-    ) : (
-      <span className="text-ink-muted">—</span>
-    )),
+    cell: (client) => requestBadge(client) ?? <span className="text-ink-muted">—</span>,
   },
 ];
 
 export function BulkRebalancingPage() {
-  const [modelId, setModelId] = useState("");
+  // The client whose own screen is open; none on the list.
+  const { customerId = "" } = useParams();
+  const { key } = useLocation();
+  const [picked, setPicked] = useState("");
   const panel = useBookPanel();
   const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [openClient, setOpenClient] = useState<string | null>(null);
+  /** How far down the list was when a client was opened from it, by the visit it belongs to, so Back returns there. */
+  const left = useRef<{ key: string; top: number } | null>(null);
+  // What is recommended for each client, kept while the page is open so going back to the list loses nothing.
+  const [recommended, setRecommended] = useState<Record<string, Recommendations>>({});
   const view = useTableView("bulk-rebalancing", MOVABLE.map((one) => one.id));
   const drag = useColumnDrag(view);
   const byId = new Map(MOVABLE.map((one) => [one.id, one]));
@@ -291,11 +299,18 @@ export function BulkRebalancingPage() {
   // opening on one would be a screen opening on nobody.
   const live = (models.data?.items ?? []).filter((one) => one.status === "LIVE");
   const opensOn = live[0]?.id ?? "";
+  // The model the opened client is on.
+  const opened = useGetClientPortfolio<PortfolioStanding, ApiError>(customerId, {
+    query: { enabled: customerId !== "" },
+  });
+  // A client's own screen is read against the model they are on. Reached by its address, that model is listed on the way back.
+  const openedModel = (customerId !== "" && opened.data?.modelPortfolioId) || "";
+  const modelId = openedModel || picked || (customerId === "" ? opensOn : "");
   useEffect(() => {
-    if (modelId === "" && opensOn !== "") {
-      setModelId(opensOn);
+    if (picked === "" && modelId !== "") {
+      setPicked(modelId);
     }
-  }, [modelId, opensOn]);
+  }, [picked, modelId]);
   const rebalancing = useListRebalancing<BulkRebalancing, ApiError>(modelId, {
     query: { enabled: modelId !== "" },
   });
@@ -320,6 +335,17 @@ export function BulkRebalancingPage() {
   const mayAsk = hasAnyAuthority(user, ...WRITES_PROPOSALS);
 
   const clients = rebalancing.data?.clients ?? [];
+  const client = clients.find((one) => one.customerId === customerId);
+  useEffect(() => {
+    const from = left.current;
+    if (customerId !== "" || from?.key !== key) return;
+    // After the app's own effect, which opens every screen at its top.
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: from.top });
+      left.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [customerId, key]);
   // The model's whole list arrives in one piece, so the page is taken here rather than asked for.
   const paged = usePagedRows(clients);
   // Only a portfolio that has actually wandered is worth putting back, so only those can be chosen. Counted
@@ -338,11 +364,38 @@ export function BulkRebalancingPage() {
     setChosen(next);
   }
 
+  if (customerId !== "") {
+    const failed = opened.error ?? rebalancing.error ?? models.error;
+    return (
+      <div className="space-y-6">
+        <ClientScreenHeader to="/bulk-rebalancing" list="Bulk rebalancing" client={client}
+          badges={client && <>{standingBadge(client)}{requestBadge(client)}</>}>
+          {client && `${client.clientCode} · ${rebalancing.data?.modelName} · ${underManagementLabel(client.underManagement, client.currency)}`}
+        </ClientScreenHeader>
+        {failed && <Alert tone="danger">{failed.message}</Alert>}
+        {client ? (
+          <RebalancePanel
+            key={customerId}
+            client={client}
+            model={{ id: modelId, name: rebalancing.data?.modelName ?? "the model" }}
+            models={models.data?.items ?? []}
+            mayRecommend={mayAsk}
+            kept={recommended[customerId]}
+            onKeep={(next) => setRecommended((all) => ({ ...all, [customerId]: next }))}
+          />
+        ) : !failed && (
+          <p className="text-sm text-ink-muted">
+            {opened.isPending || rebalancing.isLoading ? "Loading…" : "This client is not on a model."}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <ListPageHeader
         title="Bulk rebalancing"
-        lead="Everyone on one model, with what it would take to put each back. Advisory only — the platform never places a trade."
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -356,7 +409,7 @@ export function BulkRebalancingPage() {
             // it moved as you used it.
             className="w-64"
             onChange={(event) => {
-              setModelId(event.target.value);
+              setPicked(event.target.value);
               setChosen(new Set());
               setRaised(null);
             }}
@@ -436,12 +489,7 @@ export function BulkRebalancingPage() {
 
           <section className="rounded-2xl border border-line bg-white">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-              <div>
-                <h2 className="text-sm font-semibold">{rebalancing.data.modelName}</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Worst first. Open a client for their own trade list.
-                </p>
-              </div>
+              <h2 className="text-sm font-semibold">{rebalancing.data.modelName}</h2>
               <div className="flex flex-wrap items-end gap-3">
                 {/* One question a client, to the person who speaks to them. Answered whole: agreed to,
                     every sell the model asks of that client is carried out into cash; turned down, none of
@@ -591,7 +639,7 @@ export function BulkRebalancingPage() {
                       </th>
                     ))}
                     <th scope="col" className="py-3 pr-5 pl-4 text-right">
-                      <span className="sr-only">Trade list</span>
+                      <span className="sr-only">Open</span>
                     </th>
                   </tr>
                 </thead>
@@ -610,11 +658,8 @@ export function BulkRebalancingPage() {
                       columns={shownColumns}
                       chosen={chosen.has(client.customerId)}
                       onFigure={() => panel?.({ name: client.clientName, figure: clientFigure(client, rebalancing.data?.modelName ?? "the model") })}
-                      open={openClient === client.customerId}
                       onToggle={() => toggle(client.customerId)}
-                      onOpen={() =>
-                        setOpenClient(openClient === client.customerId ? null : client.customerId)
-                      }
+                      onLeave={() => { left.current = { key, top: window.scrollY }; }}
                     />
                   ))}
                 </tbody>
@@ -686,105 +731,75 @@ export function BulkRebalancingPage() {
 function Row({
   client,
   chosen,
-  open,
   columns,
   onToggle,
-  onOpen,
+  onLeave,
   onFigure,
 }: {
   client: ClientRebalance;
   /** Opens the client's breakdown in the side panel, from their AUM, drift or standing. */
   onFigure: () => void;
   chosen: boolean;
-  open: boolean;
   /** The columns to draw, in the reader's own order, passed down so head and body cannot disagree. */
   columns: typeof MOVABLE;
   onToggle: () => void;
-  onOpen: () => void;
+  /** Called as the client's own screen opens, so the list can be put back where it was. */
+  onLeave: () => void;
 }) {
-  /*
-   * The client's own standing, read only once their row is open.
-   *
-   * <p>The list this row came from is measured without looking inside any class: working out whether a
-   * line within a class has broken its own band means reading every line of every class of every client
-   * on the plan, and that is a price the list cannot pay to answer a question only an opened row asks.
-   * So the list arrives with that column unanswered, and the table drew a dash on every row — the same
-   * dash it draws for "nothing inside here is out", which is a different thing and the one thing this
-   * column exists to tell apart.
-   *
-   * <p>Asked here instead, of the one client whose row is open, from the screen's own source: this is
-   * the figure the client's portfolio shows, because it is the same read.
-   */
-  const inside = useGetClientPortfolio<PortfolioStanding, ApiError>(client.customerId, {
-    query: { enabled: open },
-  });
-
+  const navigate = useNavigate();
+  const to = `/bulk-rebalancing/${client.customerId}`;
   // A portfolio where its model wants it has nothing to put back, so it cannot be chosen.
   const settled = client.standing === null || client.standing === "WITHIN_BAND";
   // Nor one already asked about. The money has not moved yet, so they still read as deviating with the
   // same trades beside them — and without this the screen offers a press the server then refuses.
   const asked = client.requestStanding !== "NONE";
   return (
-    <>
-      <tr className={cn(chosen && "bg-primary-50/40")}>
-        <td className="py-3 pr-3 pl-5">
-          <input
-            type="checkbox"
-            aria-label={`Put ${client.clientName} back`}
-            checked={chosen && !asked}
-            disabled={settled || asked}
-            onChange={onToggle}
-          />
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Avatar name={client.clientName} photo={client.clientPhoto} />
-            <div className="min-w-0">
-              <span className="block truncate font-medium">{client.clientName}</span>
-              <span className="block font-mono text-xs text-ink-muted">{client.clientCode}</span>
-            </div>
+    <tr onClick={() => { onLeave(); void navigate(to, { state: { fromList: true } }); }} className={cn("cursor-pointer hover:bg-slate-50/60", chosen && "bg-primary-50/40")}>
+      <td className="py-3 pr-3 pl-5" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          aria-label={`Put ${client.clientName} back`}
+          checked={chosen && !asked}
+          disabled={settled || asked}
+          onChange={onToggle}
+        />
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Avatar name={client.clientName} photo={client.clientPhoto} />
+          <div className="min-w-0">
+            <span className="block truncate font-medium">{client.clientName}</span>
+            <span className="block font-mono text-xs text-ink-muted">{client.clientCode}</span>
           </div>
+        </div>
+      </td>
+      {/* The same faces and the same one name the clients list draws, so a reader who has learnt one
+          has learnt the other. */}
+      {/* The cells in the order the headings are in, out of the one list that holds both. */}
+      {columns.map((column) => (
+        <td
+          key={column.id}
+          className={cn(
+            "py-3",
+            column.pad ?? "px-4",
+            column.align === "right" && "text-right whitespace-nowrap",
+            column.id === "request" && "whitespace-nowrap",
+            column.tone?.(client),
+          )}
+        >
+          {OPENS_FIGURE.has(column.id) ? (
+            <span {...opens(onFigure)} className={OPENS}>{column.cell(client)}</span>
+          ) : column.cell(client)}
         </td>
-        {/* The same faces and the same one name the clients list draws, so a reader who has learnt one
-            has learnt the other. */}
-        {/* The cells in the order the headings are in, out of the one list that holds both. */}
-        {columns.map((column) => (
-          <td
-            key={column.id}
-            className={cn(
-              "py-3",
-              column.pad ?? "px-4",
-              column.align === "right" && "text-right whitespace-nowrap",
-              column.id === "request" && "whitespace-nowrap",
-              column.tone?.(client),
-            )}
-          >
-            {OPENS_FIGURE.has(column.id) ? (
-              <span {...opens(onFigure)} className={OPENS}>{column.cell(client)}</span>
-            ) : column.cell(client)}
-          </td>
-        ))}
-        <td className="py-3 pr-5 pl-4 text-right">
-          <Button variant="secondary" size="sm" onClick={onOpen}>
-            {open ? "Hide" : "Trade list"}
-          </Button>
-        </td>
-      </tr>
-      {open && (
-        <tr>
-          <td colSpan={columns.length + 3} className="bg-canvas px-5 py-4">
-            {/* Its own reading where it has arrived, and the list's until it does. The two agree on every
-                figure — they are the same measurement — so the table does not change under the reader as
-                the answer lands; the column that was blank fills in. */}
-            <ClassStandingTable
-              classes={inside.data?.classes ?? client.classes}
-              currency={inside.data?.currency ?? client.currency}
-              underManagement={inside.data?.underManagement ?? client.underManagement}
-            />
-          </td>
-        </tr>
-      )}
-    </>
+      ))}
+      <td className="py-3 pr-5 pl-4 text-right">
+        {/* The row opens the client too, so the link keeps its own press to itself. */}
+        <Link to={to} state={{ fromList: true }} aria-label={`Open ${client.clientName}`} onClick={(event) => { event.stopPropagation(); onLeave(); }}
+          className="inline-grid size-8 place-items-center rounded-lg text-ink-muted hover:bg-slate-100 hover:text-ink">
+          <ChevronRight aria-hidden="true" className="size-5" />
+        </Link>
+      </td>
+    </tr>
   );
 }
 

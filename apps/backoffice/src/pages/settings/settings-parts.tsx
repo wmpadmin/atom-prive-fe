@@ -69,7 +69,7 @@ export function NotYet({ children }: { children?: ReactNode }) {
   return (
     <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
       <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-amber-500" />
-      <span>{children ?? "Not connected yet — the screen is here, what it would act on is not built."}</span>
+      <span>{children ?? "Not connected yet"}</span>
     </p>
   );
 }

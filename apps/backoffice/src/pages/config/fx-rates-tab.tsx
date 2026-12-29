@@ -184,11 +184,6 @@ export function FxRatesTab() {
           <h2 id="fx-title" className="text-base font-bold">
             FX rates
           </h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            The portal reports every portfolio in <strong className="text-ink">{table?.reportingCurrency ?? "USD"}</strong>.
-            These are the daily rates used to convert holdings held in other currencies into{" "}
-            {table?.reportingCurrency ?? "USD"}.
-          </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {table && (
@@ -325,11 +320,6 @@ export function FxRatesTab() {
             noun={["currency", "currencies"]}
           />
         </div>
-      )}
-      {table && (
-        <p className="mt-2 text-xs text-ink-muted">
-          Reporting currency {table.reportingCurrency} · each rate change is kept, with who made it and when.
-        </p>
       )}
 
       <div className="mt-4 border-t border-line pt-4">

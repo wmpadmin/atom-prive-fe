@@ -160,8 +160,7 @@ export function HowOftenAsked({ view }: { view: ChecklistView }) {
         })}
         {shown.length === 0 && <li className="border-t border-line px-5 py-6 text-sm text-ink-muted">No paper matches.</li>}
       </ul>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-line px-5 py-3 text-xs text-ink-muted">
-        <span>Saved as soon as it is chosen, and kept in the audit log. A change counts from each client's last approved copy.</span>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 text-xs text-ink-muted">
         <span>Showing {shown.length} of {live.length}</span>
       </div>
     </section>

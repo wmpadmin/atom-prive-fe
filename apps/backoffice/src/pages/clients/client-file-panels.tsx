@@ -127,9 +127,6 @@ export function AgainstTheModelPanel({ clientId }: { clientId: string }) {
   return (
     <section className="rounded-2xl border border-line bg-white px-6 py-5">
       <h2 className="text-base font-bold">Portfolio</h2>
-      <p className="mt-0.5 text-xs text-ink-muted">
-        Each asset class set against the plan this client is measured on.
-      </p>
       <div className="mt-3">
         {standing.isPending && <p className="text-sm text-ink-muted">Reading the portfolio…</p>}
         {standing.isError && <Alert tone="danger">{standing.error.message}</Alert>}
@@ -1243,9 +1240,6 @@ export function ActivityPanel({ activity, only, onViewMore }: {
         <h2 id="activity-title" className="text-base font-bold">
           Activity
         </h2>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          From the audit trail, which cannot be changed. The Audit log screen has the full history.
-        </p>
       </div>
       <ol className="divide-y divide-line">
         {(only == null ? activity : activity.slice(0, only)).map((event, index) => (

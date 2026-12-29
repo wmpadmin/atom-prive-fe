@@ -1580,15 +1580,32 @@ export interface Happening {
   title: string;
   detail: string;
   at: string;
+  /** @nullable */
+  day: string | null;
+}
+
+export interface CategoryReturn {
+  key: string;
+  name: string;
+  percent: number;
+}
+
+export interface YearByCategory {
+  /** @nullable */
+  to: string | null;
+  lines: CategoryReturn[];
 }
 
 export interface PortalDashboard {
   currency: string;
   netWorth: number;
+  assets: number;
+  liabilities: number;
   /** @nullable */
   returnYearToDate: number | null;
   allocation: ValueSlice[];
   valueThisYear: LinePoint[];
+  byCategory: YearByCategory;
   kycStatus: string;
   activity: Happening[];
 }

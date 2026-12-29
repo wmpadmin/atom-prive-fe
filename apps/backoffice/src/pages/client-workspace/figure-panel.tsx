@@ -14,7 +14,7 @@ export type FigureDetail = {
   label: string;
   /** The figure as the screen shows it. */
   value?: string;
-  /** How the figure is worked out, or what it is read from. */
+  /** Why there is nothing more to show; said only where the panel has no figures, chart or lines of its own. */
   note?: string;
   /** A few figures beside it: its limit, its benchmark, its period. */
   facts?: { label: string; value: string }[];
@@ -61,12 +61,14 @@ export function FigureBody({ customerId, figure, wide }: { customerId?: string; 
   const deeper = figure.link
     ? figure.link.to.startsWith("/") ? figure.link.to : `/client-workspace/${customerId ?? ""}/${figure.link.to}`
     : null;
+  const bare = !figure.facts?.length && !figure.chart && !figure.table?.rows.length && !figure.more;
+  const note = bare ? figure.note : undefined;
   return (
     <div className="space-y-6">
-      {(figure.value || figure.note) && (
+      {(figure.value || note) && (
         <div>
           {figure.value && <p className="text-3xl font-bold tabular-nums">{figure.value}</p>}
-          {figure.note && <p className="mt-1 text-sm text-ink-muted">{figure.note}</p>}
+          {note && <p className="mt-1 text-sm text-ink-muted">{note}</p>}
         </div>
       )}
 

@@ -52,9 +52,6 @@ export function RolesPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold">Permission matrix</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Defines what each role may access — customer fields, exports, proposal sends. Changes apply on next request.
-          </p>
         </div>
         <ListReportButton list="Permission matrix" load={() => exportPermissionMatrix()} />
       </header>
@@ -64,11 +61,6 @@ export function RolesPage() {
         <h2 id="role-capabilities-title" className="text-base font-bold">
           Role capabilities
         </h2>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          {view === "screens"
-            ? "Pick a role, then set which screens it can open, by their names on the menu. The colour of each control shows the access level at a glance."
-            : "Pick a role, then set what it can do inside its screens. The colour of each control shows the access level at a glance."}
-        </p>
 
         <div role="tablist" aria-label="What is set" className="mt-4 flex gap-1 border-b border-line">
           {([["screens", "Screens"], ["actions", "Actions"]] as const).map(([id, label]) => (

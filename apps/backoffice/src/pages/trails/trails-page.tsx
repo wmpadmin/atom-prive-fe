@@ -31,9 +31,6 @@ export function TrailsPage() {
     <div className="space-y-5">
       <header>
         <h1 className="text-[1.625rem] font-bold">Trails</h1>
-        <p className="mt-1 max-w-[84ch] text-sm text-ink-muted">
-          Everything the firm has written down, by the kind of work. Open a client to read their history.
-        </p>
       </header>
 
       <TrailTabs current={trail.id} href={(id) => `/trails?trail=${id}`} />

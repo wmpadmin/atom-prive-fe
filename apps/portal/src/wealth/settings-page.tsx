@@ -43,6 +43,7 @@ import {
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { initialsOf } from "../lib/money";
+import { useViewer } from "../lib/trusts";
 import { day } from "./figures";
 
 /**
@@ -55,19 +56,20 @@ import { day } from "./figures";
  * to change here is their photograph, what they are told about and how figures and dates are shown to them.
  */
 export function SettingsPage() {
+  // On a trust (29 Dec 2026): no family and nothing to be told of one, and a beneficiary has their own choices alone.
+  const { trust, consentOnly } = useViewer();
   return (
     <div className="space-y-5">
-      <div>
+      <header>
         <h1 className="text-[1.625rem] font-bold text-balance text-ink">Settings</h1>
-        <p className="mt-1 text-sm text-ink-muted">Your details, your preferences and what we tell you about.</p>
-      </div>
+      </header>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Profile />
-        <Notifications />
-        <Particulars />
+        {!consentOnly && <Profile />}
+        {!trust && <Notifications />}
+        {!consentOnly && <Particulars />}
         <Preferences />
         <Security />
-        <Family />
+        {!trust && <Family />}
       </div>
     </div>
   );
@@ -76,7 +78,7 @@ export function SettingsPage() {
 function Panel({ icon: Icon, title, lead, action, children, className = "" }: {
   icon: LucideIcon;
   title: string;
-  lead: string;
+  lead?: string;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -89,7 +91,7 @@ function Panel({ icon: Icon, title, lead, action, children, className = "" }: {
         </span>
         <div className="min-w-48 flex-1">
           <h2 className="text-base font-bold text-ink">{title}</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">{lead}</p>
+          {lead && <p className="mt-0.5 text-xs text-ink-muted">{lead}</p>}
         </div>
         {action}
       </div>
@@ -145,14 +147,14 @@ function Profile() {
   const remove = useRemoveMyPhoto<ApiError>(done);
   const busy = upload.isPending || remove.isPending;
   const data = me.data;
-  const kind = particulars.data?.kind === "ENTITY" ? "Entity" : "Individual";
+  const { acts } = useViewer();
+  const kind = particulars.data?.kind === "TRUST" ? "Trust" : particulars.data?.kind === "ENTITY" ? "Entity" : "Individual";
 
   return (
     <Panel
       icon={UserRound}
       title="Profile information"
-      lead="Held by the firm. Your relationship manager changes it for you."
-      action={askToChange}
+      action={acts && askToChange}
       className="bg-linear-to-br from-primary-50/60 to-white"
     >
       {me.isError && <Alert tone="danger">{me.error.message}</Alert>}
@@ -169,15 +171,17 @@ function Profile() {
                   {initialsOf(data.fullName)}
                 </span>
               )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => file.current?.click()}
-                aria-label={data.photo ? "Choose a new photo" : "Upload a photo"}
-                className="absolute right-0 bottom-1 flex size-8 items-center justify-center rounded-full bg-white text-ink-soft shadow-md hover:text-ink disabled:opacity-60"
-              >
-                <Camera aria-hidden="true" className="size-4" />
-              </button>
+              {acts && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => file.current?.click()}
+                  aria-label={data.photo ? "Choose a new photo" : "Upload a photo"}
+                  className="absolute right-0 bottom-1 flex size-8 items-center justify-center rounded-full bg-white text-ink-soft shadow-md hover:text-ink disabled:opacity-60"
+                >
+                  <Camera aria-hidden="true" className="size-4" />
+                </button>
+              )}
               {/* The browser's own file control cannot be styled; the camera stands in for it. */}
               <input
                 ref={file}
@@ -202,14 +206,16 @@ function Profile() {
               </p>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            <span>{upload.isPending ? "Uploading…" : remove.isPending ? "Removing…" : "Your photo: JPEG, PNG or WebP, up to 5 MB."}</span>
-            {data.photo && !busy && (
-              <button type="button" onClick={() => remove.mutate()} className="font-semibold text-red-700 hover:underline">
-                Remove photo
-              </button>
-            )}
-          </div>
+          {acts && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+              <span>{upload.isPending ? "Uploading…" : remove.isPending ? "Removing…" : "Your photo: JPEG, PNG or WebP, up to 5 MB."}</span>
+              {data.photo && !busy && (
+                <button type="button" onClick={() => remove.mutate()} className="font-semibold text-red-700 hover:underline">
+                  Remove photo
+                </button>
+              )}
+            </div>
+          )}
           {problem && <p role="alert" className="mt-2 text-xs text-red-700">{problem}</p>}
         </>
       )}
@@ -240,7 +246,7 @@ function Notifications() {
   const shown = held.data;
 
   return (
-    <Panel icon={Bell} title="Notifications" lead="Choose what we tell you about. Nothing is sent out of the platform yet; your choices are kept for when it is.">
+    <Panel icon={Bell} title="Notifications" lead="Nothing is sent out of the platform yet">
       {held.isError && <Alert tone="danger">{held.error.message}</Alert>}
       {choose.isError && <Alert tone="danger">{choose.error.message}</Alert>}
       {!shown ? (
@@ -279,7 +285,8 @@ function Particulars() {
   const me = useMe<Me, ApiError>();
   const particulars = useParticulars<MyParticulars, ApiError>();
   const data = particulars.data;
-  const entity = data?.kind === "ENTITY";
+  // A trust (27 Dec 2026) is on file as an entity is.
+  const entity = data?.kind === "ENTITY" || data?.kind === "TRUST";
   const rows: [string, string | null][] = !data
     ? []
     : entity
@@ -302,7 +309,6 @@ function Particulars() {
     <Panel
       icon={IdCard}
       title={entity ? "Organisation details" : "Personal details"}
-      lead="From your client file. To change any of it, ask your relationship manager."
     >
       {particulars.isError && <Alert tone="danger">{particulars.error.message}</Alert>}
       {!data ? (
@@ -385,7 +391,7 @@ function Preferences() {
   const box = "w-full sm:w-60";
 
   return (
-    <Panel icon={SlidersHorizontal} title="Preferences" lead="How figures and dates are shown to you. Your statements and the firm's records do not change.">
+    <Panel icon={SlidersHorizontal} title="Preferences">
       {held.isError && <Alert tone="danger">{held.error.message}</Alert>}
       {choose.isError && <Alert tone="danger">{choose.error.message}</Alert>}
       {!data ? (
@@ -462,7 +468,7 @@ function Security() {
   const go = "shrink-0 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-canvas";
 
   return (
-    <Panel icon={Lock} title="Security" lead="Keep your account secure.">
+    <Panel icon={Lock} title="Security">
       {security.isError && <Alert tone="danger">{security.error.message}</Alert>}
       {!data ? (
         <Loading />
@@ -504,7 +510,6 @@ function Family() {
     <Panel
       icon={Users}
       title="Family members"
-      lead="Your family group, and who can see what."
       action={
         <Link
           to="/new/family-access"

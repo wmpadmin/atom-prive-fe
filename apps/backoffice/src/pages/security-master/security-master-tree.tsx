@@ -1,41 +1,12 @@
 import { ApiError } from "@atomprive/api-client";
-import {
-  getSecurityMasterRows,
-  type SecurityMasterColumn,
-  type SecurityMasterRow,
-} from "@atomprive/api-client/backoffice";
+import type { SecurityMasterColumn, SecurityMasterRow } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn } from "@atomprive/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "../../lib/labels";
-import { ASSET_CLASSES, applies, cellText, COUNTRY_COLUMNS, countryGroup, countryName, isNumeric } from "./security-master-format";
-
-/**
- * The one level under each asset class (2 Dec 2026, the user: "sirf 3 hoga, asset, uske ander Country of Domicile, fr
- * uske sare securities"): Country of Domicile, where the client's export writes its own grouping ("US Equities - S&P
- * 500", "China"), then the securities themselves. No level the file does not give.
- */
-const LEVELS: Record<string, string[]> = {
-  EQUITY: ["country_domicile"],
-  FIXED_INCOME: ["country_domicile"],
-  EQUITY_ETF: ["country_domicile"],
-  FIXED_INCOME_ETF: ["country_domicile"],
-  EQUITY_FUND: ["country_domicile"],
-  FIXED_INCOME_FUND: ["country_domicile"],
-};
-
-/** The columns each security shows in the tree, after its name. */
-const SHOWN = ["isin", "ticker", "currency", "country_risk", "px_last", "mkt_cap", "volume", "chg_1d", "chg_ytd"];
-
-/**
- * What a group's row says under a column (1 Dec 2026, the user's "Sums and averages"): market cap and volume added up,
- * the price changes averaged, currency and country the one value its securities share or how many there are. The rest
- * cannot be totalled: one security's ISIN or price says nothing about a group.
- */
-const ADDED = new Set(["mkt_cap", "volume"]);
-const AVERAGED = new Set(["chg_1d", "chg_ytd"]);
-const SHARED: Record<string, [string, string]> = { currency: ["currency", "currencies"], country_risk: ["country", "countries"] };
+import type { MasterKind } from "./master-kinds";
+import { applies, cellText, COUNTRY_COLUMNS, countryGroup, countryName, isNumeric } from "./security-master-format";
 
 const NOT_STATED = "Not stated in the file";
 
@@ -45,37 +16,36 @@ const PAGE = 200;
 type Group = { key: string; name: string; level: number; rows: SecurityMasterRow[]; children: Group[] };
 
 /**
- * One upload's securities as a tree, the way Bank holdings groups a bank's file: asset class, then its sub-asset, then
- * the one under that, each group counting its securities. Every page of the day is read, so the tree is the whole
- * file.
+ * One upload's rows as a tree, the way Bank holdings groups a bank's file: the class, then the one level its kind groups
+ * by, each group counting its rows. Every page of the day is read, so the tree is the whole file.
  */
-export function SecurityTree({ uploadId, columns }: { uploadId: string; columns: SecurityMasterColumn[] }) {
+export function SecurityTree({ kind, uploadId, columns }: { kind: MasterKind; uploadId: string; columns: SecurityMasterColumn[] }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const all = useQuery<SecurityMasterRow[], ApiError>({
-    queryKey: ["security-master", uploadId, "every-row"],
+    queryKey: [kind.path, uploadId, "every-row"],
     queryFn: async () => {
-      const first = await getSecurityMasterRows(uploadId, { page: 0, size: PAGE });
+      const first = await kind.rows(uploadId, { page: 0, size: PAGE });
       const rows = [...first.rows];
       for (let page = 1; page * PAGE < first.total; page++) {
-        rows.push(...(await getSecurityMasterRows(uploadId, { page, size: PAGE })).rows);
+        rows.push(...(await kind.rows(uploadId, { page, size: PAGE })).rows);
       }
       return rows;
     },
     staleTime: 60_000,
   });
   const byKey = useMemo(() => new Map(columns.map((one) => [one.key, one])), [columns]);
-  const shown = SHOWN.map((key) => byKey.get(key)).filter((one): one is SecurityMasterColumn => one !== undefined);
+  const shown = kind.tree.shown.map((key) => byKey.get(key)).filter((one): one is SecurityMasterColumn => one !== undefined);
   const needle = query.trim().toLowerCase();
   const rows = useMemo(() => (all.data ?? []).filter((row) => needle === ""
-    || ["isin", "security_name", "ticker", "bbg_security", "issuer"].some((key) => (row.cells[key] ?? "").toLowerCase().includes(needle))),
-  [all.data, needle]);
+    || kind.search.keys.some((key) => (row.cells[key] ?? "").toLowerCase().includes(needle))),
+  [all.data, needle, kind]);
 
-  const tree = useMemo<Group[]>(() => ASSET_CLASSES.map((cls) => {
-    const own = rows.filter((row) => row.cells.asset_class === cls.id);
+  const tree = useMemo<Group[]>(() => kind.classes.map((cls) => {
+    const own = rows.filter((row) => row.cells[kind.classKey] === cls.id);
     // Every level the file has a column for, whatever the template says it applies to: the export fills Country of
     // Domicile for bonds and funds too. A level no security of the class states is skipped further down.
-    const levels = (LEVELS[cls.id] ?? []).filter((key) => byKey.has(key));
+    const levels = [kind.tree.level].filter((key) => byKey.has(key));
     function group(some: SecurityMasterRow[], level: number, parent: string): Group[] {
       if (level >= levels.length) return [];
       const key = levels[level]!;
@@ -98,7 +68,7 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
         .sort((a, b) => (a.name === NOT_STATED ? 1 : b.name === NOT_STATED ? -1 : b.rows.length - a.rows.length || a.name.localeCompare(b.name)));
     }
     return { key: cls.id, name: cls.label, level: 0, rows: own, children: group(own, 0, cls.id) };
-  }).filter((one) => one.rows.length > 0), [rows, byKey]);
+  }).filter((one) => one.rows.length > 0), [rows, byKey, kind]);
 
   const everyKey = useMemo(() => {
     const keys: string[] = [];
@@ -119,7 +89,7 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
   const summary = (column: SecurityMasterColumn, some: SecurityMasterRow[]) => {
     const values = some.map((row) => (row.cells[column.key] ?? "").trim()).filter((value) => value !== "");
     if (values.length === 0) return "";
-    const shared = SHARED[column.key];
+    const shared = kind.tree.shared[column.key];
     if (shared) {
       const named = COUNTRY_COLUMNS.has(column.key) ? values.map(countryName) : values;
       const distinct = new Set(named);
@@ -132,14 +102,14 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
     const numbers = values.map(Number).filter((value) => Number.isFinite(value));
     if (numbers.length === 0) return "";
     const total = numbers.reduce((sum, value) => sum + value, 0);
-    if (ADDED.has(column.key)) return cellText(column, String(Math.round(total * 100) / 100), (iso) => formatDate(iso)) ?? "";
-    if (AVERAGED.has(column.key)) return cellText(column, (total / numbers.length).toFixed(2), (iso) => formatDate(iso)) ?? "";
+    if (kind.tree.added.has(column.key)) return cellText(column, String(Math.round(total * 100) / 100), (iso) => formatDate(iso)) ?? "";
+    if (kind.tree.averaged.has(column.key)) return cellText(column, (total / numbers.length).toFixed(2), (iso) => formatDate(iso)) ?? "";
     return "";
   };
   const right = (column: SecurityMasterColumn) => isNumeric(column.type);
 
   const text = (column: SecurityMasterColumn, row: SecurityMasterRow) =>
-    cellText(column, row.cells[column.key], (iso) => formatDate(iso)) ?? (applies(column, row.cells.asset_class ?? "") ? "—" : "");
+    cellText(column, row.cells[column.key], (iso) => formatDate(iso)) ?? (applies(column, row.cells[kind.classKey] ?? "") ? "—" : "");
 
   function groupRows(groups: Group[]): ReactNode[] {
     return groups.flatMap((group) => {
@@ -166,7 +136,7 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
       return [head, ...group.rows.map((row) => (
         <tr key={`${group.key}#${row.rowNo}`}>
           <th scope="row" className="py-2 pr-3 text-left font-normal" style={{ paddingLeft: `${1.25 + (group.level + 1) * 1.5 + 1.375}rem` }}>
-            {row.cells.security_name || "—"}
+            {row.cells[kind.nameKey] || "—"}
           </th>
           {shown.map((column) => (
             <td key={column.key} className={cn("px-3 py-2 whitespace-nowrap", right(column) ? "text-right tabular-nums" : "text-left")}>
@@ -182,9 +152,9 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">
         <label className="relative min-w-64">
-          <span className="sr-only">Search ISIN, name, ticker or issuer</span>
+          <span className="sr-only">{kind.search.label}</span>
           <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
-          <input type="search" value={query} placeholder="Search ISIN, name, ticker, issuer…"
+          <input type="search" value={query} placeholder={kind.search.placeholder}
             onChange={(event) => setQuery(event.target.value)}
             className="h-10 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-sm placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-primary-200 focus-visible:outline-none" />
         </label>
@@ -197,19 +167,19 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-line bg-canvas text-left text-2xs font-semibold tracking-wider whitespace-nowrap text-ink-muted uppercase">
-                <th scope="col" className="min-w-72 py-3 pr-3 pl-5">Security</th>
+                <th scope="col" className="min-w-72 py-3 pr-3 pl-5">{kind.nameHeading}</th>
                 {shown.map((column) => (
-                  <th key={column.key} scope="col" className={cn("px-3 py-3", right(column) ? "text-right" : "text-left")}>{column.label}</th>
+                  <th key={column.key} scope="col" className={cn("px-3 py-3", right(column) ? "text-right" : "text-left")}>{kind.tree.headings[column.key] ?? column.label}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {all.isPending && (
-                <tr><td colSpan={shown.length + 1} className="px-5 py-10 text-center text-ink-muted">Reading the day's securities…</td></tr>
+                <tr><td colSpan={shown.length + 1} className="px-5 py-10 text-center text-ink-muted">Reading the day's {kind.noun[1]}…</td></tr>
               )}
               {all.data && tree.length === 0 && (
                 <tr><td colSpan={shown.length + 1} className="px-5 py-10 text-center text-ink-muted">
-                  {needle ? `No security matches “${query}”.` : "No securities in this file."}
+                  {needle ? `No ${kind.noun[0]} matches “${query}”.` : `No ${kind.noun[1]} in this file.`}
                 </td></tr>
               )}
               {groupRows(tree)}
@@ -229,10 +199,7 @@ export function SecurityTree({ uploadId, columns }: { uploadId: string; columns:
           </table>
         </div>
       </section>
-      <p className="text-xs text-ink-muted">
-        Every class by Country of Domicile, then its securities. A group adds up Volume, and Market Cap where its securities
-        share one currency, and averages the price changes.
-      </p>
+      {kind.tree.note && <p className="text-xs text-ink-muted">{kind.tree.note}</p>}
     </div>
   );
 }

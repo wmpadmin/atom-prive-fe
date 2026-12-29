@@ -69,6 +69,7 @@ import {
   removeOperationsFromClient,
   useOperationsAssigned,
 } from "./operations-assignments";
+import { trustFileOf, useTrustRoles } from "./trust-people";
 
 /** The tabs this overview links on to. */
 export type OverviewLink = "family" | "advisors" | "portfolioManagers" | "banks" | "holdings" | "documents" | "activity";
@@ -124,6 +125,8 @@ function useOverviewFacts(detail: CustomerDetail) {
   const forms = useListClientChecklist<ClientChecklist, ApiError>(client.id, quiet);
   const banks = useListClientBankAccounts<BankAccountRow[], ApiError>(client.id, quiet);
   const review = useRiskProfileReview<RiskReview, ApiError>(client.id, quiet);
+  const trust = trustFileOf(detail);
+  const stakeholders = useTrustRoles(trust);
 
   const overview = year.data;
   const ccy = overview?.currency ?? standing.data?.currency ?? "";
@@ -165,6 +168,8 @@ function useOverviewFacts(detail: CustomerDetail) {
   return {
     today, year, overview, ccy, attribution, gained, gainedShare, holder, me, linked, riskProfile,
     documents, accounts, kyc, forms, banks, application, taxResidency, riskReview: review.data ?? null,
+    // A trust has these around it and no family (29 Dec 2026); null for any other client.
+    stakeholders: trust ? stakeholders : null,
   };
 }
 
@@ -218,7 +223,7 @@ export function ClientOverviewTab({
   const facts = useOverviewFacts(detail);
   const { today, year, overview, ccy, attribution, gained, gainedShare, me, linked, riskProfile } = facts;
   const riskReview = facts.riskReview;
-  const { documents, accounts, kyc, forms, banks } = facts;
+  const { documents, accounts, kyc, forms, banks, stakeholders } = facts;
   const panel = useBookPanel();
   const name = client.fullName;
   const shareOf = (value: number) => (overview && overview.marketValue !== 0 ? `${((value / overview.marketValue) * 100).toFixed(2)}%` : "—");
@@ -447,13 +452,14 @@ export function ClientOverviewTab({
 
       <Card
         id="family"
-        title="Family & access"
+        title={stakeholders ? "Stakeholders" : "Family & access"}
         action={
-          <IconButton label="Open the family group" onClick={() => onOpen("family")}>
+          <IconButton label={stakeholders ? "Open the stakeholders" : "Open the family group"} onClick={() => onOpen("family")}>
             <ExternalLink />
           </IconButton>
         }
       >
+        {stakeholders ? <StakeholderRows of={stakeholders} /> : (
         <ul className="divide-y divide-line text-sm">
           <Row icon={Users} label="Family group">
             {familyGroup ? <span className="font-semibold">{familyGroup.name}</span> : <Missing>None</Missing>}
@@ -470,6 +476,7 @@ export function ClientOverviewTab({
             <span className="font-semibold">{linked.size}</span>
           </Row>
         </ul>
+        )}
       </Card>
 
       <Card id="banks" title={`Bank accounts (${accounts.length})`} action={<ViewAll onClick={() => onOpen("banks")} />}>
@@ -729,6 +736,22 @@ function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string;
   );
 }
 
+/** Each role in a trust and who holds it. */
+function StakeholderRows({ of: { roles, failed } }: { of: ReturnType<typeof useTrustRoles> }) {
+  if (failed) return <Empty>The stakeholders couldn't be loaded.</Empty>;
+  if (!roles) return <Empty>Loading the stakeholders…</Empty>;
+  if (roles.length === 0) return <Empty>Opens once the agreement is signed</Empty>;
+  return (
+    <ul className="divide-y divide-line text-sm">
+      {roles.map(({ role, names }) => (
+        <Row key={role} icon={UserRound} label={role}>
+          <span className="max-w-[65%] text-right font-semibold break-words">{names.join(", ")}</span>
+        </Row>
+      ))}
+    </ul>
+  );
+}
+
 function Relation({
   icon: Icon,
   label,
@@ -858,7 +881,10 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
   const [busy, setBusy] = useState<"PDF" | "EXCEL" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { client, advisors, portfolioManagers, family, familyGroup, activity, onboarding } = detail;
-  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, riskProfile, documents, accounts, taxResidency } = facts;
+  const { today, overview, ccy, attribution, gained, gainedShare, holder, me, linked, riskProfile, documents, accounts, taxResidency, stakeholders } = facts;
+  // A trust's stakeholders in place of a family, as on the card.
+  const around: [string, string | null][] | null = stakeholders && (stakeholders.roles?.length
+    ? stakeholders.roles.map(({ role, names }): [string, string] => [role, names.join(", ")]) : [["Stakeholders", null]]);
 
   const make = async (as: "PDF" | "EXCEL") => {
     setBusy(as);
@@ -922,7 +948,7 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
             ["Risk profile review", facts.riskReview?.nextReviewOn ? formatDate(facts.riskReview.nextReviewOn) : "Not profiled"],
           ]),
         },
-        {
+        around ? { name: "Stakeholders", ...pairs(around) } : {
           name: "Family & access",
           ...pairs([
             ["Family group", familyGroup?.name ?? "None"],
@@ -999,10 +1025,11 @@ export function GenerateReport({ detail }: { detail: CustomerDetail }) {
               pair("Profile review", facts.riskReview?.nextReviewOn ? formatDate(facts.riskReview.nextReviewOn) : null,
                 facts.riskReview?.standing === "OVERDUE" || facts.riskReview?.standing === "DUE_SOON" ? "PENDING" : "PLAIN"),
             ] },
-            { ...empty, title: "Family & access", place: "RIGHT", pairs: [
-              pair("Family group", familyGroup?.name ?? "None"), pair("Members", String(familyGroup?.members ?? family.length)),
-              pair("Access type", accessWords(me)), pair("Linked clients", String(linked.size)),
-            ] },
+            { ...empty, title: around ? "Stakeholders" : "Family & access", place: "RIGHT",
+              pairs: around ? around.map(([role, names]) => pair(role, names)) : [
+                pair("Family group", familyGroup?.name ?? "None"), pair("Members", String(familyGroup?.members ?? family.length)),
+                pair("Access type", accessWords(me)), pair("Linked clients", String(linked.size)),
+              ] },
             { ...empty, title: "Bank accounts", place: "BOTTOM", columns: ["Account", "No.", "Ccy", "Status"],
               rows: accounts.map((one) => [`${one.nickname ?? accountTypeLabels[one.accountType]} · ${one.bankName}`, `•••• ${one.lastFour}`, one.currency, bankAccountStatus(one.status).label]) },
             { ...empty, title: "Recent activity", place: "BOTTOM", columns: ["Date", "What happened", "By"],

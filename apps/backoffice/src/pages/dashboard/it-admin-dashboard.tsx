@@ -347,7 +347,6 @@ export function ItAdminDashboard() {
           </span>
           <div>
             <h1 className="text-[1.625rem] leading-tight font-bold">IT Admin dashboard</h1>
-            <p className="text-sm text-ink-muted">Support, access, user accounts and system health.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

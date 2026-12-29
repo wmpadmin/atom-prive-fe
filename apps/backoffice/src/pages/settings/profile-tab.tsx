@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { useSession } from "../../auth/session";
 import { deskLabel, type StaffRole } from "../../lib/labels";
 import { PhotoField } from "../../components/photo-field";
-import { NotYet, Pair, Panel, Setting, Settings } from "./settings-parts";
+import { Pair, Panel, Setting, Settings } from "./settings-parts";
 
 /**
  * Who the platform has this reader down as.
@@ -18,14 +18,11 @@ import { NotYet, Pair, Panel, Setting, Settings } from "./settings-parts";
  * what they are — read, not typed — with the one line saying who to ask.
  */
 export function ProfileTab({ user }: { user: StaffProfile }) {
-  const wearsSeveralHats = user.roles.length > 1;
-
   return (
     <div className="space-y-6">
       <Panel
         icon={<UserRound />}
         title="Personal information"
-        lead="What the firm has on file for you. An Admin keeps this; it is not yours to edit."
       >
         <Settings>
           <Setting label="Full name" htmlFor="profile-name">
@@ -41,24 +38,17 @@ export function ProfileTab({ user }: { user: StaffProfile }) {
             <TextInput id="profile-employee-id" value="" placeholder="Not held" readOnly disabled />
           </Setting>
         </Settings>
-        <NotYet>
-          Your name and email are read from your account and are real. Phone and employee ID the platform
-          does hold on your staff record — but what signs you in hands back only the first two, so this
-          screen cannot show them yet; an Admin sees the whole record on Manage staff users. None of the
-          four is editable from here by design.
-        </NotYet>
       </Panel>
 
       <Pair>
         <Panel
           icon={<Camera />}
           title="Your photograph"
-          lead="It shows wherever you appear on the platform — in an approval queue, on an audit entry, beside a client."
         >
           <MyPhoto user={user} />
         </Panel>
 
-        <Panel icon={<IdCard />} title="Your desk" lead="The role you are working as, and every role you hold.">
+        <Panel icon={<IdCard />} title="Your desk">
           <div className="space-y-4">
             <Setting label="Working as">
               <p className="text-sm font-semibold text-ink">
@@ -74,11 +64,6 @@ export function ProfileTab({ user }: { user: StaffProfile }) {
                 ))}
               </div>
             </Setting>
-            {wearsSeveralHats && (
-              <p className="text-xs text-ink-muted">
-                You hold more than one. Which desk you open at is on the Workspace tab.
-              </p>
-            )}
           </div>
         </Panel>
       </Pair>
@@ -86,12 +71,10 @@ export function ProfileTab({ user }: { user: StaffProfile }) {
       <Panel
         icon={<ShieldCheck />}
         title="What you may do"
-        lead="Set by an Admin on the permission matrix, by role rather than by person. This screen has no path to changing it."
       >
         <p className="text-sm text-ink-soft">
           Your role carries <strong className="font-semibold text-ink tabular-nums">{user.permissions.length}</strong>{" "}
-          {user.permissions.length === 1 ? "permission" : "permissions"}. What each one opens is on the matrix,
-          and it is the same for everybody at your desk.
+          {user.permissions.length === 1 ? "permission" : "permissions"}
         </p>
         <Link to="/roles" className="mt-3 inline-block">
           <Button variant="secondary">See the permission matrix</Button>

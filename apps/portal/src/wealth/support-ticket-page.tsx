@@ -13,11 +13,13 @@ import { Alert, Button } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { useViewer } from "../lib/trusts";
 
 /** One of the client's tickets: the conversation with support, a reply, and closing or reopening it. */
 export function SupportTicketPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
+  const { acts } = useViewer();
   const detail = useMyTicket<TicketDetail, ApiError>(id);
   const refreshed = (fresh: TicketDetail) => {
     queryClient.setQueryData(getMyTicketQueryKey(id), fresh);
@@ -51,9 +53,9 @@ export function SupportTicketPage() {
             side="raiser"
             fileUrl={(fileId) => getMyTicketFileUrl(id, fileId)}
             onReply={reply}
-            canReply={detail.data.ticket.status !== "CLOSED"}
+            canReply={acts && detail.data.ticket.status !== "CLOSED"}
             actions={
-              detail.data.ticket.status === "CLOSED" || detail.data.ticket.status === "RESOLVED" ? (
+              !acts ? null : detail.data.ticket.status === "CLOSED" || detail.data.ticket.status === "RESOLVED" ? (
                 detail.data.canReopen && (
                   <Button variant="secondary" size="sm" disabled={reopen.isPending} onClick={() => reopen.mutate({ id })}>
                     Reopen

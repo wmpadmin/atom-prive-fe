@@ -2,7 +2,7 @@ import { ApiError } from "@atomprive/api-client";
 import { useGetProspect, useGetProspectAgreement, type ProspectDetail } from "@atomprive/api-client/backoffice";
 import { Button, cn } from "@atomprive/ui";
 import {
-  ArrowLeft, ArrowRight, Bookmark, CalendarDays, ClipboardList, FileCheck, FileText, Info, NotebookPen, Pencil,
+  ArrowLeft, ArrowRight, Banknote, Bookmark, CalendarDays, ClipboardList, FileCheck, FileText, Info, KeyRound, NotebookPen, Pencil,
   FolderOpen, Landmark, ShieldCheck, Signature, Tag, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import type { LeaveAsk } from "../../components/save-or-discard";
 import { mayOpenScreen } from "../../lib/screen-access";
 import { PRICING, WEALTH_SHEET } from "./wealth-and-agreement";
 import { countryName } from "../../lib/countries";
+import { isTrust, kindOfClient } from "../../lib/client-kind";
 import { formatDate, formatDateTime } from "../../lib/labels";
 import { ProspectPipeline } from "./next-step";
 import { AskPaperButton, ProspectAskedLines } from "./paper-asks";
@@ -25,6 +26,9 @@ import { ByDefaultTag } from "../clients/staff-stack";
 import { useQueryClient } from "@tanstack/react-query";
 import { CallNotes } from "./call-notes";
 import { EntityParties } from "./entity-parties";
+import { TrustAccounts } from "./trust-accounts";
+import { TrustPortalAccess } from "./trust-portal-access";
+import { TrustParties } from "./trust-parties";
 import { ProspectAgreement } from "./prospect-agreement";
 import { ProspectFormsTab } from "./prospect-forms-tab";
 import { signingOf, type AgreementState } from "./agreement-holders";
@@ -42,7 +46,7 @@ import { LOST_REASONS, OPEN_STATUSES, shownStatus } from "./prospect-labels";
 import { LostDialog, Muted, Reopen } from "./prospect-panel";
 import { rmNames, rmsOf } from "./relationship-managers";
 
-type Tab = "details" | "world-check" | "holders" | "people" | "documents" | "wealth" | "pricing" | "onboard-details" | "agreement" | "forms" | "call-notes";
+type Tab = "details" | "world-check" | "holders" | "people" | "documents" | "wealth" | "pricing" | "onboard-details" | "agreement" | "accounts" | "portal-access" | "forms" | "call-notes";
 
 /**
  * One prospect on a page of its own (22 Nov 2026): the firm found the side panel too tight, the ownership graph above
@@ -176,6 +180,12 @@ export function ProspectPage() {
     ...(!draft ? [{ id: "forms" as const, label: "Forms", icon: FileCheck }] : []),
     // Named Agreement alone on the tab (12 Dec 2026, the user: "rename keep agrremetnname only").
     { id: "agreement" as const, label: "Agreement", icon: Signature },
+    // A trust's three IDs and its bank accounts, and who around it signs in for it, once its agreement is signed (29 Dec
+    // 2026, the firm's brief).
+    ...(isTrust(row) ? [
+      { id: "accounts" as const, label: "Accounts", icon: Banknote },
+      { id: "portal-access" as const, label: "Portal access", icon: KeyRound },
+    ] : []),
   ];
   const current = tabs.some((one) => one.id === tab) ? tab : tabs[0].id;
   // The Head of Operations' own desk (11 Dec 2026, the user: "this button should only be visible to head of op"): Assign
@@ -224,7 +234,7 @@ export function ProspectPage() {
                 <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", shownStatus(row.status, row.worldCheck).pill)}>{shownStatus(row.status, row.worldCheck).label}</span>
               </h1>
               <p className="mt-0.5 text-sm text-ink-soft">
-                {[entity ? "Entity" : "Individual", rmNames(row) || "No RM yet"]
+                {[kindOfClient(row), detail.customerCode, rmNames(row) || "No RM yet"]
                   .filter(Boolean).join(" • ")}
               </p>
             </div>
@@ -294,7 +304,7 @@ export function ProspectPage() {
               </div>
               <dl className="mt-3 text-sm">
                 <Row label="Reference">{row.reference}</Row>
-                <Row label="Client type">{entity ? "Entity" : "Individual"}</Row>
+                <Row label="Client type">{kindOfClient(row)}</Row>
                 <Row label={rmsOf(row).length > 1 ? "Relationship managers" : "Relationship manager"}>{rmNames(row) || <Muted>Nobody yet</Muted>}</Row>
                 <Row label="Operations">
                   {opsOn.data?.byDefault?.includes(id) ? <ByDefaultTag />
@@ -332,10 +342,20 @@ export function ProspectPage() {
 
       {current !== "details" && current !== "holders" && current !== "world-check" && (
       <section className="rounded-2xl border border-line bg-white px-6 py-5">
-        {current === "people" && <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />}
+        {current === "people" && (isTrust(row)
+          ? <TrustParties prospectId={row.id} mayChange={detail.mayChange && (open || draft)}
+              emailsOf={row.status === "CONVERTED" && detail.mayChange && (user.activeRole === "ADVISOR" || user.activeRole === "ADMIN") ? (detail.customerId ?? null) : null} />
+          : <EntityParties prospectId={row.id} entityName={row.fullName} mayChange={detail.mayChange && (open || draft)} startOn="flow" />
+        )}
         {current === "documents" && <ProspectDocumentsTab detail={detail} readOnly={compliance} />}
         {current === "agreement" && (
           <ProspectAgreement key={holderAsked ?? "main"} prospectId={row.id} entity={entity} holder={holderAsked} onLeave={setLeaveAsk} />
+        )}
+        {current === "accounts" && (
+          <TrustAccounts customerId={row.status === "CONVERTED" ? (detail.customerId ?? null) : null} />
+        )}
+        {current === "portal-access" && (
+          <TrustPortalAccess customerId={row.status === "CONVERTED" ? (detail.customerId ?? null) : null} />
         )}
         {current === "forms" && <ProspectFormsTab prospectId={row.id} entity={entity} onLeave={setLeaveAsk} />}
         {current === "wealth" && <ProspectWealth prospectId={row.id} prospectName={row.fullName} onLeave={setLeaveAsk} />}

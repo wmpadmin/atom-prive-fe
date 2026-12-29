@@ -46,11 +46,6 @@ export function SettingsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Settings</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {admin
-            ? "Your own account and how the platform behaves for you — and where everybody at the firm has signed in."
-            : "Your own account and how the platform behaves for you. What you may do is set by an Admin."}
-        </p>
       </header>
 
       {/* The tab lives in the address, so a reader can be sent straight to one and a reload stays put. */}

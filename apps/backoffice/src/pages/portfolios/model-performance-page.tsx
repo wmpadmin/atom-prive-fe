@@ -143,9 +143,7 @@ export function ModelPerformancePage() {
       <ListPageHeader
         title="Model performance"
         lead={
-          table.data
-            ? `Whether today's money is where each plan says it should be. In ${table.data.currency}, as at ${formatDate(table.data.asOf)}. The return is for the calendar year ${table.data.year}.`
-            : "Whether today's money is where each plan says it should be."
+          table.data ? `As at ${formatDate(table.data.asOf)}, in ${table.data.currency} · returns for ${table.data.year}` : undefined
         }
       />
 

@@ -238,7 +238,6 @@ export function ModelPortfoliosPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="Model portfolios"
-        lead="What a client's money is supposed to be spread across, and how far it may wander before somebody looks."
       >
         {/* Each model with its target in every class, so the file says what the plan is, not only its name. */}
         <ListReportButton list="Model portfolios" load={() => {

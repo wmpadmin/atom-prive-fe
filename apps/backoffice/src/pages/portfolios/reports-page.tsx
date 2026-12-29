@@ -132,7 +132,6 @@ export function PortfolioReportsPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="Reports"
-        lead="Make a spreadsheet or a PDF out of what the platform already holds. Each one is kept, so you can open it again later and see exactly what it said on the day."
       />
 
       {mayProduce && (
@@ -140,10 +139,6 @@ export function PortfolioReportsPage() {
           {/* The two panels are told apart by once against over and over, so each heading says which it is
               rather than leaving the difference to be worked out from the buttons. */}
           <h2 className="text-base font-bold">Get a report now — just this once</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Pick what you want, press the button, and download it straight away. Nothing is set up and
-            nothing happens again afterwards.
-          </p>
           {errors.form && (
             <div className="mt-3">
               <Alert tone="danger">{errors.form}</Alert>

@@ -20,6 +20,7 @@ import { SyncErrorsPage } from "./pages/bank-syncs/sync-errors-page";
 import { BankHoldingsClientPage } from "./pages/bank-holdings/bank-holdings-client-page";
 import { BankHoldingsFilePage } from "./pages/bank-holdings/bank-holdings-file-page";
 import { BankHoldingsPage } from "./pages/bank-holdings/bank-holdings-page";
+import { STRUCTURED_PRODUCTS } from "./pages/security-master/master-kinds";
 import { SecurityMasterPage, SecurityMasterUploadPage } from "./pages/security-master/security-master-page";
 import { SecurityMasterHistoryPage } from "./pages/security-master/security-master-history-page";
 import { HoldingsCheckClientPage } from "./pages/bank-syncs/holdings-check-client-page";
@@ -76,6 +77,7 @@ import { BookOverviewPage } from "./pages/portfolios/book-overview-page";
 import { ClientDirectoryPage } from "./pages/portfolios/client-directory-page";
 import { ClientWorkspaceLayout } from "./pages/client-workspace/client-workspace-layout";
 import { ClientOverviewPage } from "./pages/client-workspace/client-overview-page";
+import { ClientReviewPage } from "./pages/client-workspace/client-review-page";
 import { ClientStructurePage } from "./pages/client-workspace/client-structure-page";
 import { ClientIpsPage } from "./pages/client-workspace/client-ips-page";
 import { ClientHoldingsPage } from "./pages/client-workspace/client-holdings-page";
@@ -92,7 +94,8 @@ import { PortfolioReportsPage } from "./pages/portfolios/reports-page";
 import { PortfolioSettingsPage } from "./pages/portfolios/portfolio-settings-page";
 import { ModelPerformancePage } from "./pages/portfolios/model-performance-page";
 import { BulkRebalancingPage } from "./pages/portfolios/bulk-rebalancing-page";
-import { DriftBreachesPage } from "./pages/portfolios/drift-page";
+import { ClientDriftPage } from "./pages/portfolios/client-drift-page";
+import { DriftPage } from "./pages/portfolios/drift-page";
 import { ModelPortfoliosPage } from "./pages/portfolios/model-portfolios-page";
 import { BankCredentialsPage } from "./pages/config/bank-credentials-page";
 import { ClientMovesPage } from "./pages/portfolios/client-moves-page";
@@ -368,6 +371,11 @@ export const router = createBrowserRouter([
           { path: "security-master/history", element: <SecurityMasterHistoryPage /> },
           // One upload opened from the History screen, on a screen of its own with Back to the history; a replaced one too.
           { path: "security-master/uploads/:uploadId", element: <SecurityMasterUploadPage /> },
+          // Each day's structured products, which come apart from the securities (25 Dec 2026): the same three screens,
+          // keyed so that nothing typed or said on the one is carried to the other.
+          { path: "structured-product-master", element: <SecurityMasterPage key="structured" kind={STRUCTURED_PRODUCTS} /> },
+          { path: "structured-product-master/history", element: <SecurityMasterHistoryPage key="structured" kind={STRUCTURED_PRODUCTS} /> },
+          { path: "structured-product-master/uploads/:uploadId", element: <SecurityMasterUploadPage key="structured" kind={STRUCTURED_PRODUCTS} /> },
           {
             // The bank feeds are the head's: staff work from what has come in, not from the connections.
             element: <RequireAuthority authority="MANAGE_BANK_FEEDS:VIEW" />,
@@ -420,6 +428,7 @@ export const router = createBrowserRouter([
                 element: <ClientWorkspaceLayout />,
                 children: [
                   { index: true, element: <ClientOverviewPage /> },
+                  { path: "review", element: <ClientReviewPage /> },
                   { path: "structure", element: <ClientStructurePage /> },
                   { path: "ips", element: <ClientIpsPage /> },
                   { path: "holdings", element: <ClientHoldingsPage /> },
@@ -434,8 +443,10 @@ export const router = createBrowserRouter([
                   { path: "structured-alternative", element: <ClientStructuredAlternativePage /> },
                 ],
               },
-              { path: "drift", element: <DriftBreachesPage /> },
-              { path: "bulk-rebalancing", element: <BulkRebalancingPage /> },
+              { path: "drift", element: <DriftPage /> },
+              { path: "drift/:customerId", element: <ClientDriftPage /> },
+              // One route for the list and a client's own screen, so what is ticked and recommended is kept between them.
+              { path: "bulk-rebalancing/:customerId?", element: <BulkRebalancingPage /> },
               { path: "model-changes", element: <Navigate to="/approvals" replace /> },
               { path: "model-performance", element: <ModelPerformancePage /> },
               // The firm does not want a risk screen. Its figures are right now — a client joining the

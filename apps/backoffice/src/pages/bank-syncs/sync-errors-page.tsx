@@ -99,10 +99,6 @@ export function SyncErrorsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Sync errors</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every run that failed, newest first, with what the bank said. Try one again once whatever stopped it
-          has been put right.
-        </p>
       </header>
 
       {retry.error && <Alert tone="danger">{retry.error.message}</Alert>}

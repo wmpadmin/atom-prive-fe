@@ -16,6 +16,7 @@ import { Link, useParams } from "react-router";
 import { compact, day, whole } from "./figures";
 import { StatusPill } from "./proposals-page";
 import { writeMoment } from "../lib/display";
+import { useViewer } from "../lib/trusts";
 
 /**
  * One proposal, as the client answers it (S90).
@@ -34,14 +35,16 @@ export function ProposalPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/new/proposals" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline">
-        <ChevronLeft aria-hidden="true" className="size-4" />
-        All proposals
-      </Link>
       {detail.isError ? (
-        <p className="rounded-2xl border border-line bg-white p-6 text-sm text-ink-muted">This proposal can't be found.</p>
+        <>
+          <BackLink />
+          <p className="rounded-2xl border border-line bg-white p-6 text-sm text-ink-muted">This proposal can't be found.</p>
+        </>
       ) : !detail.data ? (
-        <div className="h-96 animate-pulse rounded-2xl bg-white/60" />
+        <>
+          <BackLink />
+          <div className="h-96 animate-pulse rounded-2xl bg-white/60" />
+        </>
       ) : (
         <>
           <Proposal detail={detail.data} onAnswer={setAsking} />
@@ -63,6 +66,15 @@ export function ProposalPage() {
   );
 }
 
+function BackLink() {
+  return (
+    <Link to="/new/proposals" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline">
+      <ChevronLeft aria-hidden="true" className="size-4" />
+      All proposals
+    </Link>
+  );
+}
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-xl bg-canvas px-3.5 py-3">
@@ -80,10 +92,12 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
   const [shown, setShown] = useState<"request" | "history">("request");
   const [problem, setProblem] = useState<string | null>(null);
   const waiting = row.status === "PENDING";
+  // On a trust the signatory who answered is named, and whoever only looks is not asked to answer.
+  const { trust, acts } = useViewer();
   // Who recorded the answer: the client in the portal, or their manager writing down what they were told.
   const answeredBy = row.clientInstruction
     ? `${row.answeredByName} on your instruction, ${HOW[row.clientInstruction]}`
-    : "you";
+    : trust && row.answeredByName ? row.answeredByName : "you";
 
   const [downloading, setDownloading] = useState(false);
   // The proposal on the firm's letterhead, or the same figures as an Excel workbook, a sheet for each table.
@@ -106,7 +120,7 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
   };
 
   const standing = waiting
-    ? `Waiting for your answer, until ${day(row.answerBy)}`
+    ? `Waiting for ${acts ? "your answer" : "a signatory"}, until ${day(row.answerBy)}`
     : row.status === "APPROVED"
       ? `Approved ${day(row.decidedAt)}`
       : row.status === "REJECTED"
@@ -115,12 +129,11 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
 
   return (
     <>
-      <div className="-mt-11 flex justify-end">
-        <ExportMenu formats={["pdf", "xlsx"]} busy={downloading} onPick={(format) => void download(format as "pdf" | "xlsx")} />
-      </div>
-      {problem && <Alert tone="danger">{problem}</Alert>}
-
-      <header className="space-y-4 rounded-2xl border border-line bg-white p-6">
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BackLink />
+          <ExportMenu formats={["pdf", "xlsx"]} busy={downloading} onPick={(format) => void download(format as "pdf" | "xlsx")} />
+        </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-[1.625rem] leading-tight font-bold text-balance">{row.title}</h1>
@@ -128,16 +141,19 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
               {row.summary && `${row.summary} · `}from {row.writtenBy} · {row.reference}
             </p>
           </div>
-          <div className="text-right">
+          <div className="flex items-center gap-2 sm:block sm:text-right">
             <StatusPill row={row} />
-            <p className="mt-1 text-xs text-ink-muted">{ago(row.decidedAt ?? row.sentAt)}</p>
+            <p className="text-xs text-ink-muted sm:mt-1">{ago(row.decidedAt ?? row.sentAt)}</p>
           </div>
         </div>
+      </header>
+      {problem && <Alert tone="danger">{problem}</Alert>}
 
+      <section aria-label="Where it stands" className="space-y-4 rounded-2xl border border-line bg-white p-6">
         {row.answerNote && (
           <Alert tone={row.status === "APPROVED" ? "success" : "danger"}>
             <span className="font-semibold">
-              {row.clientInstruction ? `${row.answeredByName} recorded your answer` : "You said"}:
+              {row.clientInstruction ? `${row.answeredByName} recorded your answer` : answeredBy === "you" ? "You said" : `${answeredBy} said`}:
             </span>{" "}
             {row.answerNote}
           </Alert>
@@ -160,7 +176,7 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
           <Fact label="Standing">{standing}</Fact>
           <Fact label="Objective">{detail.objective ?? "Not set"}</Fact>
         </dl>
-      </header>
+      </section>
 
       <section className="space-y-5 rounded-2xl border border-line bg-white p-6">
         <div role="tablist" aria-label="This proposal" className="flex gap-1 border-b border-line">
@@ -228,7 +244,7 @@ function Proposal({ detail, onAnswer }: { detail: ClientProposalDetail; onAnswer
                 ? `Not answered by ${day(row.answerBy)}, so it expired`
                 : `${row.status === "APPROVED" ? "Approved" : "Rejected"} by ${answeredBy} on ${day(row.decidedAt)}`}
           </p>
-          {waiting && (
+          {waiting && acts && (
             <div className="flex flex-wrap gap-3">
               <Button variant="secondary" onClick={() => onAnswer("reject")}>
                 Reject

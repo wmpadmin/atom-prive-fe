@@ -52,10 +52,6 @@ export function FieldMappingTab() {
           <h2 id="mapping-title" className="text-base font-bold">
             Bank-format mapping &amp; alerts
           </h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Map each bank's incoming fields to the portal's standard fields. Unmapped or changed fields raise an alert before
-            data reaches dashboards.
-          </p>
         </div>
         {banks.length > 0 && (
           <label className="shrink-0">

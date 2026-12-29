@@ -1,4 +1,5 @@
 import type { KycDocumentRowReviewState } from "@atomprive/api-client/backoffice";
+import { kindOfClient } from "../../lib/client-kind";
 
 export const reviewStateLabels: Record<KycDocumentRowReviewState, string> = {
   AWAITING_REVIEW: "Awaiting review",
@@ -15,8 +16,8 @@ export const reviewStateTones: Record<KycDocumentRowReviewState, "info" | "warni
 };
 
 /** How the client is described beside their name: what they are, and the code the firm quotes them by. */
-export function clientLine(clientType: "INDIVIDUAL" | "ENTITY", clientCode: string) {
-  return `${clientType === "ENTITY" ? "Entity" : "Individual"} · ${clientCode}`;
+export function clientLine(client: { clientType: "INDIVIDUAL" | "ENTITY"; clientCode: string }) {
+  return `${kindOfClient(client)} · ${client.clientCode}`;
 }
 
 export function pageCount(pages: number | null) {

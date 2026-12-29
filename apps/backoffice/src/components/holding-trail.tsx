@@ -91,10 +91,6 @@ export function HoldingTrail({ customerId, isin, name, positionId }: {
             </table>
             {shown.length === 0 && <p className="py-4 text-center text-sm text-ink-muted">Nothing of this kind on file.</p>}
           </div>
-          <p className="mt-2 text-2xs text-ink-muted italic">
-            {history.data.asSent ? "Values as the bank's files sent them, in their own currency." : "Each day's closing value on the platform."}
-            {" "}Acts come from the audit trail, move plans and new-holding approvals.
-          </p>
         </>
       )}
     </section>

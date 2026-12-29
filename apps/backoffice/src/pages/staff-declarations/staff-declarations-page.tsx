@@ -117,10 +117,6 @@ export function StaffDeclarationsPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[1.625rem] font-bold">Staff declarations</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Nine mandatory declarations per employee. Signed copies are retained for the regulator and refreshed
-            on their renewal cycle.
-          </p>
         </div>
         <div className="flex flex-wrap gap-3">
           {/* The firm's own compliance calendar, beside the two things it governs. How often a declaration
@@ -291,7 +287,6 @@ function StaffPanel({ held, onTold, onRefused }: {
             <h2 id="declarations" className="text-sm font-bold text-ink">
               Declarations
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">All nine mandatory declarations · signed copies held on file</p>
           </div>
           <Button
             variant="secondary"

@@ -44,11 +44,6 @@ export function ClientDocumentsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Client documents</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {everyClient
-            ? "Every client's passports, identity papers and proof of address. Open a client to see what is on file and add to it. Compliance check them and decide."
-            : "Your clients' passports, identity papers and proof of address. Open a client to see what is on file and add to it. Compliance check them and decide."}
-        </p>
       </header>
 
       {clients.isError && <Alert tone="danger">{clients.error.message}</Alert>}

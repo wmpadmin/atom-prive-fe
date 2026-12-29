@@ -187,10 +187,6 @@ export function IngestionMonitoringPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Bank feeds</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every bank the firm pulls from, what its feed is for and where it has got to. A run asked for here is
-          recorded against you.
-        </p>
       </header>
 
       <FeedTabs />

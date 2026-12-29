@@ -320,7 +320,6 @@ export function OperationsDashboard() {
           </span>
           <div>
             <h1 className="text-[1.625rem] leading-tight font-bold">Operations dashboard</h1>
-            <p className="text-sm text-ink-muted">Client onboarding, prospects, deactivation and bank feeds.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

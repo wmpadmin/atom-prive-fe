@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { ColumnPicker } from "../../components/column-picker";
 import { ViewTabs } from "../../components/view-tabs";
 import { useColumnDrag } from "../../lib/column-drag";
+import { kindOfClient } from "../../lib/client-kind";
 import { formatRelative } from "../../lib/labels";
 import { defaultPageSize } from "../../lib/page-sizes";
 import { PagedFooter } from "../../lib/paged-rows";
@@ -251,7 +252,7 @@ const documentsOf = (row: ProspectReviewRow) =>
 
 /** Under the name, only what kind of client (8 Dec 2026, the user: the name and its category, nothing more). */
 function who(row: ProspectReviewRow) {
-  return row.clientType === "ENTITY" ? "Entity" : "Individual";
+  return kindOfClient(row);
 }
 
 /**
@@ -298,11 +299,10 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
       {failed && <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">{failed}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Waiting" count={data ? all.length : undefined} hint="On your decision" />
-        <Tile label="Papers to check" count={data?.toCheck} hint="Sent and not decided yet" />
-        <Tile label="Wealth or forms" count={data ? all.filter((row) => row.wealthWaiting || formsWaitingOf(row) > 0).length : undefined}
-          hint="Sent and not decided yet" />
-        <Tile label="Ready" count={data ? all.filter((row) => row.readyToDecide).length : undefined} hint="For your final decision" />
+        <Tile label="Waiting" count={data ? all.length : undefined} />
+        <Tile label="Papers to check" count={data?.toCheck} />
+        <Tile label="Wealth or forms" count={data ? all.filter((row) => row.wealthWaiting || formsWaitingOf(row) > 0).length : undefined} />
+        <Tile label="Ready" count={data ? all.filter((row) => row.readyToDecide).length : undefined} />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -438,12 +438,11 @@ export function ProspectsReviewTab({ data, failed }: { data?: ProspectQueue; fai
   );
 }
 
-function Tile({ label, count, hint }: { label: string; count?: number; hint: string }) {
+function Tile({ label, count }: { label: string; count?: number }) {
   return (
     <div className="rounded-2xl border border-line bg-white px-5 py-4">
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
       <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
     </div>
   );
 }

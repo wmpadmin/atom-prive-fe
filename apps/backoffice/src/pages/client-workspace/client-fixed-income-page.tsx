@@ -72,7 +72,6 @@ export function ClientFixedIncomePage() {
 
   if (fi.isError) return <Alert tone="danger">{fi.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the fixed income sleeve…</p>;
-  const file = data.bankFile;
 
   return (
     <div className="space-y-5">
@@ -82,9 +81,6 @@ export function ClientFixedIncomePage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Fixed Income
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Fixed Income Analytics</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {real ? "Yield, duration, credit and cash-flow analytics" : "Yield, duration, credit and cash-flow analytics against Bloomberg Global Aggregate (USD-hedged)"}
-        </p>
         <p className="mt-3 inline-flex rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
           {real ? "No benchmark recorded" : "Benchmark: Bloomberg Global Agg (USD-hedged)"}
         </p>
@@ -104,13 +100,7 @@ export function ClientFixedIncomePage() {
         calendar: <CalendarCard data={data} chart={cardChart(view, "calendar")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {file && data.converted ? `Values in ${data.converted.currency} at FX rates${data.converted.ratesOn ? ` of ${day(data.converted.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}{real && !file ? "." : `; market data as of ${day(data.asOf)} close.`}
-          {!file && data.note && ` ${data.note}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {day(data.asOf)}{data.converted?.ratesOn && ` · FX rates of ${day(data.converted.ratesOn)}`}</footer>
     </div>
   );
 }
@@ -166,7 +156,7 @@ function Segments({ data, chart }: { data: ClientFixedIncome; chart: CardChart }
   const drill = useDrill();
   const scale = Math.max(10, ...rows.map((one) => Math.max(one.max ?? 0, one.actual))) * 1.05;
   return (
-    <Card title="Fixed Income Segments · Target vs Actual" lead={data.bankFile ? undefined : data.segmentsNote ?? undefined} flush
+    <Card title="Fixed Income Segments · Target vs Actual" flush
       picker={!data.bankFile && rows.length > 0 && chart.picker}
       action={!data.bankFile && (
         <Link to={`/client-workspace/${data.customerId}/ips`} className="text-xs font-semibold text-primary-700 hover:underline">All asset classes</Link>
@@ -279,8 +269,7 @@ function LadderCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
   }, [data.ladder, data.currency, real]);
   const s = data.ladderSummary;
   return (
-    <Card title="Maturity Ladder" lead={real ? "Market value by final maturity (to call for callables) · lines with no maturity in the files left out"
-      : "Market value by final maturity (to call for callables) · funds looked through"} picker={!data.bankFile && data.ladder.length > 0 && chart.picker}>
+    <Card title="Maturity Ladder" picker={!data.bankFile && data.ladder.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.ladder.length === 0 ? <Empty>No maturity dates in the files.</Empty> : (
         <>
           {chart.own ? (
@@ -331,7 +320,7 @@ function QualityCard({ data, chart }: { data: ClientFixedIncome; chart: CardChar
   }, [data.quality, real]);
   const q = data.qualitySummary;
   return (
-    <Card title="Credit Quality" lead="Composite of S&P and Moody's (lower of the two)" picker={!data.bankFile && data.quality.length > 0 && chart.picker}>
+    <Card title="Credit Quality" picker={!data.bankFile && data.quality.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.quality.length === 0 ? (
         <Empty>{real ? "Ratings not shown yet: the Security master writes them as numbers, and the client's legend for them is awaited." : "No ratings in the files."}</Empty>
       ) : (
@@ -398,7 +387,7 @@ function CurveCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart 
     };
   }, [data.curve, data.curveToday, data.curveYearAgo]);
   return (
-    <Card title="Holdings on the Curve" lead="Yield to maturity (local currency) vs years to maturity · bubble = market value"
+    <Card title="Holdings on the Curve"
       picker={!data.bankFile && data.curve.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.curve.length === 0 ? (
         <Empty>{data.holdings.some((one) => one.kind === "BOND") ? "No yield to maturity in the files." : "No bonds held."}</Empty>
@@ -432,7 +421,7 @@ function SectorCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
     };
   }, [data.sectors, data.currency]);
   return (
-    <Card title="Sector Mix" lead="By issuer type" picker={!data.bankFile && data.sectors.length > 0 && chart.picker}>
+    <Card title="Sector Mix" picker={!data.bankFile && data.sectors.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.sectors.length === 0 ? (
         <Empty>{data.sleeve ? "No issuer type in the files." : "Nothing held."}</Empty>
       ) : !chart.own ? (
@@ -501,9 +490,7 @@ function Holdings({ data }: { data: ClientFixedIncome }) {
     ["Wt.", (one) => (one.weight == null ? "—" : `${one.weight.toFixed(1)}%`)],
   ];
   return (
-    <Card title="Bond & Fund Holdings" flush lead={real
-      ? "Clean prices as the files give them · yields in local currency · Security master first, the bank file where it has none (marked bank)"
-      : "Clean prices · yields in local currency · DV01 per 1 bp · demo security data, not a market-data feed"}
+    <Card title="Bond & Fund Holdings" flush
       action={data.bankFile ? <FileViewToggle value={fileView} onChange={setFileView} /> :
         <div role="tablist" aria-label="Columns shown" className="flex rounded-lg border border-line p-0.5">
           {([["analytics", "Analytics"], ["cashflows", "Cash flows"]] as const).map(([id, label]) => (
@@ -604,10 +591,6 @@ function FileLines({ data, view }: { data: ClientFixedIncome; view: FileView }) 
           ))}
         </tbody>
       </table>
-      <p className="mt-2 px-5 text-3xs text-ink-muted italic">
-        {conv ? `His file's bond lines in ${conv.currency} at FX rates${conv.ratesOn ? ` of ${day(conv.ratesOn)}` : ""}, the bank's own amount beneath.`
-          : "His file's bond lines as the bank states them, by the bank's own class."}
-      </p>
     </div>
   );
 }
@@ -634,7 +617,7 @@ function KeyRateCard({ data, chart }: { data: ClientFixedIncome; chart: CardChar
     };
   }, [data.keyRates, data.portfolioDuration, data.benchmarkDuration]);
   return (
-    <Card title="Key Rate Durations" lead="Years of duration by curve point" picker={!data.bankFile && data.keyRates.length > 0 && chart.picker}>
+    <Card title="Key Rate Durations" picker={!data.bankFile && data.keyRates.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.keyRates.length === 0 ? <Empty>No key rate durations in the files.</Empty> : chart.own ? <Chart option={option} height={200} label="Duration at each curve point against the Agg" onPick={(_, at) => open(data.keyRates[at])} /> : (
         <KindChart kind={chart.kind!} format={(value) => value.toFixed(2)} height={200} label="Duration at each curve point against the Agg"
           data={{ shape: "series", categories: data.keyRates.map((one) => one.key), series: [
@@ -652,7 +635,7 @@ function ScenarioCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
   const drill = useDrill();
   const open = (one: FiScenario | undefined) => { if (one) drill?.({ by: "figure", key: `fixed-income.scenario.${one.name}`, name: one.name, figure: scenarioFigure(data, one) }); };
   return (
-    <Card title="Rate & Spread Scenarios" lead="Instantaneous P&L incl. convexity · bar = % of sleeve" picker={!data.bankFile && data.scenarios.length > 0 && chart.picker}>
+    <Card title="Rate & Spread Scenarios" picker={!data.bankFile && data.scenarios.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.scenarios.length === 0 ? (
         <Empty>No modified duration, key rate or spread duration in the files to work the scenarios out from.</Empty>
       ) : !chart.own ? (
@@ -689,7 +672,7 @@ function IssuerCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
   const drill = useDrill();
   const open = (one: FiIssuer | undefined) => { if (one) drill?.({ by: "figure", key: `fixed-income.issuer.${one.issuer}`, name: one.issuer, figure: issuerFigure(data, one) }); };
   return (
-    <Card title="Issuer Concentration" lead="% of fixed income sleeve" picker={!data.bankFile && data.issuers.length > 0 && chart.picker}>
+    <Card title="Issuer Concentration" picker={!data.bankFile && data.issuers.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.issuers.length === 0 ? <Empty>{real ? "No issuer in the files." : "No bond names an issuer."}</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={260} label="Each issuer's share of the fixed income sleeve"
           data={{ shape: "shares", items: data.issuers.map((one) => ({ name: one.issuer, value: one.sharePercent })) }}
@@ -713,9 +696,7 @@ function IssuerCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
             ))}
           </ul>
           <ul className="mt-3 space-y-1 text-xs text-ink-muted">
-            {real ? (
-              <li>Issuer as the bank file names it, on every fixed income line; issuer type is not in the files.</li>
-            ) : (
+            {!real && (
               <li className="flex flex-wrap gap-x-4">
                 <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary-600" aria-hidden="true" />Sovereign (no limit)</span>
                 <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-amber-600" aria-hidden="true" />Corporate / EM</span>
@@ -759,7 +740,7 @@ function CalendarCard({ data, chart }: { data: ClientFixedIncome; chart: CardCha
     };
   }, [data.calendar, data.couponsNext12, data.principalNext12, data.currency]);
   return (
-    <Card title="Coupon & Redemption Calendar" lead="Next 12 months · contractual, excl. fund distributions" picker={!data.bankFile && data.calendar.length > 0 && chart.picker}>
+    <Card title="Coupon & Redemption Calendar" picker={!data.bankFile && data.calendar.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.calendar.length === 0 ? <Empty>No coupon or maturity dates in the files.</Empty> : chart.own ? <Chart option={option} height={240} label="Coupons and principal falling due each month for the next twelve" onPick={(_, at) => open(at)} /> : (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="Coupons and principal falling due each month for the next twelve"
           data={{ shape: "series", categories: data.calendar.map((one) => new Date(one.month).toLocaleString("en-GB", { month: "short" })), series: [
@@ -927,16 +908,15 @@ function incomeFigures(data: ClientFixedIncome, real: boolean): Figures {
 }
 
 /** @param picker the chart type switcher, beside the card's own action, for a card that draws a chart */
-function Card({ title, lead, action, flush, picker, children }: {
+function Card({ title, action, flush, picker, children }: {
   title: string;
-  lead?: string;
   action?: ReactNode;
   flush?: boolean;
   picker?: ReactNode;
   children: ReactNode;
 }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className={cn("flex min-w-0 flex-col rounded-2xl border border-line bg-white", flush ? "py-5" : "p-5")}>

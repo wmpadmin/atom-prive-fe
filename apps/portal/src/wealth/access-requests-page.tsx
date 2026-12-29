@@ -471,40 +471,41 @@ export function AccessRequestsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[1.625rem] font-bold text-balance text-ink">Access Requests</h1>
-          <p className="mt-1 text-sm text-ink-muted">Ask to see a family member's accounts or wealth, and answer what they ask of you.</p>
+      <header className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[1.625rem] font-bold text-balance text-ink">Access Requests</h1>
+          </div>
+          <Button onClick={() => setAsking(true)}>
+            <Plus aria-hidden="true" />
+            New request
+          </Button>
         </div>
-        <Button onClick={() => setAsking(true)}>
-          <Plus aria-hidden="true" />
-          New request
-        </Button>
-      </div>
 
-      <div role="tablist" aria-label="Access requests" className="flex gap-6 overflow-x-auto border-b border-line">
-        {TABS.map((one) => (
-          <button
-            key={one.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === one.id}
-            onClick={() =>
-              setParams(
-                (was) => {
-                  const next = new URLSearchParams(was);
-                  next.set("tab", one.id);
-                  return next;
-                },
-                { replace: true },
-              )
-            }
-            className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"}`}
-          >
-            {one.label} ({counts[one.id]})
-          </button>
-        ))}
-      </div>
+        <div role="tablist" aria-label="Access requests" className="flex gap-6 overflow-x-auto border-b border-line">
+          {TABS.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === one.id}
+              onClick={() =>
+                setParams(
+                  (was) => {
+                    const next = new URLSearchParams(was);
+                    next.set("tab", one.id);
+                    return next;
+                  },
+                  { replace: true },
+                )
+              }
+              className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"}`}
+            >
+              {one.label} ({counts[one.id]})
+            </button>
+          ))}
+        </div>
+      </header>
 
       {cancelError && <Alert tone="danger">{cancelError.message}</Alert>}
 

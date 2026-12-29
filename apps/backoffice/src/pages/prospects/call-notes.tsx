@@ -89,10 +89,6 @@ export function CallNotes(props: Subject & {
   const rows = [...(notes.data ?? [])].sort((x, y) => y.writtenAt.localeCompare(x.writtenAt));
   return (
     <section className="space-y-4">
-      <p className="max-w-3xl text-sm text-ink-muted">
-        Every contact with them, the last written first. Each note is signed by whoever adds it, with their role; only they
-        can edit it after, and the wording it had before is kept on the note.
-      </p>
       {problem && <Alert tone="danger">{problem}</Alert>}
       {/* The next note, above the history (8 Dec 2026), where it will show once added. */}
       {mayWrite && <NoteForm key={adding} subject={props} onDone={() => { setAdding((n) => n + 1); refresh(); }} />}

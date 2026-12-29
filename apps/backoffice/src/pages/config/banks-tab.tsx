@@ -157,9 +157,6 @@ export function BanksTab() {
           <h2 id="banks-title" className="text-base font-bold">
             Supported banks
           </h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Manage connected banks — add, edit or enable a bank and set its connection details
-          </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <label>

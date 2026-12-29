@@ -17,6 +17,7 @@ import { lockedPaperName, saveLockedUpload } from "../../lib/download";
 import { DecideDocument } from "./compliance-review";
 import { AddDocumentDialog, FileStatus, api } from "./prospect-documents";
 import { UploadFolderButton } from "./folder-upload";
+import { checksOf } from "./holder-count";
 import { daysLeft, newestFile, paperDone, sectionState, type SectionStatus as Status } from "./section-status";
 import { formatDate } from "../../lib/labels";
 
@@ -73,7 +74,7 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
   actions?: ReactNode;
 }) {
   const [uploading, setUploading] = useState<PaperLine | null>(null);
-  const byPaper = new Map(checks.map((one) => [one.paperId, one]));
+  const byPaper = new Map(checksOf(checks, holder).map((one) => [one.paperId, one]));
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // One document open at a time (24 Nov 2026), anywhere in the list.
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -117,7 +118,8 @@ export function EntityChecklist({ prospectId, holder, checks, editable, mayDecid
       {problem && <p className="text-sm text-red-700">{problem}</p>}
       {sections.map((section) => {
         const Icon = section.icon;
-        const shown = Boolean(open[section.id]);
+        // Somebody around a trust with one section (28 Dec 2026): it opens with them.
+        const shown = open[section.id] ?? Boolean(holder.role && sections.length === 1);
         // Read from the papers, as Approve everything counts them (8 Dec 2026), not from the availability marks alone.
         const state = sectionState(section.rows,
           (i) => { const id = section.rows[i].paperId; return id ? byPaper.get(id)?.availability : undefined; });
@@ -245,7 +247,7 @@ function Item({ prospectId, customerId, paper, index, check, editable, mayDecide
       onChanged(beyondList
         ? await http<DocumentsView>(`/api/backoffice/prospects/${prospectId}/documents/holders/${customerId}/remarks/${paper.paperId}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remark: written }) })
-        : await markProspectKycCheck(prospectId, paper.paperId, { availability: next, remark: written }));
+        : await markProspectKycCheck(prospectId, paper.paperId, { availability: next, remark: written, customerId }));
     } catch (caught) {
       const said = toFormErrors(caught);
       setProblem(said.form ?? Object.values(said.fields).join(" "));

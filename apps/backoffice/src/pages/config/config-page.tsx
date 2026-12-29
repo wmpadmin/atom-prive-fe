@@ -80,10 +80,6 @@ export function ConfigPage() {
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <h1 className="text-[1.625rem] font-bold">Config &amp; reference data</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Banks, field mapping, off-boarding approvals, FX rates, email and agreement templates, the download password. Every change here is written to the
-            audit log with your name and timestamp.
-          </p>
         </div>
         <div className="flex shrink-0 gap-3">
           {load && (

@@ -8,6 +8,7 @@ import { MobileNumberInput } from "../../components/mobile-number-input";
 import { toFormErrors } from "../../lib/api-errors";
 import { isIndianNumber } from "../../lib/mobile-numbers";
 import type { PartiesApi } from "./entity-parties";
+import { NOT_A_TRUSTS } from "./trust-roles";
 
 type RoleKey = "director" | "owner" | "ubo" | "trust";
 
@@ -103,6 +104,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
           sharePercent: one.share.trim() ? Number(one.share) : null, email: one.email.trim() || null, phone: one.phone.trim() || null,
           contactMethodId: one.method || null,
           details: Object.fromEntries(Object.entries(one.details).filter(([, value]) => value.trim()).map(([id, value]) => [id, value.trim()])),
+          ...NOT_A_TRUSTS,
         },
       });
     }
@@ -115,7 +117,7 @@ export function AddPeopleDialog({ api, view, onClose }: { api: PartiesApi; view:
         const was = byName.get(id)?.body;
         const body: PartyRequest = was ?? {
           kind: "PERSON", fullName: name, director: false, owner: false, ubo: false, signatory: false, ownedThrough: null,
-          sharePercent: null, email: null, phone: null, contactMethodId: null, details: {},
+          sharePercent: null, email: null, phone: null, contactMethodId: null, details: {}, ...NOT_A_TRUSTS,
         };
         body[role] = true;
         body.signatory = body.signatory || one.signatory;

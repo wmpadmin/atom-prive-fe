@@ -25,6 +25,9 @@ export type AgreementState = AgreementView & {
    * always empty for a client.
    */
   waitingOnCompliance?: string[];
+  /** A trust's (29 Dec 2026): whose name its one agreement is in, and the Atom Account ID it opened once signed. */
+  inTheNameOf?: string | null;
+  atomAccountId?: string | null;
 };
 
 /** Where one holder's agreement stands (14 Dec 2026): being filled, with the Admin, signed, or sent back. */

@@ -65,9 +65,6 @@ export function ClientRiskPage() {
           Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Risk &amp; Exposure
         </p>
         <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Risk &amp; Exposure</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Look-through exposures, risk decomposition, stress scenarios and liquidity across the family's entire balance sheet
-        </p>
         <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft">
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />
           {data.model}
@@ -76,20 +73,20 @@ export function ClientRiskPage() {
       <LayoutGrid view={view} screen="Risk & Exposure" figures={data.bankFile ? undefined : riskFigures(data)} render={{
         kpis: <Kpis data={data} />,
         contribution: (
-          <Card title="Risk Contribution vs Capital" lead="Ex-ante, investable assets, private assets de-smoothed"
+          <Card title="Risk Contribution vs Capital"
             picker={data.classRisk.length > 0 && cardChart(view, "contribution").picker}>
             {data.classRisk.length > 0 ? <ClassRisk data={data} chart={cardChart(view, "contribution")} /> : <Missing data={data} reason={data.riskContribution.reason} />}
           </Card>
         ),
         factors: (
-          <Card title="Factor Exposures" lead={data.factors.length > 0 ? "Barra-style standardised loadings vs policy benchmark" : undefined}
+          <Card title="Factor Exposures"
             picker={data.factors.length > 0 && cardChart(view, "factors").picker}>
             {data.factors.length > 0 ? <Factors data={data} chart={cardChart(view, "factors")} /> : <Missing data={data} reason={data.factorExposures.reason} />}
           </Card>
         ),
         stress: <Stress data={data} chart={cardChart(view, "stress")} />,
         correlation: (
-          <Card title="Correlation Matrix" lead={data.correlationMatrix ? "Monthly class returns, last 3 years · private assets de-smoothed" : "5Y monthly · private assets de-smoothed"}
+          <Card title="Correlation Matrix"
             picker={!!data.correlationMatrix && cardChart(view, "correlation").picker}>
             {data.correlationMatrix ? <Correlation data={data} chart={cardChart(view, "correlation")} /> : <Missing data={data} reason={data.correlation.reason} />}
           </Card>
@@ -101,10 +98,7 @@ export function ClientRiskPage() {
         var: <VarHistory data={data} chart={cardChart(view, "var")} />,
         ladder: <Ladder data={data} chart={cardChart(view, "ladder")} />,
       }} />
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>Values in {data.converted ? `${data.converted.currency} at FX rates of the latest day on file, or as the bank sent them where a table says so` : data.currency} unless stated; market data as of {formatDate(data.asOf)} close.</span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}</footer>
     </div>
   );
 }
@@ -181,8 +175,7 @@ function Kpis({ data }: { data: ClientRisk }) {
         facts: [{ label: "Volatility · ex-ante", value: pc(k.exAnteVolatility) }, { label: "Classes", value: String(data.classRisk.length) }],
         table: classes, link: { to: "risk", label: "Risk & Exposure" } })}
         value={k.diversificationRatio == null ? "—" : k.diversificationRatio.toFixed(2)}
-        note={file ? <NotInFile /> : k.diversificationRatio == null ? <NotMeasuredTag title={k.diversification.reason} />
-          : "Weighted class volatilities over the portfolio's · demo class returns"} />
+        note={file ? <NotInFile /> : k.diversificationRatio == null ? <NotMeasuredTag title={k.diversification.reason} /> : null} />
     </FigureStrip>
   );
 }
@@ -203,7 +196,7 @@ function Stress({ data, chart }: { data: ClientRisk; chart: CardChart }) {
     table: stressTable(data), link: { to: "risk", label: "Risk & Exposure" },
   } }) : undefined;
   return (
-    <Card title="Stress Tests & Scenarios" lead="Full revaluation on current holdings · private assets with lagged beta"
+    <Card title="Stress Tests & Scenarios"
       foot={data.bankFile || rows.length === 0 ? null : data.stressNote} flush picker={!data.bankFile && rows.length > 0 && chart.picker}>
       {data.bankFile ? <div className="px-5"><Missing data={data} reason="" /></div> : rows.length === 0 ? <Empty>{data.stressNote}</Empty> : !chart.own ? (
         <div className="px-5">
@@ -358,7 +351,7 @@ function LongTable({ title, columns, rows }: { title: string; columns: string[];
 function Sectors({ data, chart }: { data: ClientRisk; chart: CardChart }) {
   const drill = useDrill();
   return (
-    <Card title="Sector Look-through" lead="Across equity, credit, private assets" foot={data.bankFile ? null : data.sectorNote}
+    <Card title="Sector Look-through"
       picker={!data.bankFile && data.sectors.length > 0 && chart.picker}>
       {data.bankFile ? <Missing data={data} reason="" /> : data.sectors.length === 0 ? <Empty>No lines to look through.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={260} label="Holdings by sector, looked through"
@@ -399,7 +392,7 @@ function Geography({ data, chart }: { data: ClientRisk; chart: CardChart }) {
   } }) : undefined;
   const charted = rows.filter((one) => one.value > 0);
   return (
-    <Card title="Geographic Look-through" lead="All asset classes by country of risk · funds looked through" foot={data.bankFile ? null : data.geographyNote}
+    <Card title="Geographic Look-through"
       picker={!data.bankFile && !empty && chart.picker}>
       {data.bankFile ? <Missing data={data} reason="" /> : empty ? <Empty>No lines to look through.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => money(value, data.currency)} height={240} label="Holdings by country of risk, looked through"
@@ -448,7 +441,7 @@ function Currencies({ data, chart }: { data: ClientRisk; chart: CardChart }) {
     : data.currencies;
   const total = data.currencyTotal;
   return (
-    <Card title="Currency Exposure" lead="Hedge overlays via share-class and forwards (reported by custodians)"
+    <Card title="Currency Exposure"
       foot={conv ? `Each currency of the bank's lines in ${conv.currency} at FX rates${conv.ratesOn ? ` of ${formatDate(conv.ratesOn)}` : ""} · % of his holdings; no hedge is in the file.`
         : file ? "Summed per currency from the bank's file lines, as sent and unconverted." : null} flush
       action={file && <FileViewToggle value={fileView} onChange={setFileView} />}
@@ -554,11 +547,10 @@ function Issuers({ data, chart }: { data: ClientRisk; chart: CardChart }) {
     link: { to: "risk", label: "Risk & Exposure" },
   } }) : undefined;
   return (
-    <Card title="Issuer Look-through · Top 8" lead="Combined exposure to one obligor across instruments"
+    <Card title="Issuer Look-through · Top 8"
       foot={data.bankFile ? null : (
         <span className="flex flex-wrap items-center gap-4">
           <Key colour="bg-slate-800">Direct equity</Key><Key colour="bg-amber-600">Bonds</Key><Key colour="bg-amber-200">Via ETFs &amp; funds</Key>
-          {data.issuerNote && <span>{data.issuerNote}</span>}
         </span>
       )} flush picker={!data.bankFile && data.issuers.length > 0 && chart.picker}>
       {data.bankFile ? <div className="px-5"><Missing data={data} reason="" /></div> : data.issuers.length === 0 ? <Empty>No line names an issuer.</Empty> : !chart.own ? (
@@ -675,7 +667,6 @@ function VarHistory({ data, chart }: { data: ClientRisk; chart: CardChart }) {
               ] }}
               onPick={pick} />
           )}
-          {points.length === 1 && <p className="mt-1 text-3xs text-ink-muted italic">One reading on file so far: it is marked as a point, and the line starts with the next.</p>}
         </>
       )}
     </Card>
@@ -703,7 +694,7 @@ function Ladder({ data, chart }: { data: ClientRisk; chart: CardChart }) {
     };
   }, [rows, rungs, data.currency]);
   return (
-    <Card title="Liquidity Ladder by Asset Class" lead="Time to liquidate at fair value under normal markets"
+    <Card title="Liquidity Ladder by Asset Class"
       foot={data.bankFile ? null : data.liquidityNote} picker={!data.bankFile && rows.length > 0 && chart.picker}>
       {data.bankFile ? <Missing data={data} reason="" /> : rows.length === 0 ? <Empty>No line states how quickly it turns to cash.</Empty> : (
         <>
@@ -986,9 +977,8 @@ function riskFigures(data: ClientRisk): Figures {
 }
 
 /** @param picker the chart type switcher, beside the title, for a card that draws a chart */
-function Card({ title, lead, foot, flush, picker, action, children }: {
+function Card({ title, foot, flush, picker, action, children }: {
   title: string;
-  lead?: string;
   action?: ReactNode;
   foot?: ReactNode;
   flush?: boolean;
@@ -996,7 +986,7 @@ function Card({ title, lead, foot, flush, picker, action, children }: {
   children: ReactNode;
 }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className={cn("flex min-w-0 flex-col rounded-2xl border border-line bg-white", flush ? "py-5" : "p-5")}>

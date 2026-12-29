@@ -22,6 +22,14 @@ describe("nextStepTab", () => {
     expect(nextStepTab(desk, "agreement")).toBeUndefined();
   });
 
+  it("ends a trust's on Accounts and Portal access, after its agreement", () => {
+    const trust = [...desk, tab("accounts"), tab("portal-access")];
+    expect(nextStepTab(trust, "agreement")?.id).toBe("accounts");
+    expect(nextStepTab(trust, "accounts")?.id).toBe("portal-access");
+    expect(nextStepTab(trust, "portal-access")).toBeUndefined();
+    expect(previousStepTab(trust, "accounts")?.id).toBe("agreement");
+  });
+
   it("skips what the desk can't see", () => {
     const compliance = ["details", "world-check", "holders", "call-notes"].map(tab);
     expect(nextStepTab(compliance, "details")?.id).toBe("holders");

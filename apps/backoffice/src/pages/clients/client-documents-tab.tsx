@@ -88,7 +88,6 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">KYC documents</h2>
-          <p className="mt-0.5 text-sm text-ink-muted">The papers on file. A new copy goes to Compliance to approve.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Every paper on the file as one locked zip (9 Dec 2026): the latest copy of each. */}
@@ -215,7 +214,6 @@ export function ClientDocumentsTab({ clientId }: { clientId: string }) {
             wealth={extra.wealth} agreement={extra.agreement} />
         )}
       </ul>
-      <p className="text-xs text-ink-muted">Click a file name to view it here. Compliance approve or reject new copies from KYC review queue › All clients.</p>
 
       {uploading && (
         <AddDocumentDialog holder={holder} only={uploading.only} onClose={() => setUploading(null)} onDone={done} />

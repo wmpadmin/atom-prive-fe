@@ -2,6 +2,7 @@ import { httpFile } from "@atomprive/api-client";
 import type { ExportColumn, ExportSheet, ReportPanel } from "@atomprive/api-client/portal";
 import { getOwnExportUrl, getOwnReportUrl } from "@atomprive/api-client/portal";
 import { useState } from "react";
+import { writeDay } from "../lib/display";
 import { ExportMenu } from "./holdings-page";
 
 /** One part of a screen as the report takes it: label and value lines, parts of a whole, or a table. */
@@ -11,8 +12,11 @@ export type Section = { title: string; wide?: boolean } & (
   | { head: string[]; rows: (string | number | null)[][]; format?: (value: number) => string }
 );
 
-/** A screen as the report takes it: what it is, its key figures, then its sections in the order shown. */
-export type Report = { screen: string; subtitle: string; figures: { label: string; value: string; note?: string }[]; sections: Section[] };
+/**
+ * A screen as the report takes it: what it is, its key figures, then its sections in the order shown. {@code asOf} is
+ * the day the figures are from, where that is not today.
+ */
+export type Report = { screen: string; subtitle: string; asOf?: string; figures: { label: string; value: string; note?: string }[]; sections: Section[] };
 
 const PANEL_ROWS = 300;
 
@@ -83,7 +87,7 @@ function pdfOf(report: Report) {
     }
   }
   return {
-    screen: clip(report.screen, 60), status: null, subtitle: clip(report.subtitle, 300), asOf: clip(`As at ${new Date().toLocaleDateString("en-GB", { dateStyle: "medium" })}`, 120),
+    screen: clip(report.screen, 60), status: null, subtitle: clip(report.subtitle, 300), asOf: clip(`As at ${report.asOf ? writeDay(report.asOf) : new Date().toLocaleDateString("en-GB", { dateStyle: "medium" })}`, 120),
     figures: report.figures.slice(0, 24).map((one) => ({ label: clip(one.label, 60), value: clip(one.value, 60), note: one.note ? clip(one.note, 80) : null, change: null })),
     panels: (panels.length ? panels : [{ title: "Key figures", place: "LEFT", pairs: [], bars: [], columns: [], rows: [], alignRight: [] } as ReportPanel]).slice(0, 40),
   };
@@ -111,7 +115,7 @@ function excelOf(report: Report) {
         rows: section.rows.slice(0, 5_000).map((row) => line(row.slice(0, width))) });
     }
   }
-  return { tab: clip(report.screen, 80), about: [report.subtitle].filter(Boolean).map((one) => clip(one, 300)), sheets: sheets.slice(0, 20) };
+  return { tab: clip(report.screen, 80), about: [report.subtitle, report.asOf ? `As at ${writeDay(report.asOf)}` : ""].filter(Boolean).map((one) => clip(one, 300)), sheets: sheets.slice(0, 20) };
 }
 
 /** What the letterhead's fonts can print: a true minus, dashes and arrows written plainly. */

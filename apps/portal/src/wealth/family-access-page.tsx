@@ -536,6 +536,18 @@ function Invitations({ family, asks, onWithdraw, busy }: { family: MyFamily; ask
   );
 }
 
+/** On a phone the three buttons share one row: stacked, they took a sixth of the screen from a heading that stays put. */
+const ON_A_PHONE = "max-sm:flex-auto max-sm:gap-1.5 max-sm:px-2 max-sm:text-xs";
+
+function Words({ short, full }: { short: string; full: string }) {
+  return (
+    <>
+      <span className="sm:hidden">{short}</span>
+      <span className="max-sm:hidden">{full}</span>
+    </>
+  );
+}
+
 export function FamilyAccessPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -609,54 +621,55 @@ export function FamilyAccessPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[1.625rem] font-bold text-balance text-ink">Family &amp; Access</h1>
-          <p className="mt-1 text-sm text-ink-muted">Your family, who can see what, and who has been invited.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setDialog("grant")} disabled={!accounts.data}>
-            <KeyRound aria-hidden="true" />
-            Grant account access
-          </Button>
-          <Button variant="secondary" onClick={() => setDialog("share")} disabled={!family.data}>
-            <Share2 aria-hidden="true" />
-            Share my wealth
-          </Button>
-          {family.data?.youArePrimary && (
-            <Button onClick={() => setDialog("invite")}>
-              <UserPlus aria-hidden="true" />
-              Invite a family member
+      <header className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[1.625rem] font-bold text-balance text-ink">Family &amp; Access</h1>
+          </div>
+          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:gap-1.5">
+            <Button variant="secondary" className={ON_A_PHONE} onClick={() => setDialog("grant")} disabled={!accounts.data}>
+              <KeyRound aria-hidden="true" />
+              <Words short="Grant access" full="Grant account access" />
             </Button>
-          )}
+            <Button variant="secondary" className={ON_A_PHONE} onClick={() => setDialog("share")} disabled={!family.data}>
+              <Share2 aria-hidden="true" />
+              <Words short="Share wealth" full="Share my wealth" />
+            </Button>
+            {family.data?.youArePrimary && (
+              <Button className={ON_A_PHONE} onClick={() => setDialog("invite")}>
+                <UserPlus aria-hidden="true" />
+                <Words short="Invite" full="Invite a family member" />
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div role="tablist" aria-label="Family and access" className="flex gap-6 overflow-x-auto border-b border-line">
-        {TABS.map((one) => (
-          <button
-            key={one.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === one.id}
-            onClick={() =>
-              setParams(
-                (was) => {
-                  const next = new URLSearchParams(was);
-                  next.set("tab", one.id);
-                  return next;
-                },
-                { replace: true },
-              )
-            }
-            className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${
-              tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            {one.label} ({counts[one.id]})
-          </button>
-        ))}
-      </div>
+        <div role="tablist" aria-label="Family and access" className="flex gap-6 overflow-x-auto border-b border-line">
+          {TABS.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === one.id}
+              onClick={() =>
+                setParams(
+                  (was) => {
+                    const next = new URLSearchParams(was);
+                    next.set("tab", one.id);
+                    return next;
+                  },
+                  { replace: true },
+                )
+              }
+              className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${
+                tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"
+              }`}
+            >
+              {one.label} ({counts[one.id]})
+            </button>
+          ))}
+        </div>
+      </header>
 
       {error && <Alert tone="danger">{error.message}</Alert>}
 

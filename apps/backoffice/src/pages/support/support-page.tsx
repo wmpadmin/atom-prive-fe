@@ -128,9 +128,6 @@ export function SupportPage() {
           </span>
           <div>
             <h1 className="text-[1.625rem] leading-tight font-bold">Support</h1>
-            <p className="text-sm text-ink-muted">
-              {readsAll ? "Every ticket raised, how urgent it is and when it should be answered." : "Raise, track and follow up your support requests."}
-            </p>
           </div>
         </div>
         {!answers && (

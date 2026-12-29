@@ -38,7 +38,6 @@ export function KycPapersPanel({ clientId }: { clientId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="kyc-papers-title" className="panel-grip text-base font-bold">KYC documents</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">The papers on this client&apos;s file. Opening one is recorded in the audit trail.</p>
         </div>
         <div className="flex items-center gap-2">
           {file.data && <Badge tone={kycStatusTones[file.data.kycStatus]}>KYC {kycStatusLabels[file.data.kycStatus].toLowerCase()}</Badge>}

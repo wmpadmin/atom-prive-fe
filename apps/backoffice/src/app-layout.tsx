@@ -59,7 +59,7 @@ import { currentSupportView } from "@atomprive/support/support-view";
 import { SupportViewBanner } from "@atomprive/support/support-view-banner";
 import { rememberPage } from "./lib/last-page";
 import { menuFor } from "./menu";
-import { WORKSPACE_SCREENS, workspaceOf } from "./pages/client-workspace/workspace-screens";
+import { FROM_MENU, WORKSPACE_SCREENS, workspaceOf } from "./pages/client-workspace/workspace-screens";
 import { arrangeMenu, type MenuEntry } from "./menu-groups";
 import { createPortal } from "react-dom";
 import logoLight from "./assets/brand/atom-prive-logo.png";
@@ -130,7 +130,7 @@ function ClientMenu({ customerId, screen, rail }: { customerId: string; screen: 
           return (
             <li key={each.id} data-client-menu={each === WORKSPACE_SCREENS[WORKSPACE_SCREENS.length - 1] ? "end" : undefined}>
               <RailTip label={each.label} show>
-                <Link to={workspaceOf(customerId, each.path)} aria-label={each.label} aria-current={onIt ? "page" : undefined}
+                <Link to={workspaceOf(customerId, each.path)} state={FROM_MENU} aria-label={each.label} aria-current={onIt ? "page" : undefined}
                   className={cn("mx-auto grid size-10 place-items-center rounded-xl transition-colors", FOCUS_CLASS,
                     onIt ? HERE_CLASS : IDLE_CLASS)}>
                   <each.icon className="size-4" aria-hidden="true" />
@@ -168,7 +168,7 @@ function ClientMenu({ customerId, screen, rail }: { customerId: string; screen: 
             const onIt = screen === each.path;
             return (
               <li key={each.id} data-client-menu={each === WORKSPACE_SCREENS[WORKSPACE_SCREENS.length - 1] ? "end" : undefined}>
-                <Link to={workspaceOf(customerId, each.path)} aria-current={onIt ? "page" : undefined}
+                <Link to={workspaceOf(customerId, each.path)} state={FROM_MENU} aria-current={onIt ? "page" : undefined}
                   className={cn(ENTRY_CLASS, FOCUS_CLASS, onIt ? HERE_CLASS : IDLE_CLASS)}>
                   <each.icon className="size-4 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-words">{each.label}</span>

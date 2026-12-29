@@ -52,21 +52,13 @@ export function ClientStructurePage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Entity Structure
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Entity &amp; Ownership Structure</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Trusts, companies and SPVs with ownership, look-through value and beneficial interest
-          </p>
         </div>
         <div className="flex items-start gap-2"><ReportButton />{!data.bankFile && <CustomizeButton view={view} />}</div>
       </header>
 
       {data.bankFile ? <FileContainers name={data.name} accounts={data.bankFile} data={data} /> : <Structure data={data} view={view} />}
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.bankFile ? "Entities, governance and documents as entered by staff; no value on this screen comes from the bank file" : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}</footer>
     </div>
   );
 }
@@ -110,7 +102,7 @@ function Kpis({ data }: { data: ClientStructure }) {
         <Kpi label="Legal entities" value={String(kpis.legalEntities)} onOpen={open("entities", "Legal entities")}
           note={kpis.byType.map((one) => `${one.count} ${one.name}${one.count === 1 || one.name.endsWith("C") || one.name.endsWith("V") ? "" : "s"}`).join(" · ") || "None on file"} />
         <Kpi label="Jurisdictions" value={kpis.jurisdictions.length === 0 ? "—" : kpis.jurisdictions.join(" · ")} onOpen={open("jurisdictions", "Jurisdictions")}
-          note={data.jurisdictionNote ?? `${kpis.jurisdictions.length} ${kpis.jurisdictions.length === 1 ? "jurisdiction" : "jurisdictions"}`} />
+          note={null} />
         <Kpi label="Beneficiaries" value={`${kpis.beneficiaries - kpis.charities} ${kpis.beneficiaries - kpis.charities === 1 ? "individual" : "individuals"}`}
           onOpen={open("beneficiaries", "Beneficiaries")}
           note={`${kpis.generations} ${kpis.generations === 1 ? "generation" : "generations"}${kpis.charities > 0 ? ` + ${kpis.charities} ${kpis.charities === 1 ? "charity" : "charities"}` : ""}`} />
@@ -139,7 +131,7 @@ function OwnershipCard({ data }: { data: ClientStructure }) {
   const [show, setShow] = useState<Show>("value");
   const cur = data.currency;
   return (
-    <Card title="Ownership Structure" lead="Settlors → trusts & personal holdings → companies, SPVs and accounts"
+    <Card title="Ownership Structure"
       action={
         <div className="flex flex-wrap gap-2">
           <Toggle label="Shown as" value={view} onChange={setView} options={[["tree", "Tree"], ["table", "Table"]]} />
@@ -191,7 +183,6 @@ function OwnershipCard({ data }: { data: ClientStructure }) {
             <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border-2 border-ink" aria-hidden="true" />Settlors</li>
             <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-primary-50 ring-1 ring-primary-200" aria-hidden="true" />Top-level owner</li>
             <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line" aria-hidden="true" />Subsidiary / holding</li>
-            <li>Values are look-through market values, {cur}</li>
           </ul>
         </div>
       ) : (
@@ -331,7 +322,7 @@ function RegisterCard({ data }: { data: ClientStructure }) {
   // A bank-file client's entities are staff's record, never valued: their worth would be read from the file's holdings.
   const valued = !data.bankFile;
   return (
-    <Card title="Entity Register" lead="Every entity on file for this family, with who runs it and where its accounts are held"
+    <Card title="Entity Register"
       action={data.bankFile && data.register.length > 0 && <StaffEntered />}>
       {data.bankFile && data.register.length === 0 ? <FileBlock /> : data.register.length === 0 ? <Empty>No entity is on file for this client yet.</Empty> : (
         <div className="-mx-5 overflow-x-auto">
@@ -398,7 +389,7 @@ function InterestCard({ data, chart }: { data: ClientStructure; chart: CardChart
   const cur = data.currency;
   const largest = Math.max(1, ...data.interests.flatMap((row) => (row.cells as (number | null)[]).map((cell) => cell ?? 0)));
   return (
-    <Card title="Beneficial Interest Matrix" lead="Economic interest by entity and beneficiary · as recorded"
+    <Card title="Beneficial Interest Matrix"
       picker={!data.bankFile && data.beneficiaries.length > 0 && chart.picker}
       action={data.bankFile && data.beneficiaries.length > 0 && <StaffEntered />}>
       {data.bankFile ? <FileBeneficiaries data={data} /> : data.beneficiaries.length === 0 ?<Empty>No beneficiary is on file for this client yet.</Empty> : !chart.own ? (
@@ -514,7 +505,7 @@ function MixCard({ data, chart }: { data: ClientStructure; chart: CardChart }) {
   const classOf = (name: string) => data.assetMix.flatMap((row) => row.slices).find((one) => one.name === name && one.key !== "OWNED_OUTRIGHT")?.key;
   const colour = (name: string) => INK[names.indexOf(name) % INK.length];
   return (
-    <Card title="Asset Mix by Entity" lead="% of each entity's value" picker={!data.bankFile && data.assetMix.length > 0 && chart.picker}>
+    <Card title="Asset Mix by Entity" picker={!data.bankFile && data.assetMix.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.assetMix.length === 0 ? <Empty>No entity is on file for this client yet.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={chart.kind === "heatmap" ? 80 + data.assetMix.length * 34 : 260}
           label="Each entity's value by asset class"
@@ -658,7 +649,6 @@ function GovernanceCard({ data }: { data: ClientStructure }) {
           </table>
         </div>
       )}
-      <p className="mt-2 text-3xs text-ink-muted italic">Dates and status only; the papers themselves are kept with the client's documents.</p>
       </>)}
     </Card>
   );
@@ -688,9 +678,7 @@ function FileContainers({ name, accounts, data }: { name: string; accounts: Stru
           ))}
         </div>
       )}
-      <Card title="Ownership Structure" lead={conv
-        ? `Settlors → trusts & personal holdings → companies, SPVs and accounts · his accounts in ${conv.currency} at FX rates${conv.ratesOn ? ` of ${formatDate(conv.ratesOn)}` : ""}`
-        : "Settlors → trusts & personal holdings → companies, SPVs and accounts · his accounts as the bank's files state them"}
+      <Card title="Ownership Structure"
         action={data.converted && <FileViewToggle value={view} onChange={setView} />}>
         <div className="overflow-x-auto">
           <div className="flex min-w-[44rem] items-center">
@@ -735,10 +723,6 @@ function FileContainers({ name, accounts, data }: { name: string; accounts: Stru
             </div>
           </div>
         </div>
-        <p className="mt-3 text-3xs text-ink-muted italic">
-          {conv ? `Each account's holdings added up in ${conv.currency} at the latest FX rates, the bank's own amounts beneath`
-            : "Each account's holdings summed in the currency the bank wrote them in, as sent"}; masked numbers as the bank sent them. An account the file names (in its account list or a movement) without stating holdings for it says so.
-        </p>
       </Card>
       <RegisterCard data={data} />
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
@@ -825,7 +809,6 @@ function kpiFigure(data: ClientStructure, key: KpiKey): FigureDetail {
     case "jurisdictions": {
       const byPlace = count(data.register.map((one) => one.jurisdiction));
       return { label: "Structure", value: String(kpis.jurisdictions.length),
-        note: data.jurisdictionNote ?? "The jurisdictions the family's entities are set up in.",
         facts: byPlace.map((one) => ({ label: one.name, value: `${one.value} ${one.value === 1 ? "entity" : "entities"}` })),
         chart: byPlace.length === 0 ? undefined : { title: "Entities by jurisdiction", kind: "donut", format: "number", data: { shape: "shares", items: byPlace } },
         table: data.register.length === 0 ? undefined : { columns: ["Jurisdiction", "Entity", "Type", ...(valued ? ["Value"] : [])],
@@ -906,9 +889,9 @@ function titleCase(text: string) {
 }
 
 /** @param picker the chart type switcher, beside the card's own action, for a card that draws a chart */
-function Card({ title, lead, action, picker, children }: { title: string; lead?: string; action?: ReactNode; picker?: ReactNode; children: ReactNode }) {
+function Card({ title, action, picker, children }: { title: string; action?: ReactNode; picker?: ReactNode; children: ReactNode }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5">

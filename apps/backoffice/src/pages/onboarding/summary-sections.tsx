@@ -89,7 +89,7 @@ export type SummarySection = { id: string; title: string; rows: Row[] };
  * Everything entered, as sections (12 Dec 2026: drawn on the summary and, holder by holder, on the client's Client profile).
  * `editing` keeps a person's empty second page, which a file already submitted leaves out.
  */
-export function summarySections(application: FormApplication, managers: StaffMember[] | undefined, editing: boolean) {
+export function summarySections(application: FormApplication, managers: StaffMember[] | undefined, editing: boolean, trust = false) {
   // Every relationship manager on the form (29 Nov 2026), the first one first.
   const managerName = [application.relationshipManagerId, ...application.otherRelationshipManagers]
     .map((one) => managers?.find((person) => person.id === one)?.fullName)
@@ -104,7 +104,7 @@ export function summarySections(application: FormApplication, managers: StaffMem
       id: "client",
       title: "Client type",
       rows: [
-        ["Client type", application.clientType === "ENTITY" ? "Entity" : "Individual"],
+        ["Client type", trust ? "Trust" : application.clientType === "ENTITY" ? "Entity" : "Individual"],
         [application.otherRelationshipManagers.length > 0 ? "Relationship managers" : "Relationship manager", managerName],
       ],
     },

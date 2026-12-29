@@ -44,6 +44,8 @@ export function shownDashboard(data: PortalDashboard): Shown<PortalDashboard> {
     heldIn: data.currency,
     currency: to,
     netWorth: x(data.netWorth),
+    assets: x(data.assets),
+    liabilities: x(data.liabilities),
     allocation: slices(data.allocation, x),
     valueThisYear: line(data.valueThisYear, x),
   };

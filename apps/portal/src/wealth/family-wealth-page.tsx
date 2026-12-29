@@ -331,10 +331,9 @@ export function FamilyWealthPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold text-balance text-ink">Family Wealth</h1>
-          <p className="mt-1 text-sm text-ink-muted">Your wealth, and that of family members who have shared theirs with you.</p>
           <RestatedNote heldIn={wealth.data?.wealth.heldIn} shownIn={wealth.data?.wealth.currency} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -364,7 +363,7 @@ export function FamilyWealthPage() {
             Share my wealth
           </Button>
         </div>
-      </div>
+      </header>
 
       <Card title="Family tree" action={<span className="text-xs font-medium text-ink-muted">{counted} of {people.length || counted} counted</span>}>
         {family.isError ? (

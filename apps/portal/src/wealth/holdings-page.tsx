@@ -290,14 +290,13 @@ export function HoldingsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold text-balance text-ink">Holdings</h1>
-          <p className="mt-1 text-sm text-ink-muted">View your investments and asset holdings.</p>
           <RestatedNote heldIn={holdings.data?.heldIn} shownIn={holdings.data?.currency} />
         </div>
         {/* No "Add an asset" (25 Nov 2026): what a client owns outside the portfolio is kept by their relationship manager. */}
-      </div>
+      </header>
 
       <section className="rounded-2xl border border-line bg-white p-5">
         <div className="mb-4 flex flex-wrap items-center gap-3">

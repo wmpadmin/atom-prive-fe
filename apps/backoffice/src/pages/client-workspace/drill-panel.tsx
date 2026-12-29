@@ -437,7 +437,6 @@ function DrillBody({ customerId, trail, wide, onDeeper, onClose }: {
       {positions.length === 1 && (
         <HoldingTrail customerId={customerId} isin={positions[0]!.identifier} name={positions[0]!.name} positionId={positions[0]!.id} />
       )}
-      <p className="text-2xs text-ink-muted italic">Figures as of {formatDate(book.data.asOf)}, in {currency}, from the client's holdings book.</p>
     </div>
   );
 }
@@ -455,7 +454,6 @@ function EquityBody({ customerId, target, wide, onDeeper }: {
 }) {
   const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view: "LOOK_THROUGH", ...useCurrencyParam() });
   const data = useInShownCurrency(equity.data);
-  const real = useInReal();
   if (equity.isError) return <p className="text-sm text-red-600">{equity.error.message}</p>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
@@ -519,10 +517,6 @@ function EquityBody({ customerId, target, wide, onDeeper }: {
           </div>
         )}
       </section>
-      <p className="text-2xs text-ink-muted italic">
-        {real ? `From the Equity Analytics screen, as of ${formatDate(data.asOf)}. Fundamentals from the Security master file.`
-          : `From the Equity Analytics screen, fund look-through applied, as of ${formatDate(data.asOf)}. Fundamentals are the demo figures seeded per security, not a market-data feed.`}
-      </p>
     </div>
   );
 }
@@ -552,7 +546,6 @@ function BondBody({ customerId, target, wide, onDeeper }: {
 }) {
   const fi = useGetClientWorkspaceFixedIncome<ClientFixedIncome, ApiError>(customerId, useCurrencyParam());
   const data = useInShownCurrency(fi.data);
-  const real = useInReal();
   if (fi.isError) return <p className="text-sm text-red-600">{fi.error.message}</p>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Opening the breakdown…</p>;
   const currency = data.currency;
@@ -562,7 +555,7 @@ function BondBody({ customerId, target, wide, onDeeper }: {
   if (target.by === "bond") {
     const one = data.holdings.find((line) => line.name === target.key);
     if (!one) return <p className="py-12 text-center text-sm text-ink-muted">This bond is no longer held.</p>;
-    return <BondFacts one={one} currency={currency} asOf={data.asOf} wide={wide} />;
+    return <BondFacts one={one} currency={currency} wide={wide} />;
   }
 
   let value = 0;
@@ -640,17 +633,12 @@ function BondBody({ customerId, target, wide, onDeeper }: {
           </div>
         )}
       </section>
-      <p className="text-2xs text-ink-muted italic">
-        {real ? `From the Fixed Income Analytics screen, as of ${formatDate(data.asOf)}. Bond figures from the Security master, else the bank files.`
-          : `From the Fixed Income Analytics screen, funds looked through, as of ${formatDate(data.asOf)}. Demo security data, not a market-data feed.`}
-        {target.by === "maturity" && " A callable bond is counted in the year of its next call, as the ladder does."}
-      </p>
     </div>
   );
 }
 
 /** Everything the screen holds on one bond or fund line. */
-function BondFacts({ one, currency, asOf, wide }: { one: FiHolding; currency: string; asOf: string; wide: boolean }) {
+function BondFacts({ one, currency, wide }: { one: FiHolding; currency: string; wide: boolean }) {
   // Real: the Security master fills Effective duration and Z-spread, not Modified duration or OAS.
   const real = useInReal();
   const frequency = one.frequency == null ? "—" : one.frequency === 12 ? "Monthly" : one.frequency === 2 ? "Semi-annual" : one.frequency === 1 ? "Annual" : `${one.frequency}× a year`;
@@ -688,7 +676,6 @@ function BondFacts({ one, currency, asOf, wide }: { one: FiHolding; currency: st
           </div>
         ))}
       </dl>
-      <p className="text-2xs text-ink-muted italic">{real ? `Security master first, the bank file where it has none; as of ${formatDate(asOf)}.` : `Demo security data, not a market-data feed; as of ${formatDate(asOf)}.`}</p>
     </div>
   );
 }
@@ -799,7 +786,6 @@ function FundBody({ customerId, target, wide, onDeeper }: {
           </ul>
         </section>
       )}
-      <p className="text-2xs text-ink-muted italic">From the Private Markets screen, as of {formatDate(data.asOf)}; TVPI and DPI for a group are its funds added up.</p>
     </div>
   );
 }
@@ -921,9 +907,20 @@ function FlowBody({ customerId, target, wide, onDeeper }: {
           ))}
         </ul>
       </section>
-      <p className="text-2xs text-ink-muted italic">The Overview's projected cash flows, in {currency}: coupons, dividends and other expected payments, capital calls due, and running costs.</p>
     </div>
   );
+}
+
+/**
+ * The day this year's benchmark is read to, where it stops before the portfolio's own months do; null for any other year,
+ * and where the two cover the same months.
+ */
+export function benchmarkTo(data: ClientPerformance, year: number) {
+  const row = data.calendarYears.find((one) => one.year === year);
+  const line = data.benchmark?.ytdLine ?? [];
+  const last = line.filter((one) => one.benchmark != null).at(-1);
+  if (row?.benchmark == null || !last || !last.on.startsWith(String(year))) return null;
+  return last.on === line.at(-1)?.on ? null : last.on;
 }
 
 /** "March 2026" or "2025": how the panel heads a month or a year of the Performance screen. */
@@ -995,6 +992,7 @@ function PeriodBody({ customerId, target, wide, onDeeper }: {
     const row = data.calendarYears.find((one) => String(one.year) === year);
     if (!row) return <p className="py-12 text-center text-sm text-ink-muted">No return measured for {year}.</p>;
     const excess = row.benchmark == null ? null : row.portfolio - row.benchmark;
+    const stops = benchmarkTo(data, row.year);
     const ranked = [...data.calendarYears].sort((a, b) => b.portfolio - a.portfolio);
     const rank = ranked.findIndex((one) => one.year === row.year) + 1;
     const best = months.reduce<PerformanceMonth | null>((top, one) => (top == null || one.value > top.value ? one : top), null);
@@ -1008,7 +1006,7 @@ function PeriodBody({ customerId, target, wide, onDeeper }: {
       <div className="space-y-6">
         <dl className={cn("grid gap-3", wide ? "grid-cols-4" : "grid-cols-2")}>
           <Tile label="Portfolio" value={signed(row.portfolio, "%")} note={row.partial ? "Part year" : "Net TWR"} tone={row.portfolio >= 0 ? "good" : "bad"} />
-          <Tile label="Benchmark" value={row.benchmark == null ? "—" : signed(row.benchmark, "%")} note="Policy benchmark" />
+          <Tile label="Benchmark" value={row.benchmark == null ? "—" : signed(row.benchmark, "%")} note={stops ? `Policy benchmark to ${formatDate(stops)}` : "Policy benchmark"} />
           <Tile label="Excess" value={excess == null ? "—" : `${excess >= 0 ? "+" : ""}${excess.toFixed(1)} pp`} note={excess == null ? "No benchmark" : excess >= 0 ? "Ahead of the benchmark" : "Behind the benchmark"} tone={excess == null ? undefined : excess >= 0 ? "good" : "bad"} />
           <Tile label="Rank" value={`${ordinal(rank)} of ${ranked.length}`} note="Among the years measured" />
         </dl>
@@ -1028,7 +1026,6 @@ function PeriodBody({ customerId, target, wide, onDeeper }: {
             </div>
           ))}
         </dl>
-        <p className="text-2xs text-ink-muted italic">From the Performance screen, as of {formatDate(data.asOf)}; net of fees, time-weighted.{row.partial ? " A part year runs from the first measured month or to the latest." : ""}</p>
       </div>
     );
   }
@@ -1062,7 +1059,6 @@ function PeriodBody({ customerId, target, wide, onDeeper }: {
           </dd>
         </div>
       </dl>
-      <p className="text-2xs text-ink-muted italic">From the Performance screen, as of {formatDate(data.asOf)}; net of fees, time-weighted.{one.partial ? " A part month runs to the latest valuation." : ""}</p>
     </div>
   );
 }
@@ -1175,7 +1171,6 @@ function EffectBody({ customerId, target, wide, onDeeper }: {
           </table>
         </div>
       </section>
-      <p className="text-2xs text-ink-muted italic">{data.attribution?.note}</p>
     </div>
   );
 }
@@ -1256,7 +1251,6 @@ function CollectibleBody({ customerId, target, wide, onDeeper }: {
           </table>
         </div>
       </section>
-      <p className="text-2xs text-ink-muted italic">From the Collectibles &amp; Real Assets register as of {formatDate(data.asOf)}; values are what staff entered from appraisals.</p>
     </div>
   );
 }
@@ -1344,7 +1338,6 @@ function DeviationHistory({ series }: { series: IpsDeviationSeries }) {
     <section>
       <h3 className="mb-2 text-2xs font-bold tracking-wider text-ink-soft uppercase">Deviation from target · 12 months</h3>
       <Chart option={option} height={170} label={`${series.name}: percentage points from its strategic target at each month end, with its band`} />
-      <p className="mt-1 text-2xs text-ink-muted">Dashed lines are the band's edges (±{series.band} pp); a red point is a month end outside it.</p>
     </section>
   );
 }
@@ -1451,7 +1444,6 @@ function EntityBody({ customerId, target, wide, onDeeper }: {
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-2xs text-ink-muted italic">The last figure is the beneficiary's share of that entity, as recorded (trust deeds and letters of wishes).</p>
         </section>
       </div>
     );
@@ -1572,14 +1564,12 @@ function EntityBody({ customerId, target, wide, onDeeper }: {
           </ul>
         </section>
       )}
-      <p className="text-2xs text-ink-muted italic">From the Entity Structure screen, as recorded by the firm's staff; values are look-through, as of {formatDate(data.asOf)}.</p>
     </div>
   );
 }
 
 /** One company: its weight, return and contribution, and its fundamentals beside the equity sleeve's and the benchmark's. */
 function CompanyFacts({ one, data, wide }: { one: EquityHolding; data: ClientEquity; wide: boolean }) {
-  const real = useInReal();
   const metrics: [string, (line: EquityHolding) => number | null, (value: number) => string][] = [
     ["Market cap", (line) => line.marketCap, (value) => `$${Math.round(value).toLocaleString("en-US")}B`],
     ["P/E · trailing", (line) => line.pe, (value) => `${value.toFixed(1)}×`],
@@ -1627,7 +1617,6 @@ function CompanyFacts({ one, data, wide }: { one: EquityHolding; data: ClientEqu
           </tbody>
         </table>
       </section>
-      <p className="text-2xs text-ink-muted italic">{real ? `Fundamentals from the Security master file; as of ${formatDate(data.asOf)}.` : `Demo fundamentals seeded per security, not a market-data feed; as of ${formatDate(data.asOf)}.`}</p>
     </div>
   );
 }
@@ -1753,7 +1742,6 @@ function Breakdown({ positions, dimensions, currency, total, onDeeper }: {
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-2xs text-ink-muted italic">Click a row to break it down further.</p>
     </section>
   );
 }
@@ -1876,7 +1864,6 @@ function FileDrill({ book, target }: { book: ClientHoldingsBook; target: DrillTa
           ))}
         </tbody>
       </table>
-      <p className="text-2xs text-ink-muted italic">From his bank's latest file; EFG's classes are read as the house's, as the bands are.</p>
     </div>
   );
 }
@@ -2005,7 +1992,7 @@ function WhereFrom({ sources }: { sources: PositionSources }) {
         ))}
       </div>
       {open === "analytics" ? (
-        master ? <AnalyticsTab name={sources.name} asOf={master.asOf} fileName={master.fileName} analytics={master.analytics} />
+        master ? <AnalyticsTab name={sources.name} asOf={master.asOf} analytics={master.analytics} />
           : <p className="mt-2 text-xs text-ink-muted">{sources.identifier ? `${sources.identifier} is not in the Security master, so there is nothing to show yet.` : "No ISIN, so no Security master row to read."}</p>
       ) : bank ? (
         <>
@@ -2065,7 +2052,7 @@ function lineData(values: (number | null)[]) {
  * price marked; volatility and beta as cards. Every figure as the file gives it; only the range's two distances are
  * worked out.
  */
-function AnalyticsTab({ name, asOf, fileName, analytics }: { name: string; asOf: string | null; fileName: string | null; analytics: PositionAnalytics }) {
+function AnalyticsTab({ name, asOf, analytics }: { name: string; asOf: string | null; analytics: PositionAnalytics }) {
   const [kind, setKind] = useState<"bar" | "line">("bar");
   const moves = analytics.moves;
   const any = moves.some((one) => one.percent != null);
@@ -2100,9 +2087,7 @@ function AnalyticsTab({ name, asOf, fileName, analytics }: { name: string; asOf:
   const span = r.low != null && r.high != null && r.last != null && r.high > r.low ? Math.min(100, Math.max(0, ((r.last - r.low) / (r.high - r.low)) * 100)) : null;
   return (
     <div className="mt-2 space-y-5">
-      <p className="text-2xs text-ink-muted">
-        How far {name}'s price has moved, from the Security master file{fileName ? ` "${fileName}"` : ""}{asOf ? ` of ${formatDate(asOf)}` : ""}, as the file gives it.
-      </p>
+      {asOf && <p className="text-2xs text-ink-muted">As of {formatDate(asOf)}</p>}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-2xs font-semibold tracking-wide text-primary-700 uppercase">Up or down, by period</h4>
@@ -2117,9 +2102,6 @@ function AnalyticsTab({ name, asOf, fileName, analytics }: { name: string; asOf:
         </div>
         {any ? <Chart option={option} height={230} label={`${name}'s price change over each period`} />
           : <p className="mt-2 text-xs text-ink-muted">The Security master gives no price changes for this holding.</p>}
-        <p className="text-3xs text-ink-muted">
-          {moves.map((one) => `${one.period}: ${one.label}${one.column ? ` (col ${one.column})` : ""}`).join(" · ")}. A period the file leaves empty shows no bar.
-        </p>
       </section>
       <section>
         <h4 className="text-2xs font-semibold tracking-wide text-primary-700 uppercase">52-week range</h4>
