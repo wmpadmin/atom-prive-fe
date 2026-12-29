@@ -35,6 +35,7 @@ import { ProposalLegEditor } from "./proposal-leg-editor";
 import { destinations, EMPTY_LEG, legsFrom, sources, typedFrom, type TypedLeg } from "./proposal-leg-values";
 import { ProposalLegs, ProposalMoves } from "./proposal-legs";
 import { ProposalTrail } from "./proposal-trail";
+import { TradesProposal } from "./proposal-trades";
 import { somethingElseLandsHere, wouldBreakAband } from "../portfolios/what-it-would-leave";
 import { APPROVES_PROPOSALS, clientFileHref, hasAnyAuthority, WRITES_PROPOSALS } from "../../lib/permissions";
 import { formatDate, formatDateTime, formatRelative } from "../../lib/labels";
@@ -141,6 +142,7 @@ export function ProposalPage() {
     setErrors(toFormErrors(caught));
     // Refused because the client's figures have moved since the form read them, so they are read again.
     if (caught.status === 409) void held.refetch();
+    if (caught.status === 409 && detail.data?.trades) void detail.refetch();
   };
   const create = useCreateProposal<ApiError>({
     mutation: { onSuccess: (saved) => navigate(`/proposals/${saved.summary.id}`, { replace: true }), onError },
@@ -186,6 +188,7 @@ export function ProposalPage() {
         answered(
           saved.summary.status !== "APPROVED"
             ? "Turned down. Nothing has changed for the client."
+            : saved.trades ? "Approved."
             : saved.summary.fromRebalance
               // A rebalance says only what to sell. Where it lands is the portfolio desk's judgement, so
               // agreeing moves nothing and telling the manager it had would be telling them wrong.
@@ -213,6 +216,8 @@ export function ProposalPage() {
   }
 
   const proposal = detail.data;
+  // Sells and buys sent from Bulk rebalancing are read as a list of holdings, not as money between two lines.
+  const trades = proposal?.trades ?? null;
   // A proposal opened for editing arrives after the first render, so the boxes read from it until typed in.
   const amount = typedAmount ?? (proposal?.summary.valueAmount == null ? "" : String(proposal.summary.valueAmount));
   const currency = chosenCurrency ?? proposal?.summary.valueCurrency ?? "USD";
@@ -370,6 +375,13 @@ export function ProposalPage() {
         {back.label}
       </Link>
 
+      {trades ? (
+        <TradesProposal proposal={proposal!} trades={trades} deciding={deciding} onAnswer={asking}>
+          <div ref={moments}>{notice && <Alert tone="success">{notice}</Alert>}</div>
+          {errors.form && <Alert tone="danger">{errors.form}</Alert>}
+          {proposal?.summary.answerNote && <Alert tone={status === "APPROVED" ? "success" : "danger"}>{proposal.summary.answerNote}</Alert>}
+        </TradesProposal>
+      ) : (<>
       {/* Who it is for, where it stands, and what it was advised against: read together, so grouped together. */}
       <header className="space-y-4 rounded-2xl border border-line bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -714,6 +726,7 @@ export function ProposalPage() {
           </div>
         </div>
       </form>
+      </>)}
 
       {/* A proposal that has been sent is a record of advice given, so what happened to it is shown with it. */}
       {!writing && (
@@ -735,7 +748,7 @@ export function ProposalPage() {
         onClose={() => asking(null)}
       >
         <div className="space-y-4">
-          <p className="text-sm text-ink-muted">
+          {!trades && <p className="text-sm text-ink-muted">
             {toClient
               ? answering === "approve"
                 ? "Only once the client has told you they approve. This was sent to them to answer in the portal; "
@@ -749,7 +762,7 @@ export function ProposalPage() {
                   + "portfolio desk put this client back — they choose where each piece goes, and you are "
                   + "not asked again. Nobody else is asked, and the answer is written once."
                 : "You are answering for this client, and saying yes moves the money. Nobody else is asked, and the answer is written once."}
-          </p>
+          </p>}
           {/* The one thing that cannot be said after the press. Going past a band is a decision the firm
               makes rather than a mistake it blocks — so it is put in front of whoever is making it, in
               the window where they make it. */}
@@ -820,7 +833,7 @@ export function ProposalPage() {
         </div>
       </Dialog>
 
-      {!writing && proposal!.summary.valueAmount !== null && (
+      {!writing && !trades && proposal!.summary.valueAmount !== null && (
         <p className="text-xs text-ink-muted">
           Value {formatValue(proposal!.summary.valueAmount, proposal!.summary.valueCurrency)} ·{" "}
           {proposal!.summary.fromRebalance

@@ -24,6 +24,7 @@ import { formatDate } from "../../lib/labels";
 import { PAGE_SIZES, defaultPageSize } from "../../lib/page-sizes";
 import { QueueBar } from "../portfolios/queue-bar";
 import { QueueFilters } from "../portfolios/queue-filters";
+import { wholeMoney } from "../portfolios/rebalance-lines";
 import { saidFilters } from "../layout/list-report";
 import { csvOf, EXPORT_LIMIT } from "./proposal-export";
 import { ProposalsHeader } from "./proposals-header";
@@ -33,6 +34,7 @@ import {
   proposalStanding,
   proposalStatusTones,
   standingLabel,
+  tradesStanding,
 } from "./proposal-labels";
 
 /**
@@ -72,6 +74,11 @@ function waitingOnClient(proposal: ProposalRow) {
   return proposal.status === "PENDING" && !!proposal.answerBy;
 }
 
+/** What a list of sells and buys comes to on one side; a dash where it has none. */
+function traded({ trades }: ProposalRow, side: "sell" | "buy") {
+  return trades && (side === "sell" ? trades.sells : trades.buys) > 0 ? `${trades.currency} ${wholeMoney(trades[side])}` : "—";
+}
+
 /**
  * The columns a reader may move and take off, in the order the firm wrote them.
  *
@@ -85,7 +92,9 @@ function waitingOnClient(proposal: ProposalRow) {
  * is all your own work, a column repeating your name down every row says nothing, so it is not offered. A
  * reader who later gains somebody else's clients finds it back where the firm put it.
  */
-function movableFor({ showAdvisor, openedFrom, onMe, reader, theirPart }: {
+function movableFor({ fromRebalance, showAdvisor, openedFrom, onMe, reader, theirPart }: {
+  /** Whether the list is the bulk rebalances. */
+  fromRebalance: boolean;
   showAdvisor: boolean;
   openedFrom: string;
   onMe: boolean;
@@ -105,14 +114,16 @@ function movableFor({ showAdvisor, openedFrom, onMe, reader, theirPart }: {
           >
             {proposal.title}
           </Link>
-          {/* The reference and nothing else. The summary sat here too and said the title again in other
-              words, which took a second line of every row to repeat what the first had said. It is on the
-              proposal itself. The reference stays: it is what somebody searches by, and the row says it
-              nowhere else. */}
-          <span className="block text-xs text-ink-muted">{proposal.reference}</span>
+          {fromRebalance && <span className="block text-xs text-ink-muted">{proposal.reference}</span>}
         </>
       ),
     },
+    // The firm's own advice, where Bulk rebalancing sends its sells and buys (29 Dec 2026).
+    ...(fromRebalance ? [] : [
+      { id: "reference", label: "Reference", nowrap: true, cell: (proposal: ProposalRow) => proposal.reference },
+      { id: "sell", label: "Sell", nowrap: true, tone: "tabular-nums", cell: (proposal: ProposalRow) => traded(proposal, "sell") },
+      { id: "buy", label: "Buy", nowrap: true, tone: "tabular-nums", cell: (proposal: ProposalRow) => traded(proposal, "buy") },
+    ]),
     ...(showAdvisor
       ? [{
           id: "advisor",
@@ -159,6 +170,10 @@ function movableFor({ showAdvisor, openedFrom, onMe, reader, theirPart }: {
       label: "Status",
       cell: (proposal) => {
         const part = theirPart(proposal);
+        if (proposal.trades && proposal.status === "PENDING") {
+          const { said, tone } = tradesStanding(proposal);
+          return <Badge tone={tone}>{said}</Badge>;
+        }
         return (
           <>
             {/* Sent to the client, the badge says only "Waiting on client": the client is the row's first
@@ -287,11 +302,12 @@ export function ProposalsPage({ fromRebalance }: { fromRebalance?: boolean }) {
   // work by definition — a relationship manager answering for their own clients is always reading
   // something somebody else wrote.
   const showAdvisor = everyAdvisors || onMe;
-  const movable = movableFor({ showAdvisor, openedFrom, onMe, reader: user.id, theirPart });
+  const movable = movableFor({ fromRebalance: fromRebalance === true, showAdvisor, openedFrom, onMe, reader: user.id, theirPart });
   // Read before anything can return early, and kept apart for the two screens this component is: the
   // proposals a reader arranges are not the bulk rebalances, and one saved view over both would be a
   // view of whichever list they last touched.
-  const view = useTableView(fromRebalance ? "trade-logs" : "proposals", movable.map((one) => one.id));
+  const view = useTableView(fromRebalance ? "trade-logs" : "proposals", movable.map((one) => one.id),
+    fromRebalance ? [] : ["advisor", "value", "standing"]);
   const drag = useColumnDrag(view);
   const byId = new Map(movable.map((one) => [one.id, one]));
   const shownColumns = view.shown.map((id) => byId.get(id)).filter((one) => one !== undefined);

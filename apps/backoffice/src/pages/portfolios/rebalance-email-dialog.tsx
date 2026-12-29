@@ -1,18 +1,21 @@
-import { Button, Dialog, Field, TextArea, TextInput } from "@atomprive/ui";
+import type { ManagerToEmail } from "@atomprive/api-client/backoffice";
+import { Button, Dialog, Field, SelectInput, TextArea, TextInput } from "@atomprive/ui";
 import { Check, Copy, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatDate } from "../../lib/labels";
 import { Segments } from "../client-workspace/client-review-parts";
-import { emailText, hasAlert, type Checked, type Outside, type RebalanceEmail } from "./rebalance-lines";
+import { emailText, hasAlert, managerFor, type Checked, type Outside, type RebalanceEmail } from "./rebalance-lines";
 
 /** The email a client's recommendations make (29 Dec 2026, the user's card), to be copied: the platform sends nothing from here. */
-export function RebalanceEmailDialog({ clientName, currency, model, lines, outside, email, from, onChange, onClose }: {
+export function RebalanceEmailDialog({ clientName, currency, model, lines, outside, email, managers = [], from, onChange, onClose }: {
   clientName: string;
   currency: string;
   model: string;
   lines: Checked[];
   outside: Outside[];
   email: RebalanceEmail;
+  /** The client's relationship managers, one of whom an internal email goes to. */
+  managers?: ManagerToEmail[];
   /** Whoever is signed in, whose name the email ends with. */
   from: string;
   onChange: (email: RebalanceEmail) => void;
@@ -26,6 +29,13 @@ export function RebalanceEmailDialog({ clientName, currency, model, lines, outsi
   const who = email.audience;
   const alerts = lines.filter(hasAlert).length;
   const ready = lines.length - (email.withoutAlerts ? alerts : 0);
+  const manager = who === "INTERNAL" ? managerFor(email, managers) : null;
+  const to = (manager?.email ?? email.to[who]).trim();
+  // The greeting follows whoever is picked, unless it has been written over.
+  const pick = (next: ManagerToEmail) => onChange({
+    ...email, to: { ...email.to, INTERNAL: next.email },
+    greeting: { ...email.greeting, INTERNAL: ["", manager?.name].includes(email.greeting.INTERNAL.trim()) ? next.name : email.greeting.INTERNAL },
+  });
   const set = (part: "to" | "cc" | "greeting", value: string) => onChange({ ...email, [part]: { ...email[part], [who]: value } });
   const subject = `Recommendation · ${clientName} · ${formatDate(new Date().toISOString())}`;
 
@@ -34,7 +44,7 @@ export function RebalanceEmailDialog({ clientName, currency, model, lines, outsi
       .then(() => { setCopied(true); setWrong(null); }, () => setWrong("The email couldn't be copied. Select the text and copy it."));
     return (
       <Dialog open size="lg" title={subject} onClose={onClose}
-        description={[who === "INTERNAL" ? "Internal email" : "Client email", email.to[who].trim() && `To ${email.to[who].trim()}`, email.cc[who].trim() && `CC ${email.cc[who].trim()}`].filter(Boolean).join(" · ")}
+        description={[who === "INTERNAL" ? "Internal email" : "Client email", to && `To ${to}`, email.cc[who].trim() && `CC ${email.cc[who].trim()}`].filter(Boolean).join(" · ")}
         footer={(
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setText(null); setCopied(false); setWrong(null); }}>Back</Button>
@@ -74,7 +84,13 @@ export function RebalanceEmailDialog({ clientName, currency, model, lines, outsi
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <Field id="rebalance-to" label="To">
-          <TextInput id="rebalance-to" type="email" autoComplete="off" placeholder={who === "CLIENT" ? "Client email" : "RM email"} value={email.to[who]} onChange={(event) => set("to", event.target.value)} />
+          {manager ? (
+            <SelectInput id="rebalance-to" value={manager.id} onChange={(event) => pick(managers.find((one) => one.id === event.target.value) ?? manager)}>
+              {managers.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+            </SelectInput>
+          ) : (
+            <TextInput id="rebalance-to" type="email" autoComplete="off" placeholder={who === "CLIENT" ? "Client email" : "RM email"} value={email.to[who]} onChange={(event) => set("to", event.target.value)} />
+          )}
         </Field>
         <Field id="rebalance-cc" label="CC">
           <TextInput id="rebalance-cc" autoComplete="off" placeholder="Investment desk" value={email.cc[who]} onChange={(event) => set("cc", event.target.value)} />

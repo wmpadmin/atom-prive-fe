@@ -11,7 +11,7 @@ const equities: ClassStanding = { assetClass: "EQUITIES", assetClassName: "Equit
   drift: 15, standing: "BREACHED", band: { basis: null, breachAt: 10 }, subAssetBreached: null, allowance: 10 };
 const client = (customerId: string, clientName: string, requestStanding: ClientRebalance["requestStanding"] = "NONE"): ClientRebalance =>
   ({ customerId, clientName, clientCode: `C-${customerId}`, clientPhoto: null, advisors: [], currency: "USD", underManagement: 10_000, drift: 15, standing: "BREACHED",
-    lastRebalancedOn: null, requestStanding, classes: [equities] });
+    lastRebalancedOn: null, requestStanding, classes: [equities], ownCopy: false });
 const book = (modelPortfolioId: string, modelName: string, clients: ClientRebalance[]) =>
   ({ modelPortfolioId, modelName, clients, underManagement: 10_000, currency: "USD", unconverted: 0, toBuy: 1_500, toSell: 0, breached: clients.length });
 
@@ -24,7 +24,7 @@ function shown(address: string) {
   queries.setQueryData(getListRebalancingQueryKey("second"), book("second", "Aggressive", [client("3", "Third Family", "WAITING")]));
   queries.setQueryData(getGetClientPortfolioQueryKey("3"), { modelPortfolioId: "second", classes: [equities] });
   queries.setQueryData(getGetClientPortfolioQueryKey("4"), { modelPortfolioId: null, classes: [] });
-  queries.setQueryData(getGetClientRebalanceLinesQueryKey("3"), { customerId: "3", name: "Third Family", currency: "USD", cash: 0, lines: [] });
+  queries.setQueryData(getGetClientRebalanceLinesQueryKey("3"), { customerId: "3", name: "Third Family", currency: "USD", netAum: 9_500, cash: 0, lines: [], waiting: [], managers: [] });
   queries.setQueryData(getGetClientHoldingsBookQueryKey("3"), { customerId: "3", currency: "USD", bankFile: false, converted: null, groups: [], total: null,
     positions: [{ id: "p", name: "Index fund", assetClassName: "Equities", value: 5_500 }] });
   return renderToStaticMarkup(
@@ -60,6 +60,10 @@ describe("Bulk rebalancing, one client", () => {
     const page = words(shown("/bulk-rebalancing/3"));
     expect(page).not.toContain("Portfolio deviates");
     expect(page).not.toContain("Held against the allowed range");
+  });
+
+  it("says the client's Net AUM at the top", () => {
+    expect(words(shown("/bulk-rebalancing/3"))).toContain("Net AUM USD 9,500");
   });
 
   it("leads back to the list", () => {

@@ -1,6 +1,7 @@
 import { ApiError } from "@atomprive/api-client";
 import {
   useGetClientPortfolio,
+  useGetClientRebalanceLines,
   useListModelPortfolios,
   useListRebalancing,
   useRaiseProposalsFromRebalancing,
@@ -10,6 +11,7 @@ import {
   type ClientRebalance,
   type ModelsPage,
   type PortfolioStanding,
+  type RebalanceLines,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Avatar, Badge, Button, DateInput, Dialog, RequiredMark, SelectInput, cn } from "@atomprive/ui";
 import { ChevronRight, Receipt } from "lucide-react";
@@ -29,9 +31,11 @@ import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { driftLabel, driftTones, standingLabels, standingTones, underManagementLabel } from "./portfolio-labels";
 import { StaffStack } from "../clients/staff-stack";
 import { ClientScreenHeader } from "./client-screen-header";
+import { measuredName } from "./own-copy";
+import { OwnCopyStrip } from "./own-copy-strip";
 import { OPENS, clientsTable, opens } from "./figure-opens";
 import { ClientStandingMore } from "./portfolio-figures";
-import type { Recommendations } from "./rebalance-lines";
+import { wholeMoney, type Recommendations } from "./rebalance-lines";
 import { RebalancePanel } from "./rebalance-panel";
 
 /** The columns whose figure opens the client's breakdown. */
@@ -331,6 +335,8 @@ export function BulkRebalancingPage() {
     mutation: { onSuccess: (result) => setRaised(result) },
   });
 
+  const lines = useGetClientRebalanceLines<RebalanceLines, ApiError>(customerId, { query: { enabled: customerId !== "" } });
+
   const user = useStaffUser();
   const mayAsk = hasAnyAuthority(user, ...WRITES_PROPOSALS);
 
@@ -369,15 +375,22 @@ export function BulkRebalancingPage() {
     return (
       <div className="space-y-6">
         <ClientScreenHeader to="/bulk-rebalancing" list="Bulk rebalancing" client={client}
-          badges={client && <>{standingBadge(client)}{requestBadge(client)}</>}>
-          {client && `${client.clientCode} · ${rebalancing.data?.modelName} · ${underManagementLabel(client.underManagement, client.currency)}`}
+          badges={client && <>{standingBadge(client)}{requestBadge(client)}</>}
+          tile={lines.data && (
+            <dl className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+              <dt className="text-base font-bold">Net AUM</dt>
+              <dd className="text-2xl font-bold whitespace-nowrap tabular-nums">{lines.data.currency} {wholeMoney(lines.data.netAum)}</dd>
+            </dl>
+          )}>
+          {client && `${client.clientCode} · ${measuredName(rebalancing.data?.modelName ?? "", client.ownCopy)} · ${underManagementLabel(client.underManagement, client.currency)}`}
         </ClientScreenHeader>
         {failed && <Alert tone="danger">{failed.message}</Alert>}
+        {client && mayAsk && <OwnCopyStrip customerId={customerId} />}
         {client ? (
           <RebalancePanel
             key={customerId}
             client={client}
-            model={{ id: modelId, name: rebalancing.data?.modelName ?? "the model" }}
+            model={{ id: modelId, name: measuredName(rebalancing.data?.modelName ?? "the model", client.ownCopy) }}
             models={models.data?.items ?? []}
             mayRecommend={mayAsk}
             kept={recommended[customerId]}
