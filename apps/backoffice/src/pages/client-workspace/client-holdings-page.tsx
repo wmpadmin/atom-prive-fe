@@ -2,10 +2,12 @@ import { ApiError } from "@atomprive/api-client";
 import {
   useGetClientBanks,
   useGetClientHoldingsBook,
+  useGetClientIps,
   useReconcileClientHoldings,
   type ClientBanks,
   type ClientHoldingsBook,
   type ClientHoldingsCheck,
+  type ClientIps,
   type HoldingsGroup,
   type HoldingsPosition,
   type HoldingsSlice,
@@ -31,6 +33,7 @@ import { useDrill, type DrillBy } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { classWordOf, DOMICILE_NOT_STATED, domicileGroup } from "../security-master/security-master-format";
 import { SourceTag } from "./source-tags";
+import { AllocationCard } from "./allocation-card";
 import { ClientBankHoldings, type BankLineFocus } from "../../components/client-bank-holdings";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText } from "../../lib/money";
@@ -38,8 +41,8 @@ import { BankPriceTag, usePriceSource } from "./price-source";
 
 /**
  * A client's Consolidated Holdings, laid out the way the firm's own design draws it: what the lines are worth, cost and
- * have gained, realised and paid this year, where they sit by custodian and currency, the lines themselves grouped
- * and filtered, their tax lots, every movement, corporate actions, and the custodian reconciliation.
+ * have gained, realised and paid this year, each asset class against the model's band, where they sit by custodian and
+ * currency, the lines themselves grouped and filtered, their tax lots, every movement, corporate actions, and the custodian reconciliation.
  *
  * <p>Read only. The reconciliation is the Operations Holdings check itself, the same figures by the same rules. A client
  * whose figures come only from their bank's files is shown their lines exactly as sent, each in its own currency, with
@@ -124,13 +127,14 @@ export function ClientHoldingsPage() {
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Consolidated Holdings</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            {data.name} · all entities and custodians · positions as of {formatDate(data.asOf)} close
+            {data.name} · as of {formatDate(data.asOf)}
           </p>
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
       </header>
       <LayoutGrid view={view} screen="Consolidated Holdings" figures={data.bankFile ? undefined : holdingsFigures(data)} render={{
         kpis: <Kpis data={data} reconciliation={reconciliation} />,
+        allocation: <Allocation customerId={customerId} chart={cardChart(view, "allocation")} />,
         custodian: <CustodianCard data={inUsd} chart={cardChart(view, "custodian")} />,
         currency: <CurrencyCard data={inUsd} chart={cardChart(view, "currency")} />,
         pnl: <PnlCard data={inUsd} chart={cardChart(view, "pnl")} />,
@@ -141,22 +145,18 @@ export function ClientHoldingsPage() {
         recent: <RecentCard data={data} onFullLedger={fullLedger} />,
       }} />
       <ClientBankHoldings customerId={customerId} focus={focus?.kind === "bankLine" ? focus.line : null} />
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {data.converted ? `Figures in ${data.converted.file.currency} at FX rates${data.converted.file.ratesOn ? ` of ${formatDate(data.converted.file.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}{data.converted?.file.ratesOn && ` · FX rates of ${formatDate(data.converted.file.ratesOn)}`}</footer>
     </div>
   );
 }
 
 // Holdings by class was taken off (25 Nov 2026): Holdings by bank, under the cards, shows the lines by class.
-type HoldingsCard = "kpis" | "custodian" | "currency" | "pnl" | "lines" | "lots" | "recent";
+type HoldingsCard = "kpis" | "allocation" | "custodian" | "currency" | "pnl" | "lines" | "lots" | "recent";
 
 /** The screen's cards, in the firm's order: every card on by default. */
 const CARDS: Record<HoldingsCard, LayoutMeta> = {
   kpis: { title: "Key figures", charts: [...FIGURE_KINDS], group: "Summary", wide: true },
+  allocation: { title: "Strategic Asset Allocation · Target vs Actual", group: "Allocation", wide: true, charts: ["table", "grouped-bar", "horizontal-bar", "radar"] },
   custodian: { title: "By Custodian", group: "Breakdowns", charts: ["horizontal-bar", "donut", "mindmap", "table"] },
   currency: { title: "By Currency", group: "Breakdowns", charts: ["stacked-bar", "donut", "horizontal-bar", "mindmap", "table"] },
   pnl: { title: "Unrealised P&L by Asset Class", group: "Breakdowns", charts: ["horizontal-bar", "bar", "waterfall", "table"] },
@@ -324,10 +324,22 @@ function NoRate() {
   return <span className="inline-block rounded-sm border border-dashed border-amber-300 px-1 text-3xs font-medium whitespace-nowrap text-amber-700">no FX rate</span>;
 }
 
+/** The asset classes against the client's model, moved here from IPS Monitoring (25 Dec 2026) and still read as it reads them. */
+function Allocation({ customerId, chart }: { customerId: string; chart: CardChart }) {
+  const ips = useGetClientIps<ClientIps, ApiError>(customerId, useCurrencyParam());
+  const data = useInShownCurrency(ips.data);
+  if (data) return <AllocationCard data={data} chart={chart} />;
+  return (
+    <Card title={CARDS.allocation.title}>
+      {ips.isError ? <Alert tone="danger">{ips.error.message}</Alert> : <Empty>Reading the policy…</Empty>}
+    </Card>
+  );
+}
+
 function CustodianCard({ data, chart }: { data: ClientHoldingsBook; chart: CardChart }) {
   const drill = useDrill();
   return (
-    <Card title="By Custodian" lead="Book of record per custodian" picker={!data.bankFile && data.byCustodian.length > 0 && chart.picker}>
+    <Card title="By Custodian" picker={!data.bankFile && data.byCustodian.length > 0 && chart.picker}>
       {data.bankFile ? <FileByBank data={data} /> : !chart.own && data.byCustodian.length > 0 ? (
         <Shares slices={data.byCustodian} currency={data.currency} kind={chart} label="Holdings by custodian"
           onPick={(one) => drill?.({ by: "custodian", key: one.key, name: one.name })} />
@@ -339,7 +351,7 @@ function CustodianCard({ data, chart }: { data: ClientHoldingsBook; chart: CardC
 function CurrencyCard({ data, chart }: { data: ClientHoldingsBook; chart: CardChart }) {
   const drill = useDrill();
   return (
-    <Card title="By Currency" lead={data.bankFile ? "Each currency as the bank's files state it; not converted" : `Unhedged exposure in reporting currency (${data.currency})`}
+    <Card title="By Currency"
       picker={!data.bankFile && data.byCurrency.length > 0 && chart.picker}>
       {data.bankFile ? (
         data.fileTotals.length === 0 ? <FileBlock /> : (
@@ -384,7 +396,7 @@ function PnlCard({ data, chart }: { data: ClientHoldingsBook; chart: CardChart }
   const largest = Math.max(1, ...data.unrealisedByClass.map((one) => Math.abs(one.amount)));
   const classes = data.unrealisedByClass;
   return (
-    <Card title="Unrealised P&L by Asset Class" lead="Market value less cost basis" picker={!data.bankFile && classes.length > 0 && chart.picker}>
+    <Card title="Unrealised P&L by Asset Class" picker={!data.bankFile && classes.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : classes.length === 0 ? <Empty>No cost on file.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => signedCompact(value, data.currency)} height={240}
           label={chart.kind === "waterfall" ? "Each class's unrealised gain or loss, walked to the total" : "Unrealised gain or loss in each asset class"}
@@ -570,7 +582,7 @@ function LotsCard({ data, picked }: { data: ClientHoldingsBook; picked: Holdings
 /** The latest movements; "Full ledger" opens the Transactions tab, where the lines card is on the screen. */
 function RecentCard({ data, onFullLedger }: { data: ClientHoldingsBook; onFullLedger: (() => void) | null }) {
   return (
-    <Card title="Recent Transactions" lead={data.bankFile ? "As the bank's files state them" : "From bank statements, recorded flows, capital calls and events"}
+    <Card title="Recent Transactions"
       action={onFullLedger && <button type="button" onClick={onFullLedger} className="text-xs font-semibold text-primary-700 hover:underline">Full ledger</button>}>
       <Ledger data={data} limit={8} />
     </Card>
@@ -899,13 +911,6 @@ function Positions({ data, onPick, picked, focus }: {
           </tbody>
         </table>
       </div>
-      {!file && filtered && <p className="mt-2 text-3xs text-ink-muted italic">Group totals are the server's for the whole table, so they are not shown while a filter is on.</p>}
-      <p className="mt-2 text-3xs text-ink-muted italic">
-        {file ? "Lines exactly as the bank's files state them, under the bank's own class labels. The bank's cost price and total cost are its own figures, in each line's currency; unrealised P&L is not in the bank file and is not worked out from them. A dash (—) is a figure the bank's file does not hold."
-          : prices === "BANK"
-            ? "Select a line to see its tax lots. Price and value are each bank's own; a line no bank prices shows its value over the units held."
-            : "Select a line to see its tax lots. Price is the Security master's Last Price where it has one, else the bank's (marked bank); a line neither prices shows its value over the units held."}
-      </p>
     </>
   );
 }

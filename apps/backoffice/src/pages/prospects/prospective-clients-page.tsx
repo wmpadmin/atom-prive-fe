@@ -165,7 +165,6 @@ export function ProspectiveClientsPage() {
       <BackToOverview />
       <ListPageHeader
         title="Prospective Clients"
-        lead="Potential clients with their basic details. Track follow-ups and convert them to clients."
       >
         <ListReportButton list="Prospective clients" load={async () => toCsv(
           ["Reference", "Name", "Type", "Email", "Phone", "Assigned to", "Next follow-up", "Overdue", "Status"],

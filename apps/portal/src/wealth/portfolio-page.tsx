@@ -223,7 +223,6 @@ function Allocation({ data }: { data: Shown<PortfolioInsights> }) {
                 </li>
               ))}
             </ul>
-            <p className="text-center text-3xs text-ink-muted">Click a class to see its sub-classes.</p>
           </div>
         </Card>
       </Flow>
@@ -416,7 +415,7 @@ function Explainer({ data }: { data: Shown<PortfolioInsights> }) {
       </Card>
       <div>
         <h2 className="text-base font-bold text-ink">
-          Metric Table <span className="ml-2 text-xs font-normal text-ink-muted">The values below reflect activity for the selected period only, not cumulative totals.</span>
+          Metric Table
         </h2>
         <div className="mt-3 overflow-x-auto rounded-2xl border border-line bg-white">
           <div className="grid min-w-[900px] grid-cols-[180px_minmax(0,1fr)_180px]">
@@ -620,36 +619,37 @@ export function PortfolioPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[1.625rem] font-bold text-balance text-ink">Portfolio</h1>
-          <p className="mt-1 text-sm text-ink-muted">View performance, returns and portfolio allocation.</p>
-          <RestatedNote heldIn={insights.data?.heldIn} shownIn={insights.data?.currency} />
+      <header className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[1.625rem] font-bold text-balance text-ink">Portfolio</h1>
+            <RestatedNote heldIn={insights.data?.heldIn} shownIn={insights.data?.currency} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {tab !== "overview" && (
+              <Toggle label="Period" value={period} onChange={(next) => change("period", next)} options={PERIODS.map((one) => ({ id: one, label: one }))} />
+            )}
+            {insights.data && <ReportExport build={() => portfolioReport(insights.data!, period)} />}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {tab !== "overview" && (
-            <Toggle label="Period" value={period} onChange={(next) => change("period", next)} options={PERIODS.map((one) => ({ id: one, label: one }))} />
-          )}
-          {insights.data && <ReportExport build={() => portfolioReport(insights.data!, period)} />}
-        </div>
-      </div>
 
-      <div role="tablist" aria-label="Portfolio" className="flex gap-6 overflow-x-auto border-b border-line">
-        {TABS.map((one) => (
-          <button
-            key={one.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === one.id}
-            onClick={() => change("tab", one.id)}
-            className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${
-              tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            {one.label}
-          </button>
-        ))}
-      </div>
+        <div role="tablist" aria-label="Portfolio" className="flex gap-6 overflow-x-auto border-b border-line">
+          {TABS.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === one.id}
+              onClick={() => change("tab", one.id)}
+              className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${
+                tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"
+              }`}
+            >
+              {one.label}
+            </button>
+          ))}
+        </div>
+      </header>
 
       {insights.isError ? (
         <p className="rounded-2xl border border-line bg-white p-6 text-sm text-access-none-ink">Your portfolio could not be loaded. Refresh the page to try again.</p>

@@ -38,7 +38,6 @@ function StaffSessions({ open, onOpen }: { open: string | null; onOpen: (id: str
   return (
     <People
       title="Staff"
-      lead="Everybody at the firm, and the last time they signed into the back office."
       people={people.data}
       error={people.error}
       loading={people.isPending}
@@ -59,7 +58,6 @@ function ClientSessions({ open, onOpen }: { open: string | null; onOpen: (id: st
   return (
     <People
       title="Clients"
-      lead="Every client who has a way into the portal, and the last time they used it."
       people={people.data?.map((one) => ({ ...one, personId: one.clientLoginId }))}
       error={people.error}
       loading={people.isPending}
@@ -92,7 +90,6 @@ type ClientPerson = Omit<Person, "personId"> & { clientLoginId: string; customer
 /** The list of people, and whichever of them is open. */
 function People({
   title,
-  lead,
   people,
   error,
   loading,
@@ -102,7 +99,6 @@ function People({
   history,
 }: {
   title: string;
-  lead: string;
   people: Person[] | undefined;
   error: ApiError | null;
   loading: boolean;
@@ -119,7 +115,6 @@ function People({
     <section className="rounded-2xl border border-line bg-white">
       <div className="border-b border-line px-5 py-4">
         <h2 className="text-sm font-bold">{title}</h2>
-        <p className="mt-0.5 text-sm text-ink-muted">{lead}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[46rem]">

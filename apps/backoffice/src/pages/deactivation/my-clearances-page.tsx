@@ -43,10 +43,6 @@ export function MyClearancesPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">My clearance requests</h1>
-        <p className="mt-1 max-w-prose text-sm text-ink-muted">
-          Clients the firm is thinking of letting go, where one of your desks has been asked whether
-          anything of yours is still outstanding.
-        </p>
       </header>
 
       {mine.isPending ? (

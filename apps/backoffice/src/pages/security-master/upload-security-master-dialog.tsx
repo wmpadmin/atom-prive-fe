@@ -1,14 +1,10 @@
 import { ApiError, http } from "@atomprive/api-client";
-import {
-  getCheckSecurityMasterUrl,
-  getUploadSecurityMasterUrl,
-  type SecurityMasterCheck,
-  type SecurityMasterUpload,
-} from "@atomprive/api-client/backoffice";
+import type { SecurityMasterCheck, SecurityMasterUpload } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn, Dialog } from "@atomprive/ui";
 import { FileSpreadsheet } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { formatDate, formatDateTime } from "../../lib/labels";
+import { counted, type MasterKind } from "./master-kinds";
 
 /** The most a day's file may be, as the server holds it. */
 const MOST = 10 * 1024 * 1024;
@@ -18,7 +14,8 @@ const MOST = 10 * 1024 * 1024;
  * column. A row with a problem of its own is kept out and the rest can be saved (2 Dec 2026); a problem with the file
  * itself keeps all of it out. A day already uploaded is said before it is replaced. Nothing is saved until the click.
  */
-export function UploadSecurityMasterDialog({ onClose, onSaved }: {
+export function UploadSecurityMasterDialog({ kind, onClose, onSaved }: {
+  kind: MasterKind;
   onClose: () => void;
   onSaved: (upload: SecurityMasterUpload) => void;
 }) {
@@ -44,7 +41,7 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
     const form = new FormData();
     form.append("file", chosen);
     try {
-      setCheck(await http<SecurityMasterCheck>(getCheckSecurityMasterUrl(), { method: "POST", body: form }));
+      setCheck(await http<SecurityMasterCheck>(kind.checkUrl(), { method: "POST", body: form }));
     }
     catch (caught) {
       setProblem(caught instanceof ApiError ? caught.message : "The file could not be checked. Try again.");
@@ -61,7 +58,7 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
     const form = new FormData();
     form.append("file", file);
     try {
-      onSaved(await http<SecurityMasterUpload>(getUploadSecurityMasterUrl({ replace: check.replaces != null }),
+      onSaved(await http<SecurityMasterUpload>(kind.uploadUrl(check.replaces != null),
         { method: "POST", body: form }));
     }
     catch (caught) {
@@ -77,8 +74,8 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
   const skipping = ready && check.skippedRows > 0;
 
   return (
-    <Dialog open size="xl" title="Upload security master"
-      description="The day's file in the client's template (sheet Holdings Data). One as-of date per file."
+    <Dialog open size="xl" title={kind.uploadLabel}
+      description={kind.upload.description}
       onClose={onClose}>
       <div className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
@@ -93,7 +90,7 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
                   : check ? [
                     check.asOf ? `As of ${formatDate(check.asOf)}` : null,
                     refused ? `${check.rowCount} ${check.rowCount === 1 ? "row" : "rows"} read`
-                      : `${check.securityCount.toLocaleString()} ${check.securityCount === 1 ? "security" : "securities"}`,
+                      : counted(kind, check.securityCount),
                     skipping ? `${check.skippedRows} ${check.skippedRows === 1 ? "row" : "rows"} skipped` : null,
                     check.examplesSkipped ? `${check.examplesSkipped} example ${check.examplesSkipped === 1 ? "row" : "rows"} skipped` : null,
                     refused || skipping ? null : "no problems found",
@@ -125,12 +122,12 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
                 choose a file
               </button>
             </p>
-            <p className="mt-1 text-xs text-ink-muted">The client's template or their Bloomberg export, every asset class in one sheet. Up to 10 MB.</p>
+            <p className="mt-1 text-xs text-ink-muted">{kind.upload.hint}</p>
           </div>
         )}
         <input ref={picker} type="file"
           accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="sr-only" aria-label="Security master file"
+          className="sr-only" aria-label={`${kind.title} file`}
           onChange={(event) => { void choose(event.target.files); event.target.value = ""; }} />
 
         {check && (refused || skipping) && (
@@ -147,8 +144,8 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
                 <span className="block font-semibold">
                   {check.skippedRows} {check.skippedRows === 1 ? "row" : "rows"} will be left out
                 </span>
-                Each has a problem of its own, listed below. The other {check.securityCount.toLocaleString()} securities are
-                saved when you upload.
+                Each has a problem of its own, listed below. The other {counted(kind, check.securityCount)}{" "}
+                {check.securityCount === 1 ? "is" : "are"} saved when you upload.
               </Alert>
             )}
             <div className="max-h-72 overflow-auto rounded-xl border border-line">
@@ -183,7 +180,7 @@ export function UploadSecurityMasterDialog({ onClose, onSaved }: {
           <Alert tone="warning">
             <span className="block font-semibold">{formatDate(check.replaces.asOf)} is already uploaded</span>
             {check.replaces.fileName}, {formatDateTime(check.replaces.uploadedAt)} by {check.replaces.uploadedBy},{" "}
-            {check.replaces.rowCount} securities. Uploading this file replaces that day; the earlier upload stays in the
+            {counted(kind, check.replaces.rowCount)}. Uploading this file replaces that day; the earlier upload stays in the
             history, marked Replaced.
           </Alert>
         )}

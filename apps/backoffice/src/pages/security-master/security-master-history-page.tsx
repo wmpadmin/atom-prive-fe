@@ -1,11 +1,10 @@
-import { ApiError } from "@atomprive/api-client";
-import { useGetSecurityMaster, type SecurityMaster } from "@atomprive/api-client/backoffice";
 import { Alert, Button, cn, FilterMenu, Pagination } from "@atomprive/ui";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatDate, formatDateTime, roleLabel } from "../../lib/labels";
 import { PAGE_SIZES } from "../../lib/page-sizes";
+import { SECURITIES, useMaster, type MasterKind } from "./master-kinds";
 import { SecurityMasterCrumbs } from "./security-master-page";
 
 type Status = "ALL" | "CURRENT" | "REPLACED";
@@ -14,8 +13,8 @@ type Status = "ALL" | "CURRENT" | "REPLACED";
  * The Security master's history (26 Nov 2026): every day's Excel upload on a screen of its own, newest first — a day
  * uploaded twice shows both, the earlier marked Replaced. A row opens that upload's securities on the Security master.
  */
-export function SecurityMasterHistoryPage() {
-  const master = useGetSecurityMaster<SecurityMaster, ApiError>();
+export function SecurityMasterHistoryPage({ kind = SECURITIES }: { kind?: MasterKind }) {
+  const master = useMaster(kind);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("ALL");
@@ -33,20 +32,16 @@ export function SecurityMasterHistoryPage() {
   const pageRows = shown.slice(page * size, (page + 1) * size);
   const days = new Set(uploads.map((one) => one.asOf)).size;
   const replaced = uploads.filter((one) => one.replacedAt != null).length;
-  const open = (id: string) => navigate(`/security-master/uploads/${id}`);
+  const open = (id: string) => navigate(`${kind.path}/uploads/${id}`);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <SecurityMasterCrumbs here="History" />
-          <h1 className="mt-2 text-[1.625rem] font-bold">Security master history</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-            Every day's Excel upload, newest first. Click a row to open that day's securities. A refused file is never
-            saved, so it is not listed.
-          </p>
+          <SecurityMasterCrumbs kind={kind} here="History" />
+          <h1 className="mt-2 text-[1.625rem] font-bold">{kind.title} history</h1>
         </div>
-        <Button variant="secondary" onClick={() => navigate("/security-master")}>
+        <Button variant="secondary" onClick={() => navigate(kind.path)}>
           <ChevronLeft aria-hidden="true" className="size-4" />
           Back to the latest day
         </Button>
@@ -82,7 +77,7 @@ export function SecurityMasterHistoryPage() {
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-semibold">As of</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">File</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Securities</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{kind.countHeading}</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Uploaded</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">By</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
@@ -96,7 +91,7 @@ export function SecurityMasterHistoryPage() {
               {master.data && shown.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-6 text-ink-muted">
-                    {uploads.length === 0 ? "No security master uploaded yet." : "No upload matches."}
+                    {uploads.length === 0 ? `${kind.empty.heading}.` : "No upload matches."}
                   </td>
                 </tr>
               )}
@@ -119,7 +114,7 @@ export function SecurityMasterHistoryPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Link to={`/security-master/uploads/${one.id}`} onClick={(event) => event.stopPropagation()}
+                    <Link to={`${kind.path}/uploads/${one.id}`} onClick={(event) => event.stopPropagation()}
                       className="inline-flex items-center gap-0.5 font-semibold text-primary-600 hover:text-primary-700">
                       Open
                       <ChevronRight aria-hidden="true" className="size-4" />

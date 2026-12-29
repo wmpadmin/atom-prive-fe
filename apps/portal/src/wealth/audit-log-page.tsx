@@ -100,10 +100,9 @@ export function AuditLogPage() {
 
   return (
     <div className="space-y-5">
-      <div>
+      <header>
         <h1 className="text-[1.625rem] font-bold text-balance text-ink">Audit Log</h1>
-        <p className="mt-1 text-sm text-ink-muted">Every access, sharing, family and sign-in event that involves you.</p>
-      </div>
+      </header>
 
       <section className="rounded-2xl border border-line bg-white p-5">
         <div className="mb-4 flex flex-wrap items-center gap-3">

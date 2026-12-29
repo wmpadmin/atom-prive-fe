@@ -71,10 +71,6 @@ export function HoldingsCheckPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Holdings check</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          What each bank says a client holds, beside what the firm's file says. Compared, not used: clients still see the
-          firm's figures.
-        </p>
       </header>
 
       <FeedTabs />

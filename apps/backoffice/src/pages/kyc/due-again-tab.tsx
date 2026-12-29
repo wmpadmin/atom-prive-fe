@@ -91,10 +91,10 @@ export function DueAgainTab({ lines, failed }: { lines: FreshCopy[] | undefined;
       {failed && <Alert tone="danger">{failed}</Alert>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Overdue" count={count("OVERDUE")} hint="Past the day it was due" />
-        <Tile label="Due in 30 days" count={count("SOON")} hint="Not overdue yet" />
-        <Tile label="After onboarding" count={count("AFTER_ONBOARDING")} hint="Asked once onboarded" />
-        <Tile label="All" count={count("")} hint="Every paper due" />
+        <Tile label="Overdue" count={count("OVERDUE")} />
+        <Tile label="Due in 30 days" count={count("SOON")} />
+        <Tile label="After onboarding" count={count("AFTER_ONBOARDING")} />
+        <Tile label="All" count={count("")} />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -176,12 +176,11 @@ export function DueAgainTab({ lines, failed }: { lines: FreshCopy[] | undefined;
   );
 }
 
-function Tile({ label, count, hint }: { label: string; count?: number; hint: string }) {
+function Tile({ label, count }: { label: string; count?: number }) {
   return (
     <div className="rounded-2xl border border-line bg-white px-5 py-4">
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
       <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
     </div>
   );
 }

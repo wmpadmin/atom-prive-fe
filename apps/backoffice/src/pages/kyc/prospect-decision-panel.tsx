@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 import { useEffect } from "react";
 import { formatDateTime } from "../../lib/labels";
 import { ComplianceDecision } from "../prospects/compliance-review";
+import { checksOf } from "../prospects/holder-count";
 import { profileWord, useProspectForms, type FormsView, type HolderForm } from "../prospects/prospect-forms-api";
 import { newestFile, owedPaper, paperDone } from "../prospects/section-status";
 import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
@@ -96,10 +97,13 @@ function wealthOf(view: WealthView | undefined, holder: HolderPapers): HolderWea
     ?? (holder.primary ? tables.find((one) => one.primary) : undefined);
 }
 
+/** Somebody around a trust (28 Dec 2026): they have documents only, the wealth table and the forms being the trust's. */
+const aroundATrust = (holder: HolderPapers) => Boolean(holder.role) && !holder.primary;
+
 /** A holder's own forms, as the KYC page's Forms card finds them: by customer, or the only holder's (an entity's). */
 function formsOf(view: FormsView | undefined, holder: HolderPapers): HolderForm[] {
   const own = view?.holders.find((one) => one.customerId === holder.customerId)
-    ?? (view?.entity || view?.holders.length === 1 ? view?.holders[0] : undefined);
+    ?? (!aroundATrust(holder) && (view?.entity || view?.holders.length === 1) ? view?.holders[0] : undefined);
   return (own?.forms ?? []).filter((form) => form.asked);
 }
 
@@ -124,7 +128,7 @@ export function HolderSummary({ holder, checks, wealth, wealthLoaded, forms, for
   forms: HolderForm[];
   formsLoaded: boolean;
 }) {
-  const availability = new Map(checks.map((one) => [one.paperId, one.availability]));
+  const availability = new Map(checksOf(checks, holder).map((one) => [one.paperId, one.availability]));
   const owed = holder.papers.filter(owedPaper);
   const left = owed.filter((paper) => !paperDone(paper, paper.paperId ? availability.get(paper.paperId) : null));
   const done = owed.length - left.length;
@@ -133,13 +137,17 @@ export function HolderSummary({ holder, checks, wealth, wealthLoaded, forms, for
     // inset, each label on the first line of its value, nothing running past the card on a narrow screen.
     <div className="rounded-xl border border-line px-5 py-3">
       <p className="text-sm font-semibold">{holder.name}
-        <span className="font-normal text-ink-muted"> · {holder.primary ? "primary holder" : "joint holder"}</span></p>
+        <span className="font-normal text-ink-muted"> · {holder.role ?? (holder.primary ? "primary holder" : "joint holder")}</span></p>
       {/* The label column fits the longest form name on one line (14 Dec 2026). */}
       <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-6 gap-y-1.5 text-sm">
         <dt className="py-px text-ink-muted">Papers</dt>
         <dd className="flex flex-wrap items-center gap-2"><Badge tone={left.length === 0 ? "success" : "warning"}>{done} of {owed.length} approved</Badge></dd>
-        <dt className="py-px text-ink-muted">Wealth table</dt>
-        <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">{wealthLoaded ? <WealthState wealth={wealth} /> : <span className="text-ink-muted">Loading…</span>}</dd>
+        {!aroundATrust(holder) && (
+          <>
+            <dt className="py-px text-ink-muted">Wealth table</dt>
+            <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">{wealthLoaded ? <WealthState wealth={wealth} /> : <span className="text-ink-muted">Loading…</span>}</dd>
+          </>
+        )}
         {!formsLoaded && <><dt className="py-px text-ink-muted">Forms</dt><dd className="text-ink-muted">Loading…</dd></>}
         {forms.map((form) => (
           <FormRow key={form.form} form={form} />

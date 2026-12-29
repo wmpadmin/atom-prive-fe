@@ -17,6 +17,13 @@ export const ASSET_CLASSES = [
   { id: "FIXED_INCOME_FUND", label: "Fixed Income Fund", tone: "bg-orange-50 text-orange-700" },
 ] as const;
 
+/** The types a structured product is of (25 Dec 2026), in the same tones as the classes they go under. */
+export const PRODUCT_TYPES = [
+  { id: "EQUITY", label: "Equity", tone: "bg-primary-50 text-primary-700" },
+  { id: "FIXED_INCOME", label: "Fixed Income", tone: "bg-emerald-50 text-emerald-700" },
+  { id: "ALTERNATIVE", label: "Alternative", tone: "bg-amber-50 text-amber-800" },
+] as const;
+
 export type AssetClass = (typeof ASSET_CLASSES)[number]["id"];
 
 export function assetClassLabel(id: string | undefined): string {
@@ -61,6 +68,7 @@ export function cellText(column: { key: string; type: string; decimals: number |
   value: string | undefined, day: (iso: string) => string): string | null {
   if (value == null || value === "") return null;
   if (column.key === "asset_class") return assetClassLabel(value);
+  if (column.key === "product_type") return PRODUCT_TYPES.find((one) => one.id === value)?.label ?? value;
   if (COUNTRY_COLUMNS.has(column.key)) return countryName(value);
   if (column.type === "DATE") return day(value);
   if (!isNumeric(column.type)) return value;

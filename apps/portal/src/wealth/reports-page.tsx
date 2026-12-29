@@ -74,10 +74,9 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[1.625rem] font-bold text-balance text-ink">Reports</h1>
-          <p className="mt-1 text-sm text-ink-muted">Every step of every sharing arrangement you are part of, in the order it happened.</p>
         </div>
         <button
           type="button"
@@ -88,7 +87,7 @@ export function ReportsPage() {
           <Download aria-hidden="true" className="size-4" />
           Export {rows.length > 0 ? `${rows.length} ${rows.length === 1 ? "row" : "rows"}` : ""} as CSV
         </button>
-      </div>
+      </header>
 
       {report.isError && <p role="alert" className="rounded-xl bg-access-none-soft px-4 py-3 text-sm text-access-none-ink">{report.error.message}</p>}
 
@@ -210,15 +209,8 @@ export function ReportsPage() {
 
         <aside className="space-y-4">
           <Note title="What is on this report">
-            <p>Every request, every answer, every revocation, and every day a shared account was read — between you and the people in your family group.</p>
-            <p>It does not show when the firm's own staff opened your file. That is recorded separately; ask your relationship manager for it.</p>
-            <p>The report shows your most recent 500 events.</p>
-          </Note>
-          <Note title="Why an account is not always named">
-            <p>An account is named where it is yours, or where it was you who read it. Otherwise the report says something happened without showing what it was.</p>
-          </Note>
-          <Note title="Exporting">
-            <p>The CSV holds exactly the rows on screen, filters and all, ready for Excel.</p>
+            <p>Your most recent 500 events.</p>
+            <p>It does not show when the firm's own staff opened your file; ask your relationship manager for that.</p>
           </Note>
         </aside>
       </div>

@@ -140,10 +140,6 @@ export function DeliveriesPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Notification log</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every email the platform sent, with what became of it. Delivered and Opened arrive once a mail provider
-          reports them back; until then a send is recorded as Sent.
-        </p>
       </header>
 
       {deliveries.data && deliveries.data.failedToday > 0 && (

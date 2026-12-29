@@ -146,11 +146,15 @@ const ADMINS_MENU: { to: string; label?: string; under?: string }[] = [
   // What the platform runs on: its configuration and the bank feeds. Holdings check, what the banks say each
   // client holds beside the firm's file, is a tab of Bank feeds since 21 Nov 2026, not an entry of its own.
   { to: "/config" },
+  // The roles in a trust and what each is asked for, which the Admin and Compliance keep (28 Dec 2026).
+  { to: "/kyc-checklist" },
   { to: "/ingestion", label: "Bank feeds" },
   // The banks' holdings files, which the Admin uploads as well as the portfolio desk.
   { to: "/bank-holdings" },
   // Each day's Bloomberg security data, which the Admin uploads as well as the portfolio desk (26 Nov 2026).
   { to: "/security-master" },
+  // And each day's structured products, which come apart from it (25 Dec 2026).
+  { to: "/structured-product-master" },
   // Reading back: the reports, then the narrower trail before the wider one - family access is one question
   // asked of the trail, and the audit log is every question at once.
   { to: "/reports" },
@@ -267,6 +271,15 @@ const allNavigation: {
     onlyFor: ["PORTFOLIO_MANAGER", "ADMIN"],
   },
   {
+    // Each day's structured products, which come apart from the Security master's securities (25 Dec 2026), opened to a
+    // role the same way.
+    to: "/structured-product-master",
+    label: "Structured product master",
+    icon: Database,
+    authority: null,
+    onlyFor: ["PORTFOLIO_MANAGER", "ADMIN"],
+  },
+  {
     to: "/model-portfolios",
     label: "Model portfolios",
     icon: Layers,
@@ -276,7 +289,7 @@ const allNavigation: {
   {
     to: "/drift",
     label: "Drift & deviations",
-    at: (path) => path === "/drift",
+    at: (path) => path === "/drift" || path.startsWith("/drift/"),
     icon: TriangleAlert,
     authority: READS_CLIENT_PORTFOLIOS,
     onlyFor: ["PORTFOLIO_MANAGER"],
@@ -390,7 +403,6 @@ const allNavigation: {
     label: "What KYC asks for",
     icon: ListChecks,
     authority: "APPROVE_ONBOARDING:CHANGE",
-    notFor: ["ADMIN"],
   },
   {
     to: "/client-documents",

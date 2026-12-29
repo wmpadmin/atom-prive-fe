@@ -17,7 +17,7 @@ export function PreferencesTab() {
 
   return (
     <div className="space-y-6">
-      <Panel icon={<Palette />} title="Appearance" lead="Light or dark.">
+      <Panel icon={<Palette />} title="Appearance">
         <div className="grid gap-3 sm:grid-cols-2">
           <ThemeChoice on={preference === "light"} onChoose={() => choose("light")} title="Light" icon={<Sun aria-hidden="true" className="size-4" />} swatch="#ffffff" ink="#334155" />
           <ThemeChoice on={preference === "dark"} onChoose={() => choose("dark")} title="Dark" icon={<Moon aria-hidden="true" className="size-4" />} swatch="#0f172a" ink="#cbd5e1" />
@@ -28,7 +28,7 @@ export function PreferencesTab() {
       </Panel>
 
       <Pair>
-        <Panel icon={<Globe />} title="Language and region" lead="What the platform reads in, and how it counts.">
+        <Panel icon={<Globe />} title="Language and region">
           <Settings>
             <Setting label="Language" htmlFor="language">
               <SelectInput id="language" value="en-GB" disabled onChange={() => {}}>
@@ -55,18 +55,10 @@ export function PreferencesTab() {
               </SelectInput>
             </Setting>
           </Settings>
-          <NotYet>
-            Not connected yet, and shown as the platform actually behaves. There is one set of strings
-            behind every screen, and every time is stored against UTC, so those two have exactly one
-            honest answer — a picker offering a second would change nothing but a reader's expectations.
-            Currency is not one of them: the firm holds nine, a portfolio is measured in its own and a
-            bank account in whatever the bank keeps it in, so a figure carries its currency rather than
-            borrowing one from here. Date and time shape, which <em>is</em> a reader's to set, is on the
-            Workspace tab.
-          </NotYet>
+          <NotYet>Not connected yet</NotYet>
         </Panel>
 
-        <Panel icon={<Accessibility />} title="Accessibility" lead="Making the platform easier to read and to work.">
+        <Panel icon={<Accessibility />} title="Accessibility">
           <SwitchRow title="Reduce motion" lead="Stops things sliding and fading in.">
             <Switch on={false} label="Reduce motion" disabled onChange={() => {}} />
           </SwitchRow>
@@ -79,11 +71,7 @@ export function PreferencesTab() {
           <SwitchRow title="Larger text" lead="Everything a step up, layout unchanged.">
             <Switch on={false} label="Larger text" disabled onChange={() => {}} />
           </SwitchRow>
-          <NotYet>
-            Not connected yet as switches. Reduced motion is already honoured from this machine's own
-            setting rather than from here, so a reader who has asked their system for it has it on every
-            screen — these would be a way to ask for it on the platform alone.
-          </NotYet>
+          <NotYet>Not connected yet</NotYet>
         </Panel>
       </Pair>
     </div>

@@ -67,7 +67,7 @@ export function ManagementInformationPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="MIS"
-        lead={`The firm, not a client. How much, which way it is moving, and how busy. As at ${formatDate(asOf)}, in ${currency}.`}
+        lead={`As at ${formatDate(asOf)}, in ${currency}.`}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -125,7 +125,6 @@ export function ManagementInformationPage() {
         <section className="rounded-2xl border border-line bg-white">
           <div className="px-6 pt-5">
             <h2 className="text-base font-bold">Assets by model</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Biggest first. Only the plans somebody is actually on.</p>
           </div>
           <div className="mt-4 overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -192,10 +191,6 @@ export function ManagementInformationPage() {
               onClick={open?.("Net in this quarter", quarterFigure)} />
           </dl>
           {/* Nothing records what a rebalance actually traded, so the figure is not invented. */}
-          <p className="mt-4 border-t border-line pt-3 text-xs text-ink-muted">
-            What rebalances traded is not here: the platform records the day a portfolio was put back to its
-            model, not the trades it took to do it.
-          </p>
         </section>
       </div>
     </div>

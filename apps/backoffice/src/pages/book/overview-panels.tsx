@@ -579,10 +579,7 @@ export function PortfolioTablePanel({ cfg, context }: { cfg: PanelConfig | null 
         </table>
       </div>
       <p className="mt-2 shrink-0 text-xs text-ink-muted">
-        Data as of {formatDate(to)}. A holding&apos;s return is its change in value; money moved into or out of it counts as
-        change until trades come from the custodian feed, so below the total its TWR and absolute return read the same. The
-        total&apos;s TWR leaves out money paid in or taken out; its absolute return does not. Owned assets and loans have no
-        daily history.
+        As of {formatDate(to)}
       </p>
     </div>
   );

@@ -260,12 +260,12 @@ export function KycDocumentReviewPage() {
       <div className={cn("grid gap-4 sm:grid-cols-2", tab === "WORLD_CHECK" ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
         <Tile label="Every decision" count={history.data?.every} note={newestFirst ? "Latest first" : "Oldest first"}
           dot="bg-primary-600" chosen={decision === undefined} onChoose={() => choose(undefined)} />
-        <Tile label="Approved" count={history.data?.approved} note="Signed off by Compliance" dot="bg-emerald-500"
+        <Tile label="Approved" count={history.data?.approved} dot="bg-emerald-500"
           chosen={decision === "APPROVED"} onChoose={() => choose("APPROVED")} />
-        <Tile label="Rejected" count={history.data?.rejected} note="Returned with a reason" dot="bg-red-500"
+        <Tile label="Rejected" count={history.data?.rejected} dot="bg-red-500"
           chosen={decision === "REJECTED"} onChoose={() => choose("REJECTED")} />
         {tab !== "WORLD_CHECK" && (
-          <Tile label="Re-upload" count={history.data?.reUpload} note="A better copy asked for" dot="bg-amber-500"
+          <Tile label="Re-upload" count={history.data?.reUpload} dot="bg-amber-500"
             chosen={decision === "RE_UPLOAD"} onChoose={() => choose("RE_UPLOAD")} />
         )}
       </div>
@@ -447,7 +447,7 @@ function Tile({
 }: {
   label: string;
   count: number | undefined;
-  note: string;
+  note?: string;
   dot: string;
   chosen: boolean;
   onChoose: () => void;
@@ -467,7 +467,7 @@ function Tile({
         <span aria-hidden="true" className={cn("size-2 rounded-full", dot)} />
       </div>
       <p className="mt-1 text-2xl font-bold tabular-nums">{count ?? "—"}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
+      {note && <p className="mt-0.5 text-xs text-ink-muted">{note}</p>}
     </button>
   );
 }

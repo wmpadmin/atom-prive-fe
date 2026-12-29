@@ -161,7 +161,6 @@ export function PortfolioSettingsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Portfolio settings</h1>
-          <p className="mt-1 text-sm text-ink-muted">Configure portfolio rules, asset classes, alerts, reporting and access.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {held && (
@@ -208,15 +207,15 @@ export function PortfolioSettingsPage() {
       {tab === "general" && <GeneralTab />}
 
       {tab === "classes" && (
-        <Card icon={<Layers />} title="Asset classes" lead="The asset classes, sub-assets and lines portfolios are counted in.">
+        <Card icon={<Layers />} title="Asset classes">
           <AssetClassesTab lean />
         </Card>
       )}
 
       {tab === "drift" && (
-        <Card icon={<Gauge />} title="Drift & rebalancing" lead="How far a portfolio may drift from its target, and what happens when it does.">
+        <Card icon={<Gauge />} title="Drift & rebalancing">
           <div className="grid gap-4 lg:grid-cols-2">
-            <Box icon={<Gauge />} title="Drift thresholds" lead="Percentage points from target, at each depth. A new model starts from these.">
+            <Box icon={<Gauge />} title="Drift thresholds">
               {/* One under another, so the box fills the height of the rules beside it rather than leaving it empty. */}
               <div className="space-y-3">
                 <Figure id="set-class" label="Asset class drift" value={typed.classBreachAt} error={errors.fields.classBreachAt}
@@ -228,7 +227,7 @@ export function PortfolioSettingsPage() {
                   onChange={(value) => set({ insideSubAssetBreachAt: asFigure(value, typed.insideSubAssetBreachAt) })} />
               </div>
             </Box>
-            <Box icon={<RefreshCw />} title="Rebalancing rules" lead="What happens when a portfolio drifts past its limit.">
+            <Box icon={<RefreshCw />} title="Rebalancing rules">
               <div className="space-y-2.5 text-sm" role="radiogroup" aria-label="When a portfolio drifts past its limit">
                 <Radio checked label="Raise an alert only" />
                 <Radio checked={false} disabled label="Create a rebalance recommendation" />
@@ -236,7 +235,7 @@ export function PortfolioSettingsPage() {
               </div>
               <NotYet>Alerts are what the platform does today; a rebalance is raised by hand from Bulk rebalancing.</NotYet>
             </Box>
-            <Box icon={<Clock />} title="Proposals" lead="How long a client has to approve or reject a proposal sent to them.">
+            <Box icon={<Clock />} title="Proposals">
               <Field id="set-answer-days" label="Days to answer" required error={errors.fields.proposalAnswerDays}>
                 <span className="relative block max-w-48">
                   <TextInput {...describedBy("set-answer-days", errors.fields.proposalAnswerDays)} id="set-answer-days"
@@ -245,9 +244,9 @@ export function PortfolioSettingsPage() {
                   <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-muted">days</span>
                 </span>
               </Field>
-              <p className="mt-2 text-xs text-ink-muted">An unanswered proposal expires after this, and nothing moves. Between 1 and 90.</p>
+              <p className="mt-2 text-xs text-ink-muted">Between 1 and 90</p>
             </Box>
-            <Box icon={<Clock />} title="Performance" lead="The risk-free rate every excess-over-cash figure is read against.">
+            <Box icon={<Clock />} title="Performance">
               <Field id="set-risk-free" label="Risk-free rate (3-month T-bill)" error={errors.fields.riskFreePercent}>
                 <span className="relative block max-w-48">
                   <TextInput {...describedBy("set-risk-free", errors.fields.riskFreePercent)} id="set-risk-free"
@@ -256,14 +255,13 @@ export function PortfolioSettingsPage() {
                   <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-muted">% a year</span>
                 </span>
               </Field>
-              <p className="mt-2 text-xs text-ink-muted">Sharpe, Sortino and Jensen's alpha are read against it; while it is not set, none of them is shown.</p>
             </Box>
           </div>
         </Card>
       )}
 
       {tab === "alerts" && (
-        <Card icon={<Bell />} title="Alerts & notifications" lead="What the platform watches for, who hears about it, and how often."
+        <Card icon={<Bell />} title="Alerts & notifications"
           action={<Button variant="secondary" size="sm" disabled>+ Add alert</Button>}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -310,10 +308,6 @@ export function PortfolioSettingsPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-ink-muted">
-            Drift is looked for every morning at 6:30 Dubai on every client on a model, and each alert goes to the bell of the
-            client&rsquo;s own managers. The other three wait for the valuation feed, cash targets and the order system.
-          </p>
           <RiskReviewBox />
         </Card>
       )}
@@ -321,7 +315,7 @@ export function PortfolioSettingsPage() {
       {tab === "reporting" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <ReportsBox />
-          <Card icon={<Mail />} title="Email settings" lead="The daily email of allocation alerts, and the wording of the platform's emails.">
+          <Card icon={<Mail />} title="Email settings">
             <div className="space-y-4">
               <div className="grid items-end gap-3 sm:grid-cols-[auto_1fr_1fr]">
                 <Field id="set-digest" label="Send daily email">
@@ -358,7 +352,6 @@ export function PortfolioSettingsPage() {
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-muted">Each hears about their own clients only — the same people the drift alert goes to.</p>
               </div>
               <Link to="/config?tab=templates" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline">
                 Manage email templates
@@ -370,7 +363,7 @@ export function PortfolioSettingsPage() {
       )}
 
       {tab === "access" && (
-        <Card icon={<ShieldCheck />} title="Access & visibility" lead="Control who can view and manage portfolios, settings and reports.">
+        <Card icon={<ShieldCheck />} title="Access & visibility">
           <PortfolioAccessTab />
         </Card>
       )}
@@ -386,14 +379,14 @@ function GeneralTab() {
     // No heading of its own: the tab above names it, and its first section is the core settings themselves.
     <section className="rounded-2xl border border-line bg-white p-5">
       <div className="divide-y divide-line">
-        <Section icon={<Settings2 />} title="Core settings" lead="Basic configuration for portfolio management.">
+        <Section icon={<Settings2 />} title="Core settings">
           <div className="grid gap-3 sm:grid-cols-3">
             <Fixed label="Default base currency" value="Each client's own" />
             <Fixed label="Valuation frequency" value="Daily" />
             <Fixed label="Price source" value="Market (default)" />
           </div>
         </Section>
-        <Section icon={<Monitor />} title="Portfolio display" lead="What information is shown in the portfolio.">
+        <Section icon={<Monitor />} title="Portfolio display">
           <div className="flex flex-wrap gap-x-8 gap-y-2">
             <Tick checked label="Show performance (returns)" />
             <Tick checked label="Show asset allocation" />
@@ -402,14 +395,14 @@ function GeneralTab() {
             <Tick checked={false} label="Show unrealised gain/loss" />
           </div>
         </Section>
-        <Section icon={<Sigma />} title="Calculation settings" lead="Default methods for portfolio calculations.">
+        <Section icon={<Sigma />} title="Calculation settings">
           <div className="grid gap-3 sm:grid-cols-3">
             <Fixed label="Return calculation method" value="Time-weighted return (TWR)" />
             <Fixed label="Performance period (default)" value="YTD" />
             <Fixed label="Benchmark (default)" value="None" />
           </div>
         </Section>
-        <Section icon={<Wallet />} title="Portfolio defaults" lead="Default behaviour for new portfolios.">
+        <Section icon={<Wallet />} title="Portfolio defaults">
           <div className="flex flex-wrap gap-x-8 gap-y-2">
             <Tick checked label="Use model portfolios by default" />
             <Tick checked label="Include cash in total portfolio value" />
@@ -455,7 +448,6 @@ function RiskReviewBox() {
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold">Risk profile reviews</h3>
-          <p className="text-xs text-ink-muted">When a client&rsquo;s investment risk profile must be redone, and when their managers are reminded.</p>
         </div>
         {mayChange && (
           <Button size="sm" disabled={!changed || save.isPending}
@@ -499,7 +491,7 @@ function ReportsBox() {
   ] as const;
   const items = schedules.data?.items ?? [];
   return (
-    <Card icon={<FileBarChart2 />} title="Reports" lead="Standard reports and how often they go out.">
+    <Card icon={<FileBarChart2 />} title="Reports">
       <ul className="divide-y divide-line">
         {kinds.map(([kind, label]) => {
           const theirs = items.filter((one) => one.kind === kind && one.active);
@@ -557,7 +549,7 @@ function AdvancedTab() {
 
 // ---------------------------------------------------------------- parts
 
-function Card({ icon, title, lead, action, children }: { icon: ReactNode; title: string; lead: string; action?: ReactNode; children: ReactNode }) {
+function Card({ icon, title, action, children }: { icon: ReactNode; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-white p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -565,7 +557,6 @@ function Card({ icon, title, lead, action, children }: { icon: ReactNode; title:
           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700 [&_svg]:size-5">{icon}</span>
           <div>
             <h2 className="text-base font-bold">{title}</h2>
-            <p className="text-xs text-ink-muted">{lead}</p>
           </div>
         </div>
         {action}
@@ -590,13 +581,12 @@ function Box({ icon, title, lead, children }: { icon: ReactNode; title: string; 
   );
 }
 
-function Section({ icon, title, lead, children }: { icon: ReactNode; title: string; lead: string; children: ReactNode }) {
+function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="flex gap-4 py-4 first:pt-0">
       <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-700 [&_svg]:size-4">{icon}</span>
       <div className="min-w-0 flex-1">
         <h3 className="text-sm font-bold">{title}</h3>
-        <p className="mb-3 text-xs text-ink-muted">{lead}</p>
         {children}
       </div>
     </div>

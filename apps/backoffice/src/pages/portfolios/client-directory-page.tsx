@@ -54,9 +54,6 @@ export function ClientDirectoryPage() {
         <div>
           <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">Portfolio Management / Clients</p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Clients</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Directory of all client families · open a family to see its overview, entity structure, holdings and analytics
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <ReportButton />
@@ -97,7 +94,6 @@ const CARDS: Record<DirectoryCardId, LayoutMeta> = {
 const DEFAULT_CARDS = Object.keys(CARDS) as DirectoryCardId[];
 
 function Board({ data, view }: { data: ClientDirectory; view: ViewLayoutState<DirectoryCardId> }) {
-  const cur = data.currency;
   const { attention } = data;
   return (
     <>
@@ -121,10 +117,7 @@ function Board({ data, view }: { data: ClientDirectory; view: ViewLayoutState<Di
         mandates: <MandateCard data={data} chart={cardChart(view, "mandates")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>Values in {cur} unless stated; market data as of {formatDate(data.asOf)} close.</span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}</footer>
     </>
   );
 }
@@ -254,7 +247,6 @@ function DirectoryCard({ data }: { data: ClientDirectory }) {
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Client Directory</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">All client families under coverage · select a family to open its workspace</p>
         </div>
       </div>
 
@@ -853,9 +845,9 @@ function directoryFigures(data: ClientDirectory): Figures {
 }
 
 /** @param picker the chart type switcher, beside the title, for a card that draws a chart */
-function Card({ title, lead, picker, children }: { title: string; lead?: string; picker?: ReactNode; children: ReactNode }) {
+function Card({ title, picker, children }: { title: string; picker?: ReactNode; children: ReactNode }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">

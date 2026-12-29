@@ -215,7 +215,7 @@ export function CustomizeDialog<Id extends string>({ view, render, screen, start
             <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
               {step === 0 ? (
                 <>
-                  <StageHeading title="Step 1: Cards" lead="Select the cards you want to change or add. Cards you don't select stay as they are." />
+                  <StageHeading title="Step 1: Cards" />
                   <div className="relative mb-5">
                     <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
                     <input data-autofocus aria-label="Search cards" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search cards…"
@@ -244,7 +244,7 @@ export function CustomizeDialog<Id extends string>({ view, render, screen, start
                   onChange={(next) => change(current, next)} nameOf={nameOf} />
               ) : (
                 <>
-                  <StageHeading title="Review Your Selection" lead="Please review your changes before saving." />
+                  <StageHeading title="Review Your Selection" />
                   <ul className="divide-y divide-line">
                     {picked.map((id, at) => {
                       const Icon = iconOf(id);
@@ -349,12 +349,11 @@ export function CustomizeDialog<Id extends string>({ view, render, screen, start
   );
 }
 
-function StageHeading({ title, lead, aside }: { title: string; lead: string; aside?: string }) {
+function StageHeading({ title, aside }: { title: string; aside?: string }) {
   return (
     <div className="mb-5 flex items-start justify-between gap-3">
       <div>
         <h3 className="text-lg font-bold">{title}</h3>
-        <p className="mt-0.5 text-sm text-ink-muted">{lead}</p>
       </div>
       {aside && <span className="shrink-0 pt-1 text-xs text-ink-muted">{aside}</span>}
     </div>
@@ -486,7 +485,7 @@ function CardStep<Id extends string>({ id, view, render, choice, position, onCha
   }), [choice, meta.title]);
   return (
     <>
-      <StageHeading title={nameOf(id)} lead="Configure your card settings" aside={position} />
+      <StageHeading title={nameOf(id)} aside={position} />
       <div className="-mt-3 mb-5">
         <button type="button" disabled={!changed} onClick={() => onChange(standard)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-700 hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline">
@@ -592,8 +591,7 @@ function OwnStep({ draft, figures, isNew, busy, tried, position, headings, onCha
   };
   return (
     <>
-      <StageHeading title={isNew ? "Add New Card" : draft.title || "Your card"}
-        lead={isNew ? "Create a custom card using the data from this screen." : "A card of your own, built from this screen's figures."} aside={position} />
+      <StageHeading title={isNew ? "Add New Card" : draft.title || "Your card"} aside={position} />
       <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
         <div className="space-y-5">
           <Field label="Card Name" required>

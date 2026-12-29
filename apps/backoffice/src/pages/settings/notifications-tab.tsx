@@ -1,6 +1,5 @@
 import { Switch } from "@atomprive/ui";
 import { Bell, Clock, Mail } from "lucide-react";
-import { Link } from "react-router";
 import { NotYet, Panel, SwitchHeadings, SwitchRow } from "./settings-parts";
 
 /**
@@ -57,7 +56,6 @@ export function NotificationsTab() {
       <Panel
         icon={<Bell />}
         title="What you hear about"
-        lead="Each of these can reach you by email, on the platform, or both."
       >
         <SwitchHeadings of={["Email", "On screen"]} />
         <div>
@@ -72,20 +70,12 @@ export function NotificationsTab() {
             </SwitchRow>
           ))}
         </div>
-        <NotYet>
-          Not connected yet. The platform sends notifications but keeps no per-person choices about them,
-          so nothing would read these. What has actually been sent is on the{" "}
-          <Link to="/notifications" className="underline">
-            notification log
-          </Link>
-          .
-        </NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
 
       <Panel
         icon={<Mail />}
         title="A summary instead"
-        lead="One message gathering the day or the week, rather than one message each time."
       >
         <SwitchRow title="Daily summary" lead="Everything waiting at your desk, once each morning.">
           <span className="w-[5.5rem] text-center">
@@ -97,13 +87,12 @@ export function NotificationsTab() {
             <Switch on={false} label="Send me a weekly summary" disabled onChange={() => {}} />
           </span>
         </SwitchRow>
-        <NotYet>Not connected yet. Nothing gathers or sends a summary.</NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
 
       <Panel
         icon={<Clock />}
         title="Quiet hours"
-        lead="Hold everything but the urgent until the morning, and over the weekend."
       >
         <SwitchRow title="Hold notifications overnight" lead="From 8pm to 8am, in your own timezone.">
           <span className="w-[5.5rem] text-center">
@@ -115,7 +104,7 @@ export function NotificationsTab() {
             <Switch on={false} label="Hold notifications at the weekend" disabled onChange={() => {}} />
           </span>
         </SwitchRow>
-        <NotYet>Not connected yet. Notifications go out when the thing happens, whatever the hour.</NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
     </div>
   );

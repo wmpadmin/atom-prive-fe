@@ -22,7 +22,6 @@ export function SecurityTab() {
         <Panel
           icon={<KeyRound />}
           title="Password"
-          lead="Changing it signs you out everywhere else, so a session somebody else has is ended with it."
         >
           <Link to="/change-password">
             <Button variant="secondary">Change my password</Button>
@@ -32,14 +31,10 @@ export function SecurityTab() {
         <Panel
           icon={<ShieldCheck />}
           title="Two-factor authentication"
-          lead="A six-digit code from an app on top of your password, so a stolen password is not enough on its own."
         >
           <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-canvas px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-ink">Authenticator app</p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Scanned once when you first signed in. You type its code every time since.
-              </p>
             </div>
             <Badge tone="success">On</Badge>
           </div>
@@ -47,8 +42,7 @@ export function SecurityTab() {
               through an authenticator, nobody at the firm may turn it off for themselves, and a control
               suggesting otherwise would be the one misleading thing on a security screen. */}
           <p className="mt-3 text-xs text-ink-muted">
-            Required for everybody at the firm and not yours to turn off. Lost the phone it is on? An Admin
-            resets it from Manage staff users, and you scan a new code at your next sign-in.
+            Lost the phone it is on? An Admin resets it.
           </p>
         </Panel>
       </Pair>
@@ -56,7 +50,6 @@ export function SecurityTab() {
       <Panel
         icon={<LifeBuoy />}
         title="Recovery"
-        lead="Getting back in when you cannot sign in."
       >
         <Settings>
           <Setting label="Password reset">
@@ -86,17 +79,12 @@ export function SecurityTab() {
             </SelectInput>
           </Setting>
         </Settings>
-        <NotYet>
-          The two routes above are real. The two fields below them are not: the platform keeps no second
-          address or number for staff, so a reset goes to your work email or through an Admin and nowhere
-          else.
-        </NotYet>
+        <NotYet>Recovery email and phone are not connected yet</NotYet>
       </Panel>
 
       <Panel
         icon={<Laptop />}
         title="Where you are signed in"
-        lead="Every device holding a live session on your account. Ending one signs that device out at once."
       >
         <SignedInDevices />
       </Panel>
@@ -104,7 +92,6 @@ export function SecurityTab() {
       <Panel
         icon={<ScrollText />}
         title="Recent sign-ins"
-        lead="Every attempt on your account, successful or not, with where it came from."
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[32rem]">
@@ -127,14 +114,10 @@ export function SecurityTab() {
             </tbody>
           </table>
         </div>
-        <NotYet>
-          Not connected yet for your own account. Every sign-in <em>is</em> recorded — an Admin reads the
-          whole history on the Staff sessions tab and in the audit log — but there is no endpoint that hands
-          a reader their own, so this one is empty rather than filled with something invented.
-        </NotYet>
+        <NotYet>Not connected yet</NotYet>
       </Panel>
 
-      <Panel icon={<LogOut />} title="Signing out" lead="Ends this session on this device. Every sign-in is recorded.">
+      <Panel icon={<LogOut />} title="Signing out">
         <Button variant="secondary" onClick={() => void signOut()}>
           Sign out
         </Button>

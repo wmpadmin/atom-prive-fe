@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newApplication } from "../onboarding/application";
 import { AGREEMENT_COPIES } from "./agreement-copies";
+import { fillFromAgreement } from "./agreement-copy";
 import { fillFromOnboarding } from "./agreement-fill";
 import { blankName, sentenceNames } from "./agreement-form-read";
 import { copyIntoOnboarding } from "./agreement-to-onboarding";
@@ -70,6 +71,21 @@ describe("filling the agreement from Onboard details (13 Dec 2026)", () => {
     expect(back.application.entity.countryOfIncorporation).toBe("AE");
     expect(back.application.entity.company.activities).toEqual(["HOLDING"]);
     expect(back.unread).toEqual([]);
+  });
+
+  it("names a trust's trustee on the first page, and leaves the trust's own name as it was when copied back", () => {
+    const application = newApplication();
+    application.entity.legalName = "Khan Family Trust";
+    const named = "XYZ Trustees Ltd, as trustee of Khan Family Trust";
+    const fill = fillFromOnboarding(application, {}, true, new Date(), 0, named);
+    expect(fill.t2).toBe(named);
+    // The registered name in Schedule 2 stays the trust's.
+    expect(fill.t14).toBe("Khan Family Trust");
+    expect(fillFromAgreement(application, { t2: named }, true, 0, true).application.entity.legalName).toBe("Khan Family Trust");
+    // Any other entity's first page is its own name, copied back as before.
+    expect(fillFromAgreement(application, { t2: "Agreement Ltd" }, true).application.entity.legalName).toBe("Agreement Ltd");
+    // A box holding something is left alone.
+    expect(fillFromOnboarding(application, { t2: "Typed" }, true, new Date(), 0, named).t2).toBeUndefined();
   });
 
   it("dates it today while the date boxes are empty, and leaves a date chosen alone", () => {

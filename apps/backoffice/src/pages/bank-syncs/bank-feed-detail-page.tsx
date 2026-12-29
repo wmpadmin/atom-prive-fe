@@ -212,10 +212,6 @@ function HoldingsTab({ data }: { data: BankFeedDetail }) {
   const totals = data.totals;
   return (
     <>
-      <p className="px-5 pt-4 text-xs text-ink-muted">
-        {data.holdingsFromBank.toLocaleString()} holding line{data.holdingsFromBank === 1 ? "" : "s"} on file from this bank in all.
-        Shown: each account's latest file, exactly as sent — never converted, never added across currencies.
-      </p>
       {/* Said wherever a line was not sent by the bank: these were made from the clients' own holdings for the
           demonstration, and no figure anywhere else is read from them. */}
       {data.demo && (

@@ -31,18 +31,19 @@ describe("an Admin's menu", () => {
     // from appearing on their menu on its own. These are screens the ADMIN role has permission for and
     // is still deliberately not given.
     const where = menuFor(anAdmin(ADMIN_PERMISSIONS)).map((item) => item.to);
-    for (const notTheirs of ["/forms", "/trade-logs", "/kyc", "/kyc-checklist",
+    for (const notTheirs of ["/forms", "/trade-logs", "/kyc",
       "/kyc-documents", "/post-onboarding", "/trails", "/notifications", "/client-documents", "/sync-errors"]) {
       expect(where).not.toContain(notTheirs);
     }
   });
 
-  it("is the twenty-one screens the firm gives an Admin, and no more", () => {
+  it("is the twenty-two screens the firm gives an Admin, and no more", () => {
     // In the order of the sidebar's headings since 11 Nov 2026: the top block, staff and access, clients,
     // the platform, oversight, and the person's own.
     expect(menuFor(anAdmin(ADMIN_PERMISSIONS)).map((item) => item.to)).toEqual([
       "/dashboard", "/approvals", "/assistant", "/users", "/roles", "/staff-tracker", "/clients",
-      "/deactivation-requests", "/archived-clients", "/config", "/ingestion", "/bank-holdings", "/security-master",
+      "/deactivation-requests", "/archived-clients", "/config", "/kyc-checklist", "/ingestion", "/bank-holdings", "/security-master",
+      "/structured-product-master",
       "/reports", "/family-access-trail", "/audit-log", "/my-clearances", "/my-declarations", "/support", "/settings",
     ]);
   });

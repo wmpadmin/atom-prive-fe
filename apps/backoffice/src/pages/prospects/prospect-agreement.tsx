@@ -7,7 +7,7 @@ import {
   type ProspectDetail,
 } from "@atomprive/api-client/backoffice";
 import { SignaturePad } from "@atomprive/forms/signature-pad";
-import { Alert, Button, cn } from "@atomprive/ui";
+import { Alert, Badge, Button, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Lock, PenLine } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import {
 import { Rejected, RejectAgreement, SendToAdmin } from "./agreement-send";
 import { AgreementWord } from "./agreement-word";
 import { SignatureStep } from "./self-cert-signatures";
+import { Facts, Id } from "./trust-accounts";
 
 /**
  * A prospect's Investment Advisory Agreement tab (23 Nov 2026; the self-certification on the Forms tab). Once the Admin
@@ -101,12 +102,19 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
     );
   }
   return (
+    <>
+    {/* A trust's one agreement, in its trustee's name, and the account it opens (29 Dec 2026, the clickable mockup). */}
+    {view.inTheNameOf && (
+      <Facts of={[["Agreement in the name of", view.inTheNameOf], ["Atom Account ID", <Id key="id">{view.atomAccountId ?? "—"}</Id>],
+        ["Status", view.adminSignedAt ? <Badge key="on" tone="success">Signed</Badge> : <Badge key="on" tone="warning">To sign</Badge>]]} />
+    )}
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {/* The firm's Word agreement (25 Nov 2026) in place of the typed template, a page at a time (10 Dec 2026); the open
           holder's (14 Dec 2026), drawn afresh for each. */}
       <div className="min-w-0">
         <AgreementWord key={view.holderId ?? "main"} prospectId={prospectId} entity={entity} signed={Boolean(view.adminSignedAt)}
           sent={sent && !view.adminSignedAt} holderId={view.holderId ?? null} holderIndex={Math.max(0, holder?.index ?? 0)}
+          clientName={view.inTheNameOf ?? null}
           holderName={joint ? holderName : null} mainHolderId={joint && !holder?.primary ? mainId : null}
           beside={joint ? <HolderButtons holders={holders} open={view.holderId ?? null} onPick={choose} /> : null}
           onBlank={setAgreementBlank} onFlush={keepFlush} onDownload={keepDownload} onLeave={keepAsk} />
@@ -189,6 +197,7 @@ export function ProspectAgreement({ prospectId, entity = false, holder: asked = 
         )}
       </aside>
     </div>
+    </>
   );
 }
 

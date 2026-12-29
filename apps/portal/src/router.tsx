@@ -35,6 +35,7 @@ import { ProposalsPage } from "./wealth/proposals-page";
 import { SecurityPage } from "./wealth/security-page";
 import { ReportsPage as NewReportsPage } from "./wealth/reports-page";
 import { SettingsPage as NewSettingsPage } from "./wealth/settings-page";
+import { TrustAccessPage } from "./wealth/trust-access-page";
 
 /**
  * Signed out, there is one screen; signed in, there is the rest.
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       { path: "family-wealth", element: <FamilyWealthPage /> },
       { path: "family-access", element: <FamilyAccessPage /> },
       { path: "access-requests", element: <AccessRequestsPage /> },
+      { path: "trust-access", element: <TrustAccessPage /> },
       { path: "activity", element: <ActivityPage /> },
       { path: "audit-log", element: <AuditLogPage /> },
       { path: "proposals", element: <ProposalsPage /> },

@@ -22,6 +22,8 @@ import { SECTIONS } from "../prospects/entity-checklist";
 
 /** Under a person's name: their kind, and whose account they hold jointly or which prospect they are. */
 function whoLine(person: OwnListPerson) {
+  // Somebody around a trust (28 Dec 2026): their role in it, and which.
+  if (person.role && kindOfClient(person) !== "Trust") return `${person.role} · ${person.prospectName}`;
   if (person.mainHolder) {
     return `${kindOfClient(person)} · joint holder of ${person.mainHolder}`;
   }

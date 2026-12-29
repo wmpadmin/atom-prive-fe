@@ -98,10 +98,6 @@ export function ClientMovesPage() {
             Open this client
           </Link>
         </div>
-        <p className="mt-2 text-sm text-ink-muted">
-          Every move of money between what this client holds. What the client asked for moved as it was
-          written down; anything still waiting below was raised before that was so, and is answered here.
-        </p>
       </header>
 
       {/* The same bar the queue this screen is reached from carries. One click apart and drawn two ways,

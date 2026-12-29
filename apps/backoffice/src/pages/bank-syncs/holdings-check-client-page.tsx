@@ -165,10 +165,6 @@ export function HoldingsCheckBody({ data }: { data: ClientHoldingsCheck }) {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-xs text-ink-muted">
-              A line matches when units are equal and value is within 0.5% or 100
-              {usd && ` · shown in USD at FX rates${data.ratesOn ? ` of ${formatDate(data.ratesOn)}` : ""}; the match itself is read as sent`}
-            </p>
             <FileViewToggle value={view} onChange={setView} />
           </div>
         </div>

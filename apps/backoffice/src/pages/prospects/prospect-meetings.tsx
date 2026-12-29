@@ -50,7 +50,6 @@ export function ProspectMeetings({ prospectId, mayChange }: { prospectId: string
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-ink-muted">Every meeting with this prospect. Completing one writes its call note.</p>
         {mayChange && <Button size="sm" onClick={() => setOpened({ kind: "schedule", meeting: null })}>Schedule meeting</Button>}
       </div>
       {meetings.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}

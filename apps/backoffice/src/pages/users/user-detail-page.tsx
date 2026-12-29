@@ -235,10 +235,6 @@ export function UserDetailPage() {
           <section className="rounded-2xl border border-line bg-white">
             <div className="border-b border-line px-5 py-4">
               <h2 className="text-base font-bold">Getting back in</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                What an Admin does for somebody who is locked out. Both are written to the audit trail with
-                your name.
-              </p>
             </div>
             {isSelf ? (
               <p className="px-5 py-8 text-sm text-ink-muted">
@@ -312,9 +308,6 @@ function Declarations({ held, problem }: { held?: StaffDeclarations; problem?: s
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-ink">Declarations</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            All nine mandatory declarations · each one is signed by them, in the portal
-          </p>
         </div>
         <p className="text-sm font-semibold text-ink">
           {held.employee.signed} of {held.employee.total} signed
@@ -409,7 +402,6 @@ function AssignedClients() {
           <h2 id="assigned-clients-title" className="text-base font-bold">
             Assigned Clients
           </h2>
-          <p className="text-xs text-ink-muted">Clients this person looks after.</p>
         </div>
         <label className="relative w-full max-w-sm">
           <span className="sr-only">Search clients</span>
@@ -481,7 +473,6 @@ function RecentActivity({ user }: { user: StaffUserDetail }) {
           <h2 id="activity-title" className="text-base font-bold">
             Recent activity
           </h2>
-          <p className="text-xs text-ink-muted">What this person did, newest first (up to 20 entries).</p>
         </div>
         <p className="text-xs text-ink-muted">
           Last sign-in {formatDateTime(user.lastLoginAt)} · Added {formatDateTime(user.createdAt)}

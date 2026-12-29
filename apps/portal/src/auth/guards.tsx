@@ -2,6 +2,7 @@ import { Navigate, useLocation, type Path } from "react-router";
 import { AppLayout } from "../app-layout";
 import { LoginPage } from "../pages/login-page";
 import { WealthLayout } from "../wealth/wealth-layout";
+import { useMyTrusts, viewerOf } from "../lib/trusts";
 import { useSession } from "./session-context";
 
 /**
@@ -16,7 +17,14 @@ function ToSignIn() {
 
 /** Signed out, every address is the sign-in page — /login, as the back-office has it. */
 export function OnlySignedIn() {
-  return useSession().signedIn ? <AppLayout /> : <ToSignIn />;
+  return useSession().signedIn ? <Classic /> : <ToSignIn />;
+}
+
+/** The classic portal is a client's own: with a trust open, the new look is the only one (29 Dec 2026). */
+function Classic() {
+  const trusts = useMyTrusts();
+  if (trusts.isLoading) return null;
+  return viewerOf(trusts.data).trust ? <Navigate to="/new" replace /> : <AppLayout />;
 }
 
 /** The new look, behind the same sign-in. */

@@ -105,11 +105,6 @@ export function ReportSchedules({
       {mayChange && (
         <div className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-base font-bold">Set up a report that repeats on its own</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Set this up once and the platform makes the same report again and again — every month, every
-            three months, or each time a rebalance is recorded. Nobody has to come back and press anything,
-            and it can be emailed out as soon as it is made.
-          </p>
           {errors.form && (
             <div className="mt-3">
               <Alert tone="danger">{errors.form}</Alert>

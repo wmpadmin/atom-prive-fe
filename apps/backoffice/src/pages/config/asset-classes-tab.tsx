@@ -157,13 +157,7 @@ export function AssetClassesTab({ lean = false }: {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        {lean ? <span /> : (
-          <p className="max-w-2xl text-sm text-ink-muted">
-            What every model is spread across and every holding is counted under. A class is never deleted,
-            only retired: what was written under it keeps naming it, and nothing new is counted under it
-            from then on.
-          </p>
-        )}
+        <span />
         {mayChange && (
         <Button variant="secondary" onClick={() => { setAdding(true); setEditing(undefined); setNotice(undefined); }}>
           Add a class

@@ -88,7 +88,6 @@ export function AiSettingsPage() {
           <p className="text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Administration</p>
           <span aria-hidden="true" className="mt-1.5 block h-0.5 w-8 rounded bg-primary-600" />
           <h1 className="mt-2 text-[1.75rem] font-bold text-balance">AI settings &amp; security</h1>
-          <p className="mt-1 text-sm text-ink-muted">Admin view · who can use what, and what leaves our platform.</p>
         </div>
         <ListReportButton list="AI assistant questions" load={() => exportAuditEvents({ actions: ASKED })}
           filters="Questions asked to the AI Assistant" />
@@ -104,7 +103,6 @@ export function AiSettingsPage() {
       <div className="grid gap-5 xl:grid-cols-2">
         <section aria-labelledby="access-by-role" className="rounded-2xl border border-line bg-white px-5 py-6 sm:px-7">
           <h2 id="access-by-role" className="mb-1 text-xl font-bold">Access by role</h2>
-          <p className="mb-4 text-xs text-ink-muted">Read from the permission matrix: the assistant reaches what each role&apos;s screens reach.</p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[32rem] text-sm">
               <thead>
@@ -144,7 +142,6 @@ export function AiSettingsPage() {
 
         <section aria-labelledby="protection" className="rounded-2xl border border-line bg-white px-5 py-6 sm:px-7">
           <h2 id="protection" className="mb-1 text-xl font-bold">Data protection rules</h2>
-          <p className="mb-2 text-xs text-ink-muted">Built into the assistant, so they are always on and nobody can switch them off.</p>
           <ul className="divide-y divide-line">
             {RULES.map((rule) => (
               <li key={rule.title} className="flex items-start justify-between gap-4 py-3.5">
@@ -209,7 +206,6 @@ export function AiSettingsPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-ink-muted">The last ten questions. Download above for every question, or open the audit log to search them.</p>
       </section>
     </div>
   );

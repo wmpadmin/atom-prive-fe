@@ -43,12 +43,13 @@ import { useKycNews, useMarkKycOpened } from "./kyc-news";
 import { NewTag } from "./kyc-news-marks";
 import { HolderFormsCard } from "./holder-forms-card";
 import { ReadyForDecision } from "./ready-for-decision";
+import { holderWord } from "../prospects/holder-count";
 import { useProspectForms } from "../prospects/prospect-forms-api";
 import { formsStanding, papersStanding, placesOf, wealthStanding } from "./section-order";
 import { AskPaperDialog, ProspectAskedLines } from "../prospects/paper-asks";
 
 /** One holder of a shared account, with how their papers stand (8 Dec 2026). Read by shape until the API client is next generated. */
-type KycHolder = { customerId: string; name: string; primary: boolean; approved: number; awaiting: number };
+type KycHolder = { customerId: string; name: string; primary: boolean; approved: number; awaiting: number; role?: string | null };
 type WithHolders = ClientKycFile & { holders?: KycHolder[]; prospectId?: string | null };
 
 /**
@@ -233,8 +234,10 @@ export function ClientKycPage() {
   const wealthTable = holders.length > 1
     ? wealthView.data?.holders.find((one) => (one as { customerId?: string | null }).customerId === customerId)
     : wealthView.data?.holders[0];
+  // Somebody around a trust has documents only (28 Dec 2026): the forms are the trust's.
+  const aroundATrust = Boolean(shown?.role) && !shown?.primary;
   const formsHolder = formsView.data?.holders.find((one) => one.customerId === customerId)
-    ?? (formsView.data?.entity || formsView.data?.holders.length === 1 ? formsView.data.holders[0] : undefined);
+    ?? (!aroundATrust && (formsView.data?.entity || formsView.data?.holders.length === 1) ? formsView.data?.holders[0] : undefined);
   const place = placesOf({
     papers: papersStanding(documents, waiting),
     wealth: wealthStanding(wealthTable),
@@ -254,7 +257,7 @@ export function ClientKycPage() {
             <div>
               <h1 className="text-[1.625rem] font-bold">{accountName}</h1>
               <p className="mt-0.5 text-xs text-ink-muted">
-                {shown && !shown.primary ? `${shown.name} · joint holder · ` : ""}
+                {shown && !shown.primary ? `${shown.name} · ${holderWord(shown)} · ` : ""}
                 {clientLine(file.data)}
                 {file.data.advisorName ? ` · relationship manager ${file.data.advisorName}` : ""}
               </p>
@@ -308,7 +311,7 @@ export function ClientKycPage() {
                       {!on && newHolders.has(one.customerId) && <NewTag />}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
-                      <span>{one.primary ? "main holder" : "joint holder"}{badge && " ·"}</span>
+                      <span>{holderWord(one)}{badge && " ·"}</span>
                       {badge}
                     </span>
                   </Link>
@@ -537,7 +540,7 @@ export function ClientKycPage() {
       </div>
       {/* This holder's risk questionnaire and self-certification (11 Dec 2026), each decided on its own. */}
       <div className="space-y-6 empty:hidden" style={{ order: place.forms }}>
-        {(file.data as WithHolders).prospectId && (
+        {(file.data as WithHolders).prospectId && !aroundATrust && (
           <HolderFormsCard prospectId={(file.data as WithHolders).prospectId as string} customerId={file.data.customerId} />
         )}
       </div>

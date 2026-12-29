@@ -32,7 +32,6 @@ export function RequestsPage() {
     <div className="space-y-5">
       <header>
         <h1 className="text-2xl font-bold text-slate-900">Requests</h1>
-        <p className="mt-1 text-sm text-slate-500">Families who have asked you to join them.</p>
       </header>
 
       {waiting.data.length === 0 ? (

@@ -35,7 +35,6 @@ import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, tick } from "../../lib/money";
-import { useInReal } from "./real-space";
 
 echarts.use([ScatterChart, MarkLineComponent, LabelLayout]);
 
@@ -76,7 +75,6 @@ export function ClientPrivateMarketsPage() {
 
   if (pm.isError) return <Alert tone="danger">{pm.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the private markets program…</p>;
-  const file = data.bankFile;
 
   return (
     <div className="space-y-5">
@@ -86,7 +84,6 @@ export function ClientPrivateMarketsPage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Private Markets
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Private Markets &amp; Alternatives</h1>
-          <p className="mt-1 text-sm text-ink-muted">Commitments, cash flows and performance across private equity, venture, credit, infrastructure and hedge funds</p>
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
       </header>
@@ -104,13 +101,7 @@ export function ClientPrivateMarketsPage() {
         hedge: <HedgeFundsCard data={data} chart={cardChart(view, "hedge")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {file && data.converted ? `Values in ${data.converted.currency} at FX rates${data.converted.ratesOn ? ` of ${day(data.converted.ratesOn)}` : ""}; tables offer the amounts as entered` : `Values in ${data.currency} unless stated`}; market data as of {day(data.asOf)} close.
-          {!file && data.note && ` ${data.note}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {day(data.asOf)}{data.converted?.ratesOn && ` · FX rates of ${day(data.converted.ratesOn)}`}</footer>
     </div>
   );
 }
@@ -202,7 +193,7 @@ function Segments({ data, chart }: { data: ClientPrivateMarkets; chart: CardChar
   const drill = useDrill();
   const scale = Math.max(10, ...rows.map((one) => Math.max(one.max ?? 0, one.actual))) * 1.05;
   return (
-    <Card title="Alternative Segments · Target vs Actual" lead={data.bankFile ? undefined : data.segmentsNote ?? undefined} flush
+    <Card title="Alternative Segments · Target vs Actual" flush
       picker={!data.bankFile && rows.length > 0 && chart.picker}
       action={!data.bankFile && (
         <Link to={`/client-workspace/${data.customerId}/ips`} className="text-xs font-semibold text-primary-700 hover:underline">All asset classes</Link>
@@ -323,7 +314,7 @@ function JCurveCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
     };
   }, [data.years, data.currency, data.cumulativeNet, data.valueCreated]);
   return (
-    <Card title="J-Curve & Cash-flow History" lead={data.bankFile ? undefined : `Program level · ${data.currency} · calls shown below zero`}
+    <Card title="J-Curve & Cash-flow History"
       picker={!data.bankFile && data.years.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.years.length === 0 ? <Empty>No calls or distributions on file.</Empty> : (
         <>
@@ -368,7 +359,7 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
     };
   }, [data.vintages, data.currency]);
   return (
-    <Card title="Diversification" lead={data.bankFile ? undefined : "Strategy by NAV · vintage by commitment"}
+    <Card title="Diversification"
       picker={!data.bankFile && data.strategies.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.strategies.length === 0 ? <Empty>No funds held.</Empty> : (
         <>
@@ -421,7 +412,6 @@ function DiversificationCard({ data, chart }: { data: ClientPrivateMarkets; char
 const TABS: [string, string][] = [["PE_CREDIT", "Private equity & credit"], ["REAL_ESTATE", "Real estate funds"], ["ALL", "All"]];
 
 function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
-  const real = useInReal();
   const drill = useDrill();
   const [tab, setTab] = useState("PE_CREDIT");
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -429,9 +419,6 @@ function FundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCha
   const total = data.totals.find((one) => one.tab === tab);
   return (
     <Card title="Fund Commitments" flush picker={!data.bankFile && chart.picker}
-      lead={data.bankFile ? undefined : data.funds.some((one) => one.quartile)
-        ? `Quartile on TVPI against ${real ? "" : "demo "}vintage break-points by strategy and vintage · IRR not meaningful (n.m.) under 3 years`
-        : "Quartile not measured: no vintage benchmarks on file · IRR not meaningful (n.m.) under 3 years"}
       action={data.bankFile ? (data.fileCommitments.length > 0 && <><StaffEntered /><FileViewToggle value={fileView} onChange={setFileView} /></>) : (
         <div className="flex rounded-lg border border-line p-0.5 text-xs font-semibold" role="tablist">
           {TABS.map(([key, label]) => (
@@ -540,7 +527,6 @@ function FundLine({ row, currency }: { row: PmFund; currency: string }) {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardChart }) {
-  const real = useInReal();
   const drill = useDrill();
   const open = (name: string | undefined) => { if (name) drill?.({ by: "fund", key: name, name }); };
   const option = useMemo(() => {
@@ -569,7 +555,7 @@ function ScorecardCard({ data, chart }: { data: ClientPrivateMarkets; chart: Car
     };
   }, [data.scorecard, data.scorecardPme]);
   return (
-    <Card title="Manager Scorecard" lead={data.bankFile ? undefined : real ? "TVPI vs net IRR · bubble = commitment" : "TVPI vs net IRR · bubble = commitment · each fund against its own MSCI ACWI PME"}
+    <Card title="Manager Scorecard"
       picker={!data.bankFile && data.scorecard.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.scorecard.length === 0 ? <Empty>No fund has a meaningful IRR yet: under 3 years since vintage or under a year of own flows.</Empty> : (
         <>
@@ -607,7 +593,7 @@ function PacingCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
     };
   }, [data.pacing, data.currency, data.pacingDistributions, data.pacingCalls]);
   return (
-    <Card title="Pacing Forecast · 8 Quarters" lead={data.bankFile ? undefined : "Expected cash flows on existing commitments"}
+    <Card title="Pacing Forecast · 8 Quarters"
       picker={!data.bankFile && data.pacing.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.pacing.length === 0 ? <Empty>No commitments to pace.</Empty> : (
         <>
@@ -620,9 +606,7 @@ function PacingCard({ data, chart }: { data: ClientPrivateMarkets; chart: CardCh
               onPick={(at) => open(data.pacing[at])} />
           )}
           <p className="mt-2 text-xs text-ink-muted">
-            Takahashi-Alexander model · base case.{" "}
-            {data.positiveFrom ? <>Program turns net cash-flow positive from <strong className="text-ink">{data.positiveFrom}</strong>.</>
-              : "Program stays net cash-flow negative over the eight quarters."}
+            Takahashi-Alexander model · base case
           </p>
         </>
       )}
@@ -643,7 +627,7 @@ function NoticesCard({ data }: { data: ClientPrivateMarkets }) {
   const drill = useDrill();
   const [fileView, setFileView] = useState<FileView>("converted");
   return (
-    <Card title="Notices & Cash Events" lead={data.bankFile ? undefined : "From the capital calls and distributions on file"} flush
+    <Card title="Notices & Cash Events" flush
       action={data.bankFile && data.fileCalls.length > 0 && <><StaffEntered /><FileViewToggle value={fileView} onChange={setFileView} /></>}>
       {data.bankFile ? <FileCalls data={data} view={fileView} /> : data.notices.length === 0 ? <Empty>No calls or distributions from 60 days back to 90 days ahead.</Empty> : (
         <div className="overflow-x-auto">
@@ -687,7 +671,7 @@ function HedgeFundsCard({ data, chart }: { data: ClientPrivateMarkets; chart: Ca
   const drill = useDrill();
   const open = (one: PmHedgeFund | undefined) => { if (one) drill?.({ by: "figure", key: `private-markets.hedge.${one.name}`, name: one.name, figure: hedgeFigure(data, one) }); };
   return (
-    <Card title="Hedge Funds" lead={data.bankFile ? undefined : data.hedgeNote ?? undefined} flush picker={!data.bankFile && funds.length > 0 && chart.picker}>
+    <Card title="Hedge Funds" flush picker={!data.bankFile && funds.length > 0 && chart.picker}>
       {data.bankFile ? <div className="px-5"><FileBlock /></div> : funds.length === 0 ? <Empty>No hedge funds in the client's alternatives lines.</Empty> : !chart.own ? (
         <div className="px-5">
           {chart.kind === "grouped-bar" ? (
@@ -903,16 +887,15 @@ function privateFigures(data: ClientPrivateMarkets): Figures {
 }
 
 /** @param picker the chart type switcher, beside the card's own action, for a card that draws a chart */
-function Card({ title, lead, action, flush, picker, children }: {
+function Card({ title, action, flush, picker, children }: {
   title: string;
-  lead?: string;
   action?: ReactNode;
   flush?: boolean;
   picker?: ReactNode;
   children: ReactNode;
 }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className={cn("flex min-w-0 flex-col rounded-2xl border border-line bg-white", flush ? "py-5" : "p-5")}>

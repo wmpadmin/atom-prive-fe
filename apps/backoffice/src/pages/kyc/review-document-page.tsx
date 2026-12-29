@@ -325,10 +325,6 @@ function WhenItRunsOut({ paper, onSaved }: { paper: KycDocumentRow; onSaved: () 
   return (
     <section className="rounded-2xl border border-line bg-white px-5 py-5">
       <h2 className="text-base font-bold">When it runs out</h2>
-      <p className="mt-0.5 text-xs text-ink-muted">
-        A dated paper is chased 30, 14 and 7 days before it lapses, and stops counting towards the client's
-        checklist once it has. One with no date counts for ever.
-      </p>
       {date.isError && <div className="mt-3"><Alert tone="danger">{date.error.message}</Alert></div>}
       <div className="mt-3 space-y-2">
         <Field id="paper-expires" label="Expires" hint="Leave blank where the document doesn't run out.">

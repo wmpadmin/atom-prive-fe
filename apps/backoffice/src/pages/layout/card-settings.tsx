@@ -27,7 +27,7 @@ export function useCardSettings() {
   return use(CardSettingsContext);
 }
 
-/** The card's title and lead as the reader set them, or as the card has them. */
+/** The card's title as the reader set it, or as the card has it, and the line under it: the reader's own, else the card's few with a count or a period. */
 export function useCardLabel<Lead = string>(title: string, lead?: Lead) {
   const own = use(CardSettingsContext);
   return { title: own?.title ?? title, lead: own?.note ?? lead };

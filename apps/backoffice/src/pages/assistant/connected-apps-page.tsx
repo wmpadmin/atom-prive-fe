@@ -60,7 +60,6 @@ export function ConnectedAppsPage() {
           <p className="text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Workspace</p>
           <span aria-hidden="true" className="mt-1.5 block h-0.5 w-8 rounded bg-primary-600" />
           <h1 className="mt-2 text-[1.75rem] font-bold text-balance">Connected apps &amp; files</h1>
-          <p className="mt-1 text-sm text-ink-muted">Choose what the assistant can read. It uses these whenever a question needs them.</p>
         </div>
         <Button variant="secondary" onClick={() => setRequesting(true)}>
           <Plus aria-hidden="true" />
@@ -107,7 +106,6 @@ export function ConnectedAppsPage() {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-ink-muted">These work once the apps they need are connected.</p>
       </section>
 
       <section aria-labelledby="recently-used" className="space-y-3 rounded-2xl border border-line bg-white px-5 py-6 sm:px-7">

@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { useViewer } from "../lib/trusts";
 import { lastPage } from "./last-page";
 
 /**
@@ -29,37 +30,42 @@ export function SupportPage() {
   const [params, setParams] = useSearchParams();
   const tab: TabId = params.get("tab") === "closed" ? "closed" : "open";
   const [raising, setRaising] = useState(false);
+  const { acts } = useViewer();
   const tickets = useMyTickets<TicketRow[], ApiError>();
   const all = tickets.data ?? [];
   const shown = all.filter((one) => (tab === "closed") === DONE.includes(one.status));
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[1.625rem] font-bold text-balance text-ink">Help &amp; Support</h1>
-          <p className="mt-1 text-sm text-ink-muted">Something not working? Raise a ticket and our IT team will help.</p>
+      <header className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[1.625rem] font-bold text-balance text-ink">Help &amp; Support</h1>
+            <p className="mt-1 text-sm text-ink-muted">Something not working? Raise a ticket and our IT team will help.</p>
+          </div>
+          {acts && (
+            <Button onClick={() => setRaising(true)}>
+              <Plus aria-hidden="true" />
+              Raise a ticket
+            </Button>
+          )}
         </div>
-        <Button onClick={() => setRaising(true)}>
-          <Plus aria-hidden="true" />
-          Raise a ticket
-        </Button>
-      </div>
 
-      <div role="tablist" aria-label="Tickets" className="flex gap-6 overflow-x-auto border-b border-line">
-        {TABS.map((one) => (
-          <button
-            key={one.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === one.id}
-            onClick={() => setParams({ tab: one.id }, { replace: true })}
-            className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"}`}
-          >
-            {one.label} ({all.filter((ticket) => (one.id === "closed") === DONE.includes(ticket.status)).length})
-          </button>
-        ))}
-      </div>
+        <div role="tablist" aria-label="Tickets" className="flex gap-6 overflow-x-auto border-b border-line">
+          {TABS.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === one.id}
+              onClick={() => setParams({ tab: one.id }, { replace: true })}
+              className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold whitespace-nowrap ${tab === one.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink"}`}
+            >
+              {one.label} ({all.filter((ticket) => (one.id === "closed") === DONE.includes(ticket.status)).length})
+            </button>
+          ))}
+        </div>
+      </header>
 
       <section className="rounded-2xl border border-line bg-white p-5">
         {tickets.isError ? (

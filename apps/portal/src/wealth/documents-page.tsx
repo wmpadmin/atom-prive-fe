@@ -6,6 +6,7 @@ import { Download, Eye, FileImage, FileSpreadsheet, FileText, Search, Upload } f
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { when } from "../lib/dates";
+import { useViewer } from "../lib/trusts";
 
 /**
  * Every document on the client's file: what they have put there in the portal, and what the firm has put there
@@ -184,6 +185,7 @@ export function DocumentsPage() {
   const documents = useDocuments<DocumentRow[], ApiError>();
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
+  const { acts } = useViewer();
   const [problem, setProblem] = useState<string>();
 
   const all = documents.data ?? [];
@@ -229,16 +231,17 @@ export function DocumentsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold text-balance text-ink">Documents</h1>
-          <p className="mt-1 text-sm text-ink-muted">Upload, view and download your documents.</p>
         </div>
-        <Button onClick={() => setUploading(true)}>
-          <Upload aria-hidden="true" />
-          Upload document
-        </Button>
-      </div>
+        {acts && (
+          <Button onClick={() => setUploading(true)}>
+            <Upload aria-hidden="true" />
+            Upload document
+          </Button>
+        )}
+      </header>
 
       <section className="rounded-2xl border border-line bg-white p-5">
         <div role="tablist" aria-label="Document categories" className="mb-4 flex gap-6 overflow-x-auto border-b border-line">

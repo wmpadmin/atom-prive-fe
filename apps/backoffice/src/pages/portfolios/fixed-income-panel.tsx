@@ -66,9 +66,7 @@ export function FixedIncomePanel({ customerId }: { customerId: string }) {
     <section className="rounded-2xl border border-line bg-white px-6 py-5">
       <h2 className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">What the bonds do</h2>
       <p className="mt-1 max-w-prose text-xs text-ink-muted">
-        {money(found.held, found.currency)} of fixed income. Both figures are weighted by what each bond is
-        worth, and read only off the bonds that carry them — a bond nobody has looked up is left out rather
-        than counted as nothing.
+        {money(found.held, found.currency)} of fixed income
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">

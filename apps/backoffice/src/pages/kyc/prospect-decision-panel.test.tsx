@@ -33,6 +33,15 @@ describe("Review and decide lists each holder's forms (14 Dec 2026, \"Yes, list 
     expect(text([], false)).toContain("Forms Loading…");
     expect(text([])).not.toContain("Forms");
   });
+
+  it("names somebody around a trust by their role, with documents only (28 Dec 2026)", () => {
+    const settlor = { ...holder, primary: false, role: "Settlor · Beneficiary" } as HolderPapers;
+    const shown = renderToStaticMarkup(<HolderSummary holder={settlor} checks={[]} wealth={undefined} wealthLoaded forms={[]} formsLoaded />)
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(shown).toContain("Walk Test Fourteen · Settlor · Beneficiary");
+    expect(shown).not.toContain("Wealth table");
+    expect(text([])).toContain("Wealth table");
+  });
 });
 
 describe("A paper's line shows its newest copy (16 Dec 2026, round-6 walk finding 1)", () => {

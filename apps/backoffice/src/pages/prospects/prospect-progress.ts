@@ -7,6 +7,7 @@ import {
   type DocumentsView,
   type WealthView,
 } from "@atomprive/api-client/backoffice";
+import { checksOf } from "./holder-count";
 import { onboardComplete } from "./onboard-complete";
 import { useProspectForms, type FormsView } from "./prospect-forms-api";
 import { approvedOf, decisionOf, sentAtOf } from "./wealth-stands";
@@ -59,10 +60,10 @@ export function firstToDo(work: DeskWork): (DeskTab & { stands: Stands }) | null
  * a copy Compliance rejected or asked again for is turned down.
  */
 export function papersStand(view: DocumentsView): Stands {
-  const marked = new Map(view.checks.map((check) => [check.paperId, check.availability]));
   let toDo = false;
   let turnedDown = false;
   for (const holder of view.holders) {
+    const marked = new Map(checksOf(view.checks, holder).map((check) => [check.paperId, check.availability]));
     for (const paper of holder.papers) {
       // Nor a paper the desk added beyond the list (13 Dec 2026): theirs to send when they choose.
       if (paper.afterOnboarding || paper.offList || paper.addedBy || paper.section === "ASKED") continue;

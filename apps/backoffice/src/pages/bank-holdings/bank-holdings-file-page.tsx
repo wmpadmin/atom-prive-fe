@@ -472,11 +472,6 @@ function Grouped({ file, query, onQuery, every, columns, onColumns, onDefault }:
           </table>
         </div>
       </section>
-      <p className="text-xs text-ink-muted">
-        {every && `${rest.length + 1} of the ${sheetColumns(file).length} columns of ${file.fileName}. `}Grouped by the file's own Asset Class, Product Type and
-        Sub-Asset Class 1. A group's Market value USD and P&L (USD) add up its lines as the bank stated them; nothing is converted. % is a group's
-        share of the file's Market value USD.
-      </p>
     </div>
   );
 }

@@ -86,7 +86,6 @@ export function ClientManagementOverviewPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Client Management – Overview</h1>
-        <p className="mt-1 text-sm text-ink-muted">Manage prospective clients and clients (onboarding and active) at a glance.</p>
       </header>
 
       <div className={cn("grid gap-4 sm:grid-cols-2", data?.deactivated == null ? "xl:grid-cols-2" : "xl:grid-cols-3")}>

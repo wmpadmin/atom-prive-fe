@@ -30,6 +30,11 @@ function dayOf(at: string) {
   return dayOnClientClock(at);
 }
 
+/** When a line happened: its day alone where that is all that is known, and the moment otherwise. */
+function happened(one: Happening) {
+  return one.day ?? one.at;
+}
+
 function heading(day: string) {
   const today = dayOf(new Date().toISOString());
   const yesterday = dayOf(new Date(Date.now() - 86_400_000).toISOString());
@@ -54,13 +59,13 @@ export function ActivityPage() {
   const all = activity.data ?? [];
   const wanted = search.trim().toLowerCase();
   const dated = all.filter((one) => {
-    const day = dayOf(one.at);
+    const day = dayOf(happened(one));
     return (!from || day >= from) && (!to || day <= to) && (!wanted || `${one.title} ${one.detail}`.toLowerCase().includes(wanted));
   });
   const matching = dated.filter((one) => kind === "all" || one.kind === kind);
   const page = matching.slice(0, shown);
   const days = page.reduce<{ day: string; lines: Happening[] }[]>((groups, one) => {
-    const day = dayOf(one.at);
+    const day = dayOf(happened(one));
     const last = groups[groups.length - 1];
     if (last && last.day === day) last.lines.push(one);
     else groups.push({ day, lines: [one] });
@@ -82,10 +87,9 @@ export function ActivityPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[1.625rem] font-bold text-balance text-ink">Activity</h1>
-          <p className="mt-1 text-sm text-ink-muted">Everything that has happened on your account, newest first.</p>
         </div>
         {/* Everything the filters match, not only the lines loaded so far. */}
         {matching.length > 0 && (
@@ -96,10 +100,10 @@ export function ActivityPage() {
               kind !== "all" && `Kind: ${KINDS.find((one) => one.id === kind)?.label ?? kind}`, wanted && `Search: ${search.trim()}`, from && `From ${from}`, to && `To ${to}`,
             ].filter(Boolean).join(" · "),
             figures: [{ label: "Events", value: String(matching.length) }],
-            sections: [{ title: "Activity", wide: true, head: ["When", "What", "Detail"], rows: matching.map((one) => [when(one.at), one.title, one.detail]) }],
+            sections: [{ title: "Activity", wide: true, head: ["When", "What", "Detail"], rows: matching.map((one) => [when(happened(one)), one.title, one.detail]) }],
           })} />
         )}
-      </div>
+      </header>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of activity">
         {[{ id: "all", label: "All" }, ...KINDS].map((one) => {
@@ -185,9 +189,11 @@ export function ActivityPage() {
                         <p className="text-sm font-semibold text-ink">{one.title}</p>
                         <p className="text-sm text-ink-muted">{one.detail}</p>
                       </div>
-                      <time dateTime={one.at} className="shrink-0 pt-0.5 text-xs whitespace-nowrap text-ink-muted tabular-nums">
-                        {timeOf(one.at)}
-                      </time>
+                      {!one.day && (
+                        <time dateTime={one.at} className="shrink-0 pt-0.5 text-xs whitespace-nowrap text-ink-muted tabular-nums">
+                          {timeOf(one.at)}
+                        </time>
+                      )}
                     </li>
                   );
                 })}

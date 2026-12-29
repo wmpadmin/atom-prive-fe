@@ -1,5 +1,6 @@
 import { Button, Dialog } from "@atomprive/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { choiceBefore } from "./override-choice";
 import { putBack } from "./override-keystroke";
 
 /**
@@ -64,6 +65,9 @@ function holdsAnswer(control: HTMLElement, root: HTMLElement): boolean {
   return control.dataset.filled !== undefined;
 }
 
+const isChoice = (target: EventTarget | null): target is HTMLInputElement =>
+  target instanceof HTMLInputElement && (target.type === "radio" || target.type === "checkbox");
+
 /** The value behind a list's button: the app's list (SelectInput) draws a button beside a hidden select. */
 function listOf(button: Element | null): HTMLSelectElement | null {
   if (!(button instanceof HTMLButtonElement)) return null;
@@ -96,8 +100,13 @@ export function useOverrideAsk(what: string, { enabled }: { enabled: boolean }):
 
   const region = useCallback((root: HTMLElement | null) => {
     if (!root) return undefined;
-    const asks = (answer: HTMLElement | null): boolean =>
-      answer !== null && guarding() && !touched.current.has(keyOf(answer, own.current)) && holdsAnswer(answer, root);
+    // What a choice held before the key or the mouse that ticks it (29 Dec 2026).
+    const before = choiceBefore();
+    const asks = (answer: HTMLElement | null, held = answer !== null && holdsAnswer(answer, root)): boolean =>
+      answer !== null && held && guarding() && !touched.current.has(keyOf(answer, own.current));
+    const noteChoice = (target: EventTarget | null) => {
+      if (isChoice(target)) before.note(keyOf(target, own.current), holdsAnswer(target, root));
+    };
     // The move is held; `control` takes the focus back on No, `replay` makes the move on Yes.
     const hold = (event: Event, control: HTMLElement, replay: () => void) => {
       event.preventDefault();
@@ -139,7 +148,9 @@ export function useOverrideAsk(what: string, { enabled }: { enabled: boolean }):
         else control = target.closest<HTMLElement>("button[data-filled]");
       }
       if (!control || control.matches(":disabled")) return;
-      if (!asks(control)) {
+      // The browser has ticked a choice clicked itself, and one chosen by a key, before this is told.
+      const held = isChoice(target) ? before.take(keyOf(target, own.current)) : undefined;
+      if (!asks(control, control === target ? held : undefined)) {
         // A date or a choice picked where there was none is a change of its own: later changes there don't ask.
         if (control.dataset.override === undefined) touched.current.add(keyOf(control, own.current));
         return;
@@ -149,6 +160,7 @@ export function useOverrideAsk(what: string, { enabled }: { enabled: boolean }):
     };
     // A list opened with the mouse, or a suggestion picked into a box with a saved answer.
     const mouseDown = (event: MouseEvent) => {
+      noteChoice(event.target);
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       const list = target.closest("select");
@@ -171,6 +183,7 @@ export function useOverrideAsk(what: string, { enabled }: { enabled: boolean }):
     const keyDown = (event: KeyboardEvent) => {
       const control = event.target;
       if (MOVING_KEYS.has(event.key) || event.metaKey || event.ctrlKey) return;
+      noteChoice(control);
       const list = listOf(control instanceof Element ? control : null);
       if (list && control instanceof HTMLButtonElement) {
         if (OPENING_KEYS.has(event.key) && asks(list)) hold(event, control, () => control.click());

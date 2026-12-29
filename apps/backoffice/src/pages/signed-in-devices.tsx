@@ -42,10 +42,6 @@ export function SignedInDevices() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-muted">
-        Everywhere you are signed in. Ending one signs that device out at once; it does not change your
-        password.
-      </p>
       {devices.isPending && <p className="text-sm text-ink-muted">Reading your devices…</p>}
       <ul className="divide-y divide-line rounded-xl border border-line">
         {(devices.data ?? []).map((device) => (

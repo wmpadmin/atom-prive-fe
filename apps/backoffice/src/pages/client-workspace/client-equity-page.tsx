@@ -65,7 +65,6 @@ const CARDS: Record<EquityCard, LayoutMeta> = {
 const DEFAULT_CARDS = Object.keys(CARDS) as EquityCard[];
 
 export function ClientEquityPage() {
-  const real = useInReal();
   const { customerId = "" } = useParams();
   const [view, setView] = useState<"LOOK_THROUGH" | "DIRECT">("LOOK_THROUGH");
   const equity = useGetClientEquity<ClientEquity, ApiError>(customerId, { view, ...useCurrencyParam() }, { query: { placeholderData: keepPreviousData } });
@@ -74,7 +73,6 @@ export function ClientEquityPage() {
 
   if (equity.isError) return <Alert tone="danger">{equity.error.message}</Alert>;
   if (!data) return <p className="py-16 text-center text-sm text-ink-muted">Reading the equity sleeve…</p>;
-  const file = data.bankFile;
 
   return (
     <div className="space-y-5">
@@ -84,7 +82,6 @@ export function ClientEquityPage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Equity Analytics
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Equity Analytics</h1>
-          <p className="mt-1 text-sm text-ink-muted">Portfolio-weighted fundamentals, positioning and contribution{real ? "" : " against MSCI ACWI"}</p>
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={layout} /></div>
       </header>
@@ -103,13 +100,7 @@ export function ClientEquityPage() {
         history: <HistoryCard data={data} chart={cardChart(layout, "history")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {file && data.converted ? `Values in ${data.converted.currency} at FX rates${data.converted.ratesOn ? ` of ${formatDate(data.converted.ratesOn)}` : ""}; tables offer the bank's own view` : `Values in ${data.currency} unless stated`}; market data as of {formatDate(data.asOf)} close.
-          {!file && data.note && ` ${data.note}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {formatDate(data.asOf)}{data.converted?.ratesOn && ` · FX rates of ${formatDate(data.converted.ratesOn)}`}</footer>
     </div>
   );
 }
@@ -219,7 +210,7 @@ function Segments({ data, chart }: { data: ClientEquity; chart: CardChart }) {
   const drill = useDrill();
   const scale = Math.max(10, ...rows.map((one) => Math.max(one.max ?? 0, one.actual))) * 1.05;
   return (
-    <Card title="Equity Segments · Target vs Actual" lead={data.bankFile ? undefined : data.segmentsNote ?? undefined} flush
+    <Card title="Equity Segments · Target vs Actual" flush
       picker={!data.bankFile && rows.length > 0 && chart.picker}
       action={!data.bankFile && (
         <Link to={`/client-workspace/${data.customerId}/ips`} className="text-xs font-semibold text-primary-700 hover:underline">All asset classes</Link>
@@ -318,7 +309,6 @@ function Sectors({ data, chart }: { data: ClientEquity; chart: CardChart }) {
   const largest = Math.max(1, ...data.sectors.flatMap((one) => [one.portfolio, one.benchmark ?? 0]));
   return (
     <Card title="Sector Allocation vs Benchmark"
-      lead={data.view === "LOOK_THROUGH" ? "GICS level 1 · fund look-through applied" : "GICS level 1 · lines as held, funds not looked through"}
       picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <FileBlock /> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={300} label="Each sector's weight against MSCI ACWI"
@@ -363,7 +353,7 @@ function RegionStyle({ data, chart }: { data: ClientEquity; chart: CardChart }) 
   const openCell = (size: string, style: string) => drill?.({ by: "figure", key: `equity.style.${size}.${style}`, name: `${size} · ${style}`, figure: styleFigure(cells.find((one) => one.size === size && one.style === style), size, style) });
   const deepest = Math.max(1, ...cells.map((one) => one.portfolio));
   return (
-    <Card title="Region & Style" lead="Domicile of risk · style by valuation & growth" flush picker={!data.bankFile && chart.picker}>
+    <Card title="Region & Style" flush picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <div className="px-5"><FileBlock /></div> : !chart.own ? (
         <div className="px-5">
           <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={240} label="Each region's weight against the benchmark"
@@ -441,7 +431,6 @@ const TABS = [["fundamentals", "Fundamentals"], ["performance", "Performance"], 
 type Tab = (typeof TABS)[number][0];
 
 function Holdings({ data }: { data: ClientEquity }) {
-  const real = useInReal();
   const drill = useDrill();
   const [tab, setTab] = useState<Tab>("fundamentals");
   const [fileView, setFileView] = useState<FileView>("converted");
@@ -463,7 +452,7 @@ function Holdings({ data }: { data: ClientEquity }) {
     ["Mkt cap", (one) => (one.marketCap == null ? "—" : `$${Math.round(one.marketCap).toLocaleString("en-US")}B`)],
   ];
   return (
-    <Card title="Equity Holdings · Fundamentals" lead={real ? "Fundamentals per security from the Security master (Bloomberg), by ISIN" : "Demo fundamentals per security, seeded, not a market-data feed · ROE on average equity"} flush
+    <Card title="Equity Holdings · Fundamentals" flush
       action={data.bankFile ? <FileViewToggle value={fileView} onChange={setFileView} /> :
         <div role="tablist" aria-label="Columns shown" className="flex rounded-lg border border-line p-0.5">
           {TABS.map(([id, label]) => (
@@ -514,11 +503,6 @@ function Holdings({ data }: { data: ClientEquity }) {
               ))}
             </tbody>
           </table>
-          {data.view === "LOOK_THROUGH" && (
-            <p className="mt-2 px-5 text-3xs text-ink-muted italic">
-              Fund rows are what each fund's factsheet does not name; 1D is the fund line's own, and is not kept per company.
-            </p>
-          )}
         </div>
       )}
     </Card>
@@ -565,10 +549,6 @@ function FileLines({ data, view }: { data: ClientEquity; view: FileView }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 px-5 text-3xs text-ink-muted italic">
-        {conv ? `His file's equity lines in ${conv.currency} at FX rates${conv.ratesOn ? ` of ${formatDate(conv.ratesOn)}` : ""}, the bank's own amount beneath.`
-          : "His file's equity lines as the bank states them, by the bank's own class."}
-      </p>
     </div>
   );
 }
@@ -627,7 +607,7 @@ function Scatter({ data, chart }: { data: ClientEquity; chart: CardChart }) {
     };
   }, [data.scatter, data.benchmarkForwardPe, data.benchmarkRoe]);
   return (
-    <Card title="Valuation vs Quality" lead="Forward P/E against ROE · bubble = position weight · ROE above 78% capped"
+    <Card title="Valuation vs Quality"
       picker={!data.bankFile && data.scatter.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.scatter.length === 0 ? <Empty>No holding has fundamentals on file.</Empty> : chart.own ? (
         <Chart option={option} height={300} label="Each holding's forward P/E against its return on equity" onPick={(name) => pick(name)} />
@@ -648,7 +628,6 @@ function Contributions({ data, chart }: { data: ClientEquity; chart: CardChart }
   const open = (label: string | undefined) => { const name = companyOf(label); if (name) drill?.({ by: "company", key: name, name }); };
   return (
     <Card title="Contribution to Return · YTD"
-      lead={data.bankFile ? undefined : `Basis points of equity sleeve return (${signed(data.strip.ytd)})`}
       picker={!data.bankFile && data.contributions.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.contributions.length === 0 ? <Empty>No return on file to attribute.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => `${value > 0 ? "+" : ""}${Math.round(value)} bp`} height={260}
@@ -698,7 +677,7 @@ function CapCard({ data, chart }: { data: ClientEquity; chart: CardChart }) {
     };
   }, [data.capBuckets]);
   return (
-    <Card title="Market-cap Distribution" lead="% of equity sleeve" picker={!data.bankFile && chart.picker}>
+    <Card title="Market-cap Distribution" picker={!data.bankFile && chart.picker}>
       {data.bankFile ? <FileBlock /> : chart.own ? <Chart option={option} height={210} label="The equity sleeve by company size against MSCI ACWI" onPick={(_, at) => open(data.capBuckets[at])} /> : (
         <KindChart kind={chart.kind!} format={(value) => `${value.toFixed(1)}%`} height={210} label="The equity sleeve by company size against MSCI ACWI"
           data={{ shape: "series", categories: data.capBuckets.map((one) => one.name), series: [
@@ -735,7 +714,7 @@ function ConcentrationCard({ data, chart }: { data: ClientEquity; chart: CardCha
     };
   }, [c]);
   return (
-    <Card title="Concentration" lead="Cumulative weight vs equal-weight line" picker={!data.bankFile && !!c && chart.picker}>
+    <Card title="Concentration" picker={!data.bankFile && !!c && chart.picker}>
       {data.bankFile ? <FileBlock /> : !c ? <Empty>Nothing held.</Empty> : (
         <>
           {chart.own ? <Chart option={option} height={160} label="Cumulative weight of holdings, largest first, against an equal-weight line" /> : (
@@ -779,7 +758,7 @@ function HistoryCard({ data, chart }: { data: ClientEquity; chart: CardChart }) 
     };
   }, [data.valuationHistory]);
   return (
-    <Card title="Valuation History · P/E" lead="Trailing 12M, quarterly" picker={!data.bankFile && data.valuationHistory.length > 1 && chart.picker}>
+    <Card title="Valuation History · P/E" picker={!data.bankFile && data.valuationHistory.length > 1 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.valuationHistory.length === 0 ? <Empty>No history on file.</Empty> : (
         <>
           {chart.own ? <Chart option={option} height={180} label="The equity sleeve's trailing P/E each quarter, at today's weights, against MSCI ACWI" onPick={(_, at) => open(data.valuationHistory[at])} /> : (
@@ -790,7 +769,6 @@ function HistoryCard({ data, chart }: { data: ClientEquity; chart: CardChart }) 
               ] }}
               onPick={(at) => open(data.valuationHistory[at])} />
           )}
-          {data.valuationHistory.length === 1 && <p className="mt-1 text-3xs text-ink-muted italic">One reading on file so far: it is marked as a point, and the line starts with the next.</p>}
           <p className="mt-2 text-xs text-ink-muted">
             Premium to benchmark: <b className="text-ink">{signed(data.premiumNow)}</b> · 5Y average {signed(data.premiumAverage)}
           </p>
@@ -927,16 +905,15 @@ function equityFigures(data: ClientEquity): Figures {
 }
 
 /** @param picker the chart type switcher, beside the card's own action, for a card that draws a chart */
-function Card({ title, lead, action, flush, picker, children }: {
+function Card({ title, action, flush, picker, children }: {
   title: string;
-  lead?: string;
   action?: ReactNode;
   flush?: boolean;
   picker?: ReactNode;
   children: ReactNode;
 }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className={cn("flex min-w-0 flex-col rounded-2xl border border-line bg-white", flush ? "py-5" : "p-5")}>

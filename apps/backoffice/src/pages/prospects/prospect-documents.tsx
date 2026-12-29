@@ -13,7 +13,7 @@ import {
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput, cn, useProtectFile } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Send } from "lucide-react";
+import { ChevronDown, Download, Plus, Send } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useStaffUser } from "../../auth/session";
 import { toFormErrors } from "../../lib/api-errors";
@@ -22,7 +22,7 @@ import { FileViewer } from "../../components/file-viewer";
 import { useAfterCompliance } from "./compliance-review";
 import { DeskPaperDialog } from "./desk-paper-dialog";
 import { EntityChecklist } from "./entity-checklist";
-import { holderCount } from "./holder-count";
+import { checksOf, holderCount, holderWord, type HolderCount } from "./holder-count";
 
 export const api = (url: string) => `/api${url.replace("/api", "")}`;
 
@@ -38,7 +38,7 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   mayDecide: boolean;
   /** Opens Add a document straight away: the first one was asked for before the documents were set up. */
   startAdding?: boolean;
-  /** The holder's tab chosen, kept by the page when the history below follows it (8 Dec 2026). */
+  /** The holder's tab chosen, kept by the page when the history below follows it (8 Dec 2026); -1 is nobody around a trust. */
   holderAt?: number;
   onHolder?: (index: number) => void;
 }) {
@@ -66,6 +66,8 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
       void queryClient.invalidateQueries({ queryKey: getGetProspectReviewHistoryQueryKey(prospectId) });
     }
   };
+  // Around a trust, everybody is a line of their own that opens to their documents (28 Dec 2026, mockup approved).
+  const trust = view.holders.some((one) => one.role);
   const holder = view.holders[Math.min(holderAt, view.holders.length - 1)];
   // Open until Compliance approve everything, or reject it (23 Nov 2026).
   const closed = view.stage === "AGREEMENT_PENDING" || view.stage === "REJECTED" || view.stage === "ONBOARDED"
@@ -75,7 +77,8 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   // per holder"): no upload, folder upload, mark or remark, the server's reading; another holder's tab stays open until
   // theirs are, and it opens again when a paper is asked for again.
   const holderApproved = Boolean(holder && view.approvedHolders.includes(holder.customerId));
-  const editable = mayChange && !closed && !view.allApproved && !holderApproved;
+  const open = mayChange && !closed && !view.allApproved;
+  const editable = open && !holderApproved;
   // A paper Compliance asked for by a date (13 Dec 2026) holds nothing up, so no lock holds it back: uploaded and decided
   // until they are a client, whatever stage the profile is at.
   const stillProspect = view.stage !== "ONBOARDED" && view.stage !== "REJECTED";
@@ -94,7 +97,8 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
 
   // Every uploaded file not sent yet (4 Dec 2026): Send all to Compliance sends them in one go, the wealth table staying
   // on its own tab. With several holders, only the chosen tab's holder's (8 Dec 2026).
-  const several = view.holders.length > 1;
+  // A trust's go together, everybody's (28 Dec 2026).
+  const several = view.holders.length > 1 && !trust;
   const unsent = (several && holder ? [holder] : view.holders).flatMap((one) => one.papers.flatMap((paper) => paper.files))
     .filter((file) => !file.sentAt && file.reviewState === "AWAITING_REVIEW").length;
   async function sendAll() {
@@ -116,7 +120,7 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
 
   // In the holder tabs' row when there are several holders (8 Dec 2026), beside the heading when there is one; Download
   // all right after it (12 Dec 2026, the user: "downlaod all ka button send to comp k baad rkho upar").
-  const sendAllButton = editable && unsent > 0 && (
+  const sendAllButton = (trust ? open : editable) && unsent > 0 && (
     <Button size="sm" disabled={sending !== null} onClick={() => void sendAll()}>
       <Send aria-hidden="true" />
       {sending === "ALL" ? "Sending…" : several && holder ? `Send ${holder.name}'s to Compliance (${unsent})` : `Send all to Compliance (${unsent})`}
@@ -140,11 +144,51 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
   );
   // One more paper by a date (13 Dec 2026, the user: "comp can also ask any additon doc with btheir deadline"): Compliance,
   // at any stage until they are a client.
-  const topButtons = <div className="flex flex-wrap items-center gap-2">{addPaperButton}{sendAllButton}{zipButton}</div>;
+  const topButtons = <div className="flex flex-wrap items-center gap-2">{addPaperButton}{!trust && sendAllButton}{zipButton}</div>;
+  // Compliance's own list for this holder (10 Dec 2026) in place of the firm's default one.
+  const ownListPill = holder?.ownList && (
+    <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Compliance's list</span>
+  );
+  const checklist = (title: ReactNode, actions: ReactNode) => holder && (
+    <EntityChecklist key={trust ? holder.customerId : undefined} prospectId={prospectId} holder={holder} checks={view.checks} editable={editable}
+      mayDecide={mayDecide && !closed} mayDecideAsked={mayDecide && stillProspect}
+      mayUploadAsked={mayChange && stillProspect} sending={sending} onSend={(id) => void send(id)} onChanged={refresh}
+      actions={actions} title={title} />
+  );
+  const toUpload = view.holders.map((one) => holderCount(one.papers, checksOf(view.checks, one)))
+    .reduce((sum, count) => sum + count.listed - count.uploaded, 0);
 
   return (
     <div className="space-y-4">
-      {holder && (
+      {trust && (
+        <section className="space-y-3" aria-label="Documents">
+          {open && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Pill done={toUpload === 0}>
+                {toUpload === 0 ? "All documents uploaded" : `${toUpload} ${toUpload === 1 ? "document" : "documents"} to upload`}
+              </Pill>
+              {sendAllButton}
+            </div>
+          )}
+          {view.holders.map((one, i) => {
+            const shown = one.customerId === holder?.customerId;
+            return (
+              <div key={one.customerId} className="rounded-2xl border border-line bg-white">
+                <button type="button" aria-expanded={shown} onClick={() => setHolderAt(shown ? -1 : i)}
+                  className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-5 py-3.5 text-left hover:bg-canvas">
+                  <span className="min-w-48 flex-1 font-bold break-words">
+                    {one.name} <span className="text-sm font-medium text-ink-muted">{one.role}</span>
+                  </span>
+                  <HolderCountPill count={holderCount(one.papers, checksOf(view.checks, one))} />
+                  <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 text-ink-muted transition-transform", shown && "rotate-180")} />
+                </button>
+                {shown && <div className="border-t border-line px-5 py-4">{checklist(ownListPill, topButtons)}</div>}
+              </div>
+            );
+          })}
+        </section>
+      )}
+      {holder && !trust && (
         <section className="rounded-2xl border border-line bg-white px-5 py-4" aria-labelledby="kyc-papers-title">
           {/* One tab per account holder (8 Dec 2026): the main holder first, then each joint holder, every one with the
               whole checklist of their own, uploaded and sent from their own tab. */}
@@ -152,24 +196,17 @@ export function ProspectDocuments({ prospectId, mayChange, mayDecide, startAddin
           {/* A person's documents in the same design as an entity's (24 Nov 2026): the firm's sheet row by row, by
               section, each row with its availability, remark and files, uploaded and decided on the row. The heading
               shares its line with Total sections (12 Dec 2026). */}
-          <EntityChecklist prospectId={prospectId} holder={holder} checks={view.checks} editable={editable}
-            mayDecide={mayDecide && !closed} mayDecideAsked={mayDecide && stillProspect}
-            mayUploadAsked={mayChange && stillProspect} sending={sending} onSend={(id) => void send(id)} onChanged={refresh}
-            actions={view.holders.length <= 1 ? topButtons : undefined}
-            title={
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 id="kyc-papers-title" className="text-base font-bold">
-                  Documents · {holder.name}
-                  {!holder.entity && view.holders.length > 1 && (
-                    <span className="ml-1 text-xs font-normal text-ink-muted">{holder.primary ? "main holder" : "joint holder"}</span>
-                  )}
-                </h3>
-                {/* Compliance's own list for this holder (10 Dec 2026) in place of the firm's default one. */}
-                {holder.ownList && (
-                  <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Compliance's list</span>
+          {checklist(
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="kyc-papers-title" className="text-base font-bold">
+                Documents · {holder.name}
+                {!holder.entity && view.holders.length > 1 && (
+                  <span className="ml-1 text-xs font-normal text-ink-muted">{holderWord(holder)}</span>
                 )}
-              </div>
-            } />
+              </h3>
+              {ownListPill}
+            </div>,
+            view.holders.length <= 1 ? topButtons : undefined)}
         </section>
       )}
       {addingPaper && editable && holder && (
@@ -203,7 +240,6 @@ function HolderTabs({ holders, checks, chosen, onChoose, action }: {
     <div className="-mx-5 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line px-5">
       <div role="tablist" aria-label="Whose documents" className="flex flex-wrap">
         {holders.map((one, i) => {
-          const count = holderCount(one.papers, checks);
           const on = one.customerId === chosen.customerId;
           return (
             <button key={one.customerId} type="button" role="tab" aria-selected={on} onClick={() => onChoose(i)}
@@ -211,14 +247,8 @@ function HolderTabs({ holders, checks, chosen, onChoose, action }: {
                 on ? "border-primary-600" : "border-transparent hover:border-line")}>
               <span className={cn("block text-sm font-bold", on ? "text-primary-700" : "text-ink-soft")}>{one.name}</span>
               <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
-                {!one.entity && <span>{one.primary ? "main holder" : "joint holder"} ·</span>}
-                <span className={cn("rounded-md px-1.5 py-px font-semibold tabular-nums",
-                  count.complete ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
-                  {count.decided
-                    ? `${count.approved} of ${count.owed} approved`
-                    : `${count.uploaded} of ${count.listed} uploaded`}
-                  {count.decided && count.rejected > 0 && <span className="text-red-700"> · {count.rejected} rejected</span>}
-                </span>
+                {!one.entity && <span>{holderWord(one)} ·</span>}
+                <HolderCountPill count={holderCount(one.papers, checks)} />
               </span>
             </button>
           );
@@ -226,6 +256,23 @@ function HolderTabs({ holders, checks, chosen, onChoose, action }: {
       </div>
       {action && <div className="ml-auto py-2">{action}</div>}
     </div>
+  );
+}
+
+function Pill({ done, children }: { done: boolean; children: ReactNode }) {
+  return (
+    <span className={cn("rounded-md px-1.5 py-px text-xs font-semibold tabular-nums", done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+      {children}
+    </span>
+  );
+}
+
+function HolderCountPill({ count }: { count: HolderCount }) {
+  return (
+    <Pill done={count.complete}>
+      {count.decided ? `${count.approved} of ${count.owed} approved` : `${count.uploaded} of ${count.listed} uploaded`}
+      {count.decided && count.rejected > 0 && <span className="text-red-700"> · {count.rejected} rejected</span>}
+    </Pill>
   );
 }
 

@@ -1593,23 +1593,11 @@ export function ClientHoldingsPanel({
         <div className="min-w-0 flex-1">
           {/* No heading of its own: the panel above already says what this is, and a second word for the
               same thing between the two read as a different section starting. */}
-          <p className="text-xs text-ink-muted">
-            Asset class, then the sub-assets inside it. A class written down here takes its total from them.
-            Every share is of the whole portfolio, and the range under each target is what that line is
-            judged against — the band the model writes on that line, carried through the share of its
-            class it is asked for, so a small line has a narrow one.
-          </p>
           {/* Figures are not written here. The calculator works a client's Net AUM out of what they hold,
               what they own that nobody manages and what they owe, and every share on this screen is a share
               of that figure — so a holding added, retyped or taken away here would move the ground under
               every other line on the page. What this screen does is move money between the lines that are
               already there, which leaves the total where the calculator left it. */}
-          {!readOnly && (
-            <p className="mt-1 text-xs text-ink-muted">
-              The figures are the ones the Net AUM calculator was given. Money is moved between sub-assets
-              from a breached line&apos;s suggestion, never added to or taken off here.
-            </p>
-          )}
         </div>
       </div>
 

@@ -60,7 +60,6 @@ export function ClientCollectiblesPage() {
             Portfolio Management / <Link to="/client-directory" className="hover:text-primary-700">Clients</Link> / {data.name} / Collectibles &amp; Real Assets
           </p>
           <h1 className="mt-1 text-[1.625rem] leading-tight font-bold">Collectibles &amp; Real Assets</h1>
-          <p className="mt-1 text-sm text-ink-muted">Register of yachts, art, cars, watches, wine and jewellery · valuations, provenance, custody and insurance</p>
         </div>
         <div className="flex items-start gap-2"><ReportButton /><CustomizeButton view={view} /></div>
       </header>
@@ -80,13 +79,7 @@ export function ClientCollectiblesPage() {
         locations: <LocationsCard data={data} chart={cardChart(view, "locations")} />,
       }} />
 
-      <footer className="flex flex-wrap justify-between gap-2 pt-2 text-2xs text-ink-muted">
-        <span>
-          {file ? "Nothing on this screen is in the bank file or entered by staff for this client" : `Values in ${data.currency} unless stated`}; market data as of {day(data.asOf)} close.
-          {!file && data.note && ` ${data.note}`}
-        </span>
-        <span>atom privé · Portfolio Management · Internal use only</span>
-      </footer>
+      <footer className="pt-2 text-2xs text-ink-muted">As of {day(data.asOf)}</footer>
     </div>
   );
 }
@@ -168,7 +161,7 @@ function Tiles({ data, filter, onFilter, chart }: { data: ClientCollectibles; fi
   // Drawn as another kind, the categories sit in a card of their own; a click filters the register as a tile does.
   if (!data.bankFile && !chart.own && held.length > 0) {
     return (
-      <Card title="Categories" lead="Appraised value by category" picker={chart.picker}>
+      <Card title="Categories" picker={chart.picker}>
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={260} label="Appraised value by category"
           data={{ shape: "shares", items: held.map((one) => ({ name: one.label, value: one.value })) }}
           onPick={(at) => { const one = held[at]; if (one) pick(one.key, one.label); }} />
@@ -231,7 +224,7 @@ function Register({ data, filter, onFilter }: { data: ClientCollectibles; filter
   }
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[1.45fr_1fr]">
-      <Card title="Asset Register" lead="Sorted by value · click an item to open its record">
+      <Card title="Asset Register">
         {data.items.length === 0 ? <Empty>No collectibles on the register.</Empty> : (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -417,7 +410,7 @@ function ValueCard({ data, chart }: { data: ClientCollectibles; chart: CardChart
     };
   }, [data.years, data.currency]);
   return (
-    <Card title="Register Value Over Time" lead={data.bankFile ? undefined : real ? "Year-end appraised values" : "Year-end appraised values · demo series"}
+    <Card title="Register Value Over Time"
       picker={!data.bankFile && data.years.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.years.length === 0 ? <Empty>Nothing on the register.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={280} label="Register value at each year end by category"
@@ -453,7 +446,7 @@ function InsuranceCard({ data, chart }: { data: ClientCollectibles; chart: CardC
   const rows = data.insuranceTotal ? [...data.insurance, data.insuranceTotal] : data.insurance;
   const total = data.insuranceTotal;
   return (
-    <Card title="Insurance Coverage" lead={data.bankFile ? undefined : "Insured values vs latest appraisals"} flush
+    <Card title="Insurance Coverage" flush
       picker={!data.bankFile && data.insurance.length > 0 && chart.picker}>
       {data.bankFile ? <div className="px-5"><FileBlock /></div> : rows.length === 0 ? <Empty>Nothing to insure.</Empty> : !chart.own ? (
         <div className="px-5">
@@ -514,7 +507,7 @@ function InsuranceCard({ data, chart }: { data: ClientCollectibles; chart: CardC
 function LocationsCard({ data, chart }: { data: ClientCollectibles; chart: CardChart }) {
   const drill = useDrill();
   return (
-    <Card title="Locations & Custody" lead={data.bankFile ? undefined : "Where each asset physically sits"}
+    <Card title="Locations & Custody"
       picker={!data.bankFile && data.locations.length > 0 && chart.picker}>
       {data.bankFile ? <FileBlock /> : data.locations.length === 0 ? <Empty>Nothing on the register.</Empty> : !chart.own ? (
         <KindChart kind={chart.kind!} format={(value) => compact(value, data.currency)} height={240} label="Appraised value by where it sits"
@@ -545,7 +538,7 @@ function ObligationsCard({ data }: { data: ClientCollectibles }) {
   const drill = useDrill();
   const open = (one: CoObligation, at: number) => drill?.({ by: "figure", key: `collectibles.obligation.${one.on}.${at}`, name: one.title, figure: obligationFigure(one) });
   return (
-    <Card title="Upcoming Obligations" lead={data.bankFile ? undefined : "Appraisals, services, surveys and policy renewals · next 12 months"}>
+    <Card title="Upcoming Obligations">
       {data.bankFile ? <FileBlock /> : data.obligations.length === 0 ? <Empty>Nothing falls due in the next 12 months.</Empty> : (
         <ul className="divide-y divide-line">
           {data.obligations.map((one, at) => (
@@ -787,9 +780,9 @@ function collectiblesFigures(data: ClientCollectibles): Figures {
 }
 
 /** @param picker the chart type switcher, beside the title, for a card that draws a chart */
-function Card({ title, lead, flush, picker, children }: { title: string; lead?: string; flush?: boolean; picker?: ReactNode; children: ReactNode }) {
+function Card({ title, flush, picker, children }: { title: string; flush?: boolean; picker?: ReactNode; children: ReactNode }) {
   // The reader's own name and line for the card, where they set them through Add card.
-  const label = useCardLabel(title, lead);
+  const label = useCardLabel(title);
   const body = useRef<HTMLDivElement>(null);
   return (
     <section className={cn("flex min-w-0 flex-col rounded-2xl border border-line bg-white", flush ? "py-5" : "p-5")}>

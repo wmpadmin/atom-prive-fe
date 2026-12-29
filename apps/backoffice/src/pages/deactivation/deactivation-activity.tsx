@@ -52,9 +52,6 @@ export function DeactivationActivity({ standing }: { standing: RequestClearances
   return (
     <section className="rounded-2xl border border-line bg-white px-6 py-5">
       <h2 className="text-base font-bold">Activity log</h2>
-      <p className="mt-0.5 text-xs text-ink-muted">
-        Every step on this request, including answers a desk has since changed.
-      </p>
       <ol className="mt-4 flex flex-col">
         {entries.map((entry, index) => (
           <li key={`${entry.at}-${index}`} className="relative flex gap-4 pb-5 last:pb-0">
@@ -98,7 +95,6 @@ export function DeactivationDocuments({ standing }: { standing: RequestClearance
     <section className="rounded-2xl border border-line bg-white">
       <div className="px-6 pt-5 pb-4">
         <h2 className="text-base font-bold">Documents</h2>
-        <p className="mt-0.5 text-xs text-ink-muted">What each desk has attached to its answer.</p>
       </div>
       {held.length === 0 ? (
         <p className="border-t border-line px-6 py-10 text-center text-sm text-ink-muted">

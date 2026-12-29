@@ -38,9 +38,7 @@ export function ModelRiskPage() {
       <ListPageHeader
         title="Model risk"
         lead={
-          table.data
-            ? `How much each plan moves about, the worst it has fallen, and where its money is concentrated. As at ${formatDate(table.data.asOf)}, in ${table.data.currency}.`
-            : "How much each plan moves about, and where its money is concentrated."
+          table.data ? `As at ${formatDate(table.data.asOf)}, in ${table.data.currency}` : undefined
         }
       />
 

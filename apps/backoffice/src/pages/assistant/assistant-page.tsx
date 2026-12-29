@@ -173,7 +173,6 @@ export function AssistantPage() {
           <p className="text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Workspace</p>
           <span aria-hidden="true" className="mt-1.5 block h-0.5 w-8 rounded bg-primary-600" />
           <h1 className="mt-2 text-[1.75rem] font-bold text-balance">AI Assistant</h1>
-          <p className="mt-1 text-sm text-ink-muted">Ask about clients, markets and your files in one place.</p>
         </div>
         <Button variant="secondary" onClick={chat.restart} disabled={chat.pending}>
           <Plus aria-hidden="true" />
@@ -483,9 +482,6 @@ function Welcome({ chat, portfolioDesk, clientName }: { chat: Chat; portfolioDes
             ? `e.g. Is ${clientName}'s portfolio within its drift limit, and what KYC papers are outstanding?`
             : "e.g. Which of my clients are breaching their drift limits?"}
         />
-        <p className="mt-2 text-xs text-ink-muted">
-          The assistant picks the source each question needs. Switch a source off above to leave it out.
-        </p>
       </section>
 
       <section aria-labelledby="try-asking" className="space-y-2.5">
@@ -758,7 +754,6 @@ function ClientCard({ clientId, detail, onClear }: { clientId: string; detail: C
 function HowSourcesArePicked() {
   return (
     <Panel title="How sources are picked">
-      <p className="mb-3 text-sm text-ink-muted">No need to choose a mode. The assistant reads each question and uses the source it needs:</p>
       <dl className="space-y-2.5 text-sm">
         <div className="space-y-1">
           <dt><SourceTag source="firm" /></dt>
@@ -773,7 +768,6 @@ function HowSourcesArePicked() {
           <dd className="text-ink-muted">emails, notes, documents: not connected yet</dd>
         </div>
       </dl>
-      <p className="mt-3 border-t border-line pt-3 text-xs text-ink-muted">Switch a source off above to keep it out of every answer.</p>
       <Link to="/assistant/apps" className="mt-2 inline-block text-sm font-medium text-primary-700 underline-offset-2 hover:underline">
         Manage connected apps
       </Link>

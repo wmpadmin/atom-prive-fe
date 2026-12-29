@@ -268,9 +268,9 @@ export function KycReviewQueuePage() {
 
       {/* Only what waits on the decision (12 Dec 2026): Rejected and Re-upload are on KYC document review. */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tile label="Waiting" count={queue.data?.waiting} hint="A paper in review, or ready to decide" />
-        <Tile label="Ready" count={queue.data?.readyForDecision} hint="Every paper in and approved" />
-        <Tile label="Expiring" count={queue.data?.expiring} hint="A paper lapses within 30 days" />
+        <Tile label="Waiting" count={queue.data?.waiting} />
+        <Tile label="Ready" count={queue.data?.readyForDecision} />
+        <Tile label="Expiring" count={queue.data?.expiring} />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -318,11 +318,6 @@ export function KycReviewQueuePage() {
         <section className="rounded-2xl border border-amber-300 bg-amber-50/60">
           <div className="px-5 pt-5">
             <h2 className="text-sm font-bold">Awaiting your sign-off</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              {awaiting.length === 1
-                ? "One client has every paper in and approved, and is waiting on the signature that activates them."
-                : `${awaiting.length} clients have every paper in and approved, and are waiting on the signature that activates them.`}
-            </p>
           </div>
           <ul className="mt-3 divide-y divide-amber-200/70">
             {awaiting.map((one) => (
@@ -355,11 +350,6 @@ export function KycReviewQueuePage() {
         <section className="rounded-2xl border border-red-200 bg-red-50/60">
           <div className="px-5 pt-5">
             <h2 className="text-sm font-bold">KYC expired</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              {lapsed.length === 1
-                ? "One client was fully approved, but a paper has since passed its expiry date. They need a current copy before their KYC is valid again."
-                : `${lapsed.length} clients were fully approved, but a paper has since passed its expiry date. They need a current copy before their KYC is valid again.`}
-            </p>
           </div>
           <ul className="mt-3 divide-y divide-red-200/70">
             {lapsed.map((one) => <Lapsed key={one.customerId} client={one} />)}
@@ -374,9 +364,7 @@ export function KycReviewQueuePage() {
           <div>
             <h2 className="text-sm font-bold">Clients in review</h2>
             <p className="mt-0.5 text-xs text-ink-muted">
-              {queue.data
-                ? `${queue.data.totalItems} client${queue.data.totalItems === 1 ? "" : "s"} pending. A client is ready to decide on once every paper on their checklist is in and approved.`
-                : "A client is ready to decide on once every paper on their checklist is in and approved."}
+              {queue.data && `${queue.data.totalItems} client${queue.data.totalItems === 1 ? "" : "s"} pending`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -544,12 +532,11 @@ function Lapsed({ client }: { client: ExpiredClient }) {
   );
 }
 
-function Tile({ label, count, hint }: { label: string; count?: number; hint: string }) {
+function Tile({ label, count }: { label: string; count?: number }) {
   return (
     <div className="rounded-2xl border border-line bg-white px-5 py-4">
       <p className="text-2xs font-semibold tracking-wider text-ink-muted uppercase">{label}</p>
       <p className="mt-1 text-3xl font-bold text-ink">{count ?? "—"}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
     </div>
   );
 }

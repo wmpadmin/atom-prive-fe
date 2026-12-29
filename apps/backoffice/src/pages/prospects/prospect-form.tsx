@@ -8,8 +8,10 @@ import {
   getGetClientManagementOverviewQueryKey,
   useAddProspect,
   useCheckProspectDuplicates,
+  useGetPartySettings,
   useListProspectAssignees,
   useUpdateProspect,
+  type PartySettings,
   type ProspectDetail,
   type ProspectRequest,
 } from "@atomprive/api-client/backoffice";
@@ -27,10 +29,12 @@ import { rmsOf, type AssigneeChoice } from "./relationship-managers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { saveStaged, StagedParties, type StagedParty } from "./entity-parties";
+import { TrustPeopleBox } from "./trust-parties";
+import { requestOf as stakeholderOf, rolesIn, stillNeeded, type TrustPerson } from "./trust-roles";
 import { useStaffUser } from "../../auth/session";
 import { CountrySelect } from "../../components/country-select";
 import { mobileNumberMessage } from "../../lib/mobile-numbers";
-import { isTrust, OwnedWord } from "../../lib/client-kind";
+import { isTrust } from "../../lib/client-kind";
 
 type Draft = {
   fullName: string;
@@ -140,9 +144,12 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
 
   // An entity's people, held here until the prospect exists, then saved onto it (22 Nov 2026).
   const [staged, setStaged] = useState<StagedParty[]>([]);
+  // A trust's go with it in the same request (28 Dec 2026): it isn't added without a Settlor and a Trustee.
+  const [trustPeople, setTrustPeople] = useState<TrustPerson[]>([]);
+  const partySettings = useGetPartySettings<PartySettings, ApiError>({ query: { enabled: open && !editing && draft.trust } });
   const [savingPeople, setSavingPeople] = useState(false);
   const saved = async (detail: ProspectDetail) => {
-    if (!editing && draft.clientType === "ENTITY" && staged.length > 0) {
+    if (!editing && draft.clientType === "ENTITY" && !draft.trust && staged.length > 0) {
       setSavingPeople(true);
       const failed = await saveStaged(detail.prospect.id, staged);
       setSavingPeople(false);
@@ -204,8 +211,8 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
       operations: !editing && mayChooseOps && opsShown.length > 0 ? opsShown : null,
       fullName: draft.fullName,
       clientType: draft.clientType,
-      // Read by cast until the API client is next generated.
-      ...{ trust: draft.trust },
+      trust: draft.trust,
+      parties: !editing && draft.trust ? trustPeople.map(stakeholderOf) : null,
       email: email || null,
       phone: phone || null,
       country: draft.country || null,
@@ -265,6 +272,11 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
     const badPhone = phoneProblem();
     if (badPhone) {
       setErrors((was) => ({ ...was, phone: badPhone }));
+      return;
+    }
+    const needed = !editing && draft.trust ? stillNeeded(trustPeople, rolesIn(partySettings.data)) : [];
+    if (needed.length > 0) {
+      setErrors((was) => ({ ...was, parties: `Add ${needed.map((one) => `a ${one}`).join(" and ")} first.` }));
       return;
     }
     if (duplicates.data?.prospectName && !duplicates.data.clientName && askedAboutClash !== "yes") {
@@ -430,12 +442,14 @@ export function ProspectForm({ open, editing, onlyMine, me, onClose, onSaved }: 
           {draft.notes.trim() !== "" && <span className="mt-1 block"><SigningAs name={user.fullName} /></span>}
         </Field>
 
-        {!editing && draft.clientType === "ENTITY" && (
-          <OwnedWord value={draft.trust ? "trust" : "entity"}><StagedParties value={staged} onChange={setStaged} /></OwnedWord>
+        {!editing && draft.clientType === "ENTITY" && !draft.trust && <StagedParties value={staged} onChange={setStaged} />}
+        {!editing && draft.trust && (
+          <TrustPeopleBox value={trustPeople} error={errors.parties} onChange={(next) => {
+            setTrustPeople(next);
+            setErrors(({ parties: _was, ...rest }) => rest);
+          }} />
         )}
-        {editing && draft.clientType === "ENTITY" && (
-          <p className="text-xs text-ink-muted">Directors, owners, UBOs and signatories are kept in the prospect's Stakeholders section.</p>
-        )}
+        {editing && draft.trust && errors.parties && <Alert tone="danger">{errors.parties}</Alert>}
 
         {problem && <Alert tone="danger">{problem}</Alert>}
 

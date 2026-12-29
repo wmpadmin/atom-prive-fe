@@ -104,8 +104,9 @@ function Started({ prospectId, mayChange, mayDecide, startAdding }: { prospectId
   const holders = (documents.data?.holders ?? []).map((one) => ({ id: one.customerId, name: one.name, primary: one.primary }));
   const user = useStaffUser();
   // The holder's tab chosen above (8 Dec 2026): with several holders, the history shows that holder's lines and the
-  // whole account's.
-  const [holderAt, setHolderAt] = useState(0);
+  // whole account's. Around a trust nobody's documents are open until a name is pressed (28 Dec 2026).
+  const [picked, setHolderAt] = useState<number | null>(null);
+  const holderAt = picked ?? (documents.data?.holders.some((one) => one.role) ? -1 : 0);
   const chosen = holders.length > 1 ? holders[Math.min(holderAt, holders.length - 1)] : undefined;
   return (
     <div className="space-y-4">

@@ -1,5 +1,3 @@
-import { createContext } from "react";
-
 /**
  * Trust beside Individual and Entity (27 Dec 2026, the user: "make trust also as an option to create new client same as
  * it is for enity"): an entity in every step, with a mark that only changes what it is called. Read by cast until the
@@ -15,6 +13,3 @@ export function kindOfClient(one: { clientType: string }): "Individual" | "Entit
   if (isTrust(one)) return "Trust";
   return one.clientType === "ENTITY" ? "Entity" : "Individual";
 }
-
-/** What the stakeholder screens call the client the people belong to: "the entity", or "the trust". */
-export const OwnedWord = createContext<"entity" | "trust">("entity");

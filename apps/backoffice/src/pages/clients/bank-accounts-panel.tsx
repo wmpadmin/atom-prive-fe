@@ -24,6 +24,9 @@ import { formatRelative } from "../../lib/labels";
 import { PagedFooter, usePagedRows } from "../../lib/paged-rows";
 import { hasAuthority } from "../../lib/permissions";
 import { useTableView } from "../../lib/table-view";
+import { isTrust } from "../../lib/client-kind";
+import { useAtomAccount } from "../prospects/atom-account";
+import { AddBankAccount, Id } from "../prospects/trust-accounts";
 import { accountTypeLabels, accountTypes, bankAccountStatus } from "./bank-account-labels";
 import { CustomerNumberDialog, CustomerNumbers } from "./customer-numbers";
 
@@ -88,6 +91,10 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: getListClientBankAccountsQueryKey(client.id) });
 
+  // A trust's bank accounts are kept under its Atom Account, each with its Sub-account ID (29 Dec 2026).
+  const atom = useAtomAccount(isTrust(client) ? client.id : null);
+  const nextSubAccount = atom.data?.nextSubAccountId ?? null;
+
   const rows = accounts.data ?? [];
   const busy = deactivate.isPending || reactivate.isPending;
   const paged = usePagedRows(rows);
@@ -103,9 +110,6 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-5">
         <div>
           <h2 className="text-base font-bold">Bank accounts</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            The accounts this client holds at their banks, and what each one is doing.
-          </p>
         </div>
         {/* On the card's own line, beside the one thing this card does. Offered only once there is a table
             to arrange: a panel with no accounts linked has no columns worth moving. */}
@@ -142,7 +146,7 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
                 Add customer number
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setLinking(true)}>
-                Link an account
+                {nextSubAccount ? "Add bank account" : "Link an account"}
               </Button>
             </>
           )}
@@ -178,7 +182,8 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-2xs font-semibold tracking-wider whitespace-nowrap text-ink-muted uppercase">
-                <th scope="col" className="py-3 pr-4 pl-6">Bank</th>
+                {nextSubAccount && <th scope="col" className="py-3 pr-4 pl-6">Sub-account ID</th>}
+                <th scope="col" className={cn("py-3 pr-4", nextSubAccount ? "pl-4" : "pl-6")}>Bank</th>
                 <th scope="col" className="px-4 py-3">Account</th>
                 {shownColumns.map((column, at) => (
                   <th
@@ -206,7 +211,8 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
                 const off = account.status === "DEACTIVATED";
                 return (
                   <tr key={account.id} className={cn(off && "opacity-60")}>
-                    <td className="py-3 pr-4 pl-6 font-semibold">{account.bankName}</td>
+                    {nextSubAccount && <td className="py-3 pr-4 pl-6 font-semibold whitespace-nowrap"><Id>{account.subAccountId ?? "—"}</Id></td>}
+                    <td className={cn("py-3 pr-4 font-semibold", nextSubAccount ? "pl-4" : "pl-6")}>{account.bankName}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="font-mono text-xs">•••• {account.lastFour}</span>
                       {account.nickname && (
@@ -270,8 +276,9 @@ export function BankAccountsPanel({ client }: { client: CustomerDetail["client"]
 
       {numbering && <CustomerNumberDialog clientId={client.id} onClose={() => setNumbering(false)} />}
 
+      {linking && nextSubAccount && <AddBankAccount customerId={client.id} subAccountId={nextSubAccount} onClose={() => setLinking(false)} />}
       <LinkAccountDialog
-        open={linking}
+        open={linking && !nextSubAccount}
         clientId={client.id}
         holderName={client.fullName}
         onClose={() => setLinking(false)}

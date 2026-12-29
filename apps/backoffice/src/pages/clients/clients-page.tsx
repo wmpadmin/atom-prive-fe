@@ -395,7 +395,6 @@ export function ClientsPage({ mine = false }: { mine?: boolean }) {
       <BackToOverview />
       <ListPageHeader
         title={mine ? "My clients" : "All clients"}
-        lead={mine ? "The clients assigned to you, with their code, relationship managers and last login." : undefined}
       >
         <div className="flex flex-wrap items-center gap-2">
           <ColumnPicker

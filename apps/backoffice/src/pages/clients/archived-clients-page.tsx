@@ -55,10 +55,6 @@ export function ArchivedClientsPage() {
       <BackToOverview />
       <header>
         <h1 className="text-[1.625rem] font-bold">Archived clients</h1>
-        <p className="mt-1 max-w-[84ch] text-sm text-ink-muted">
-          Clients the firm has stopped acting for. Nothing here has been deleted — every detail, document
-          and record is held in full, and nobody but you can see them.
-        </p>
       </header>
 
       {clients.isError && <Alert tone="danger">{clients.error.message}</Alert>}

@@ -37,7 +37,6 @@ export function WorkspaceTab({ user }: { user: StaffProfile }) {
       <Panel
         icon={<MonitorCog />}
         title="Display"
-        lead="Where the platform opens, and how much of it fits on a screen. Kept in this browser."
       >
         <Settings>
           <Setting
@@ -110,7 +109,6 @@ export function WorkspaceTab({ user }: { user: StaffProfile }) {
         <Panel
           icon={<LayoutGrid />}
           title="Density"
-          lead="How much air a screen has. Type stays the size it is either way — more rows, not smaller words."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <DensityChoice
@@ -135,13 +133,12 @@ export function WorkspaceTab({ user }: { user: StaffProfile }) {
         <Panel
           icon={<Columns3 />}
           title="Table layouts"
-          lead="The columns you have hidden or reordered, kept per table in this browser."
         >
           <KeptLayouts />
         </Panel>
       </Pair>
 
-      <Panel title="Starting over" lead="Puts every setting on this tab back to the firm's own defaults.">
+      <Panel title="Starting over">
         <Button variant="secondary" onClick={reset}>
           Reset my display settings
         </Button>
@@ -253,7 +250,6 @@ function WhichDesk({ user }: { user: StaffProfile }) {
     <Panel
       icon={<Users />}
       title="Which desk you open at"
-      lead="You hold more than one role. The one you open in decides what you see when you sign in — and you move into it as soon as you choose it."
     >
       {enter.isError && (
         <div className="mb-3">

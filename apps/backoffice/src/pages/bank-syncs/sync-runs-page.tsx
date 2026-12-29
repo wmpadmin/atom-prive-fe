@@ -198,10 +198,6 @@ export function SyncRunsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold">Ingestion log</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Every attempt to pull a client's data from a bank, with what came back — the ones the schedule brought
-            round, and the ones somebody asked for.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
         <ListReportButton list="Ingestion log" load={async () => toCsv(

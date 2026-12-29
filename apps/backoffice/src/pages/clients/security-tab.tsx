@@ -367,7 +367,6 @@ export function SecurityTab({ clientId, clientName }: { clientId: string; client
         )}
         <Overview standing={standing} />
         <Card title="Security actions" icon={KeyRound}>
-          <p className="-mt-2 mb-4 text-xs text-ink-muted">Manage the client's password and authentication setup.</p>
           <ul className="space-y-3">
             <ActionRow
               icon={KeyRound}

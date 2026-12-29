@@ -145,10 +145,6 @@ export function PostOnboardingPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[1.625rem] font-bold">Welcome &amp; risk-classification notice</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Once Compliance sign a client off, the firm has seven days to send them the welcome email, the Notice
-          of Treatment letter, and the agreement and forms they signed.
-        </p>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -171,7 +167,6 @@ export function PostOnboardingPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="text-base font-bold">{sent ? "Sent" : "Notice queue"}</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Due date = the day they were signed off, plus seven.</p>
           </div>
           {/* Which list, then how it is arranged: the two Owed and Sent buttons say what is in front of
               the reader, and the arrangement beside them says how they are reading it. */}

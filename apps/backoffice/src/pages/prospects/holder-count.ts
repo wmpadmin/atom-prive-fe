@@ -1,5 +1,13 @@
-import type { KycCheck, PaperLine } from "@atomprive/api-client/backoffice";
+import type { HolderPapers, KycCheck, PaperLine } from "@atomprive/api-client/backoffice";
 import { owedPaper, paperDone } from "./section-status";
+
+/** What somebody on the account is: around a trust their role in it (28 Dec 2026), else the main or a joint holder. */
+export const holderWord = (one: { primary: boolean; role?: string | null }) =>
+  one.role ?? (one.primary ? "main holder" : "joint holder");
+
+/** The marks on this person's rows: on a trust each has their own (28 Dec 2026), else the holders share one. */
+export const checksOf = (checks: KycCheck[], one: Pick<HolderPapers, "customerId">) =>
+  checks.filter((check) => !check.customerId || check.customerId === one.customerId);
 
 export type HolderCount = {
   /** Papers on the holder's own list (not those asked for after onboarding or by a date, nor the desk's own). */
