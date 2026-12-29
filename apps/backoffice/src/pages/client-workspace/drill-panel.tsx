@@ -51,6 +51,7 @@ import { useCurrencyParam, useInShownCurrency } from "../../components/shown-cur
 import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
 import { useInReal } from "./real-space";
 import { nothingLogged, whereItStands } from "./rule-log";
+import { inSubAsset } from "./sub-target";
 import { ReportMenu } from "../layout/report";
 
 /**
@@ -61,10 +62,11 @@ import { ReportMenu } from "../layout/report";
 export type DrillBy = "figure" | "class" | "subClass" | "entity" | "currency" | "custodian" | "account" | "liquidity" | "position" | "sector" | "company" | "maturity" | "rating" | "bond" | "strategy" | "vintage" | "fund" | "category" | "location" | "item" | "rule" | "legalEntity" | "beneficiary" | "month" | "flowType" | "period" | "effect" | "bankLine";
 /**
  * {@code figure} carries what a figure that is no slice of the holdings is made of (by "figure"); see FigureBody.
- * {@code within} holds a sub-class to one asset class's lines (a sub-asset found in the search, 3 Dec 2026);
+ * {@code within} holds a sub-class to one asset class's lines (a sub-asset found in the search, 3 Dec 2026), and
+ * {@code inside} to one line inside it (29 Dec 2026);
  * {@code isin} names a line only the client's banks state (by "bankLine", its name being {@code name}).
  */
-export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail; within?: string; isin?: string | null };
+export type DrillTarget = { by: DrillBy; key: string; name: string; figure?: FigureDetail; within?: string; inside?: string; isin?: string | null };
 
 const Opener = createContext<((target: DrillTarget) => void) | null>(null);
 
@@ -280,7 +282,7 @@ function DrillPanel({ customerId, target, trail, onDeeper, onBack, onClose }: {
 function matches(target: DrillTarget, one: HoldingsPosition) {
   switch (target.by) {
     case "class": return one.assetClass === target.key;
-    case "subClass": return (one.subClass ?? "") === target.key && (!target.within || one.assetClass === target.within);
+    case "subClass": return inSubAsset(target, one);
     case "entity": return (one.entity ?? "") === target.key;
     case "currency": return (one.currency ?? "") === target.key;
     case "custodian": return (one.custodian ?? "") === target.key;
@@ -1772,7 +1774,7 @@ function Positions({ customerId, positions, currency, total, onDeeper, byCountry
   const countries = new Map<string, HoldingsPosition[]>();
   if (byCountry) {
     positions.forEach((one) => {
-      const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass));
+      const name = domicileGroup(one.countryDomicile, classWordOf(one.assetClass), one.bankNamed);
       countries.set(name, [...(countries.get(name) ?? []), one]);
     });
   }

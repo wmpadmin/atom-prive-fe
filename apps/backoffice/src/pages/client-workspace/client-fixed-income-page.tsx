@@ -28,8 +28,10 @@ import { kpiFigures, seriesFigure, sharesFigure, type Figures } from "../layout/
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
+import { subTarget } from "./sub-target";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber, priceText, tick } from "../../lib/money";
+import { ringTextSize } from "../../lib/ring-text";
 import { BankPriceTag } from "./price-source";
 import { useInReal } from "./real-space";
 
@@ -168,7 +170,7 @@ function Segments({ data, chart }: { data: ClientFixedIncome; chart: CardChart }
               { name: "Actual", values: rows.map((one) => one.actual) },
               { name: "Target", values: rows.map((one) => one.target) },
             ] }}
-            onPick={(at) => { const row = rows[at]; if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name }); }} />
+            onPick={(at) => { const row = rows[at]; if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row)); }} />
         </div>
       ) : (
         <>
@@ -185,7 +187,7 @@ function Segments({ data, chart }: { data: ClientFixedIncome; chart: CardChart }
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((one) => <SegmentLine key={one.key} row={one} scale={scale} currency={data.currency} />)}
+                {rows.map((one, at) => <SegmentLine key={`${one.key}-${at}`} row={one} scale={scale} currency={data.currency} />)}
               </tbody>
             </table>
           </div>
@@ -216,7 +218,7 @@ function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: n
     <tr className={cn(row.assetClass && "bg-slate-50 font-semibold")}>
       <th scope="row" className={cn("py-2 pr-3 text-left", row.assetClass ? "pl-5" : "pl-9 font-normal")}>
         <button type="button" className="text-left hover:text-primary-700 hover:underline"
-          onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name })}>
+          onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row))}>
           {row.name}
         </button>
       </th>
@@ -430,11 +432,11 @@ function SectorCard({ data, chart }: { data: ClientFixedIncome; chart: CardChart
           onPick={(at) => open(data.sectors[at])} />
       ) : (
         <>
-          <div className="relative mx-auto w-full max-w-48">
+          <div className="@container relative mx-auto w-full max-w-48">
             <Chart option={option} height={180} label="The sleeve by issuer type" onPick={(name) => open(data.sectors.find((one) => one.key === name))} />
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-lg font-bold tabular-nums">{data.sleeve == null ? "—" : compact(data.sleeve, data.currency)}</p>
+                <p className="font-bold tabular-nums" style={{ fontSize: ringTextSize(data.sleeve == null ? "—" : compact(data.sleeve, data.currency), 180, "1.125rem") }}>{data.sleeve == null ? "—" : compact(data.sleeve, data.currency)}</p>
                 <p className="text-3xs font-semibold tracking-wider text-ink-muted uppercase">Fixed income</p>
               </div>
             </div>

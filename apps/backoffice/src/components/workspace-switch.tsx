@@ -8,9 +8,9 @@ import { useSession, useStaffUser } from "../auth/session";
 import { forgetAssistantConversation } from "../lib/assistant-conversation";
 
 /**
- * The firm's two workspaces: Demo, every screen with dummy data for showing the platform, and Real, the same
- * screens with only what the banks send. Which one a session is in is the server's (the token carries it); this
- * only shows it and lets anyone on the staff move across, at their own desk (21 Nov 2026).
+ * The firm's three workspaces: Demo, every screen with dummy data for showing the platform, and Real and PM, the
+ * same screens with only what the banks send (PM since 29 Dec 2026). Which one a session is in is the server's (the
+ * token carries it); this only shows it and lets anyone on the staff move across, at their own desk (21 Nov 2026).
  */
 const SPACES: Record<StaffProfileSpace, { name: string; detail: string; strip: string; dot: string; stripTone: string }> = {
   DEMO: {
@@ -26,6 +26,13 @@ const SPACES: Record<StaffProfileSpace, { name: string; detail: string; strip: s
     strip: "You are in the Real workspace. Only data from the EFG SFTP feed.",
     dot: "#1D9E75",
     stripTone: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  PM: {
+    name: "PM workspace",
+    detail: "Same screens, empty; only what the EFG SFTP sends",
+    strip: "You are in the PM workspace. Only data from the EFG SFTP feed.",
+    dot: "#1D6EE8",
+    stripTone: "border-primary-100 bg-primary-50 text-primary-700",
   },
 };
 
@@ -62,9 +69,9 @@ export function WorkspaceSwitch() {
     setOpen(false);
     if (space === user.space) return;
     setFailed(false);
-    move.mutate(undefined, {
+    move.mutate({ data: { to: space } }, {
       onSuccess: (signedIn) => {
-        // Nothing read in one workspace is good in the other: drop it all and start from the dashboard.
+        // Nothing read in one workspace is good in another: drop it all and start from the dashboard.
         forgetAssistantConversation();
         queryClient.clear();
         applySignIn(signedIn);
@@ -97,7 +104,7 @@ export function WorkspaceSwitch() {
       {open && (
         <div role="menu" className="absolute left-0 z-20 mt-2 w-80 rounded-xl border border-line bg-white p-1.5 shadow-lg">
           <p className="px-3 pt-1.5 pb-1 text-xs text-ink-muted">Switch workspace</p>
-          {(Object.keys(SPACES) as StaffProfileSpace[]).map((space) => {
+          {user.spaces.map((space) => {
             const choice = SPACES[space];
             const chosen = space === user.space;
             return (
@@ -127,7 +134,7 @@ export function WorkspaceSwitch() {
   );
 }
 
-/** The line under the top bar that always says which workspace this is, for whoever can be in either. */
+/** The line under the top bar that always says which workspace this is, for whoever can be in more than one. */
 export function WorkspaceStrip() {
   const user = useStaffUser();
   if (!user.canSwitchSpace) return null;

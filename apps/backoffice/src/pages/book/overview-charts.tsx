@@ -5,6 +5,7 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { cn } from "@atomprive/ui";
 import { useEffect, useMemo, useRef } from "react";
+import { plainWhenEmpty } from "../../lib/empty-ring";
 import { formatDate } from "../../lib/labels";
 import { axisMoney } from "./book-figures";
 import { INK, inkFor } from "../portfolios/asset-classes";
@@ -125,7 +126,7 @@ export function Chart({ option, height, label, onPick }: {
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(themedTooltip(option), true);
+    chart.current?.setOption(plainWhenEmpty(themedTooltip(option), ink().line), true);
   }, [option]);
 
   return <div ref={box} role="img" aria-label={label} style={height ? { height } : undefined}

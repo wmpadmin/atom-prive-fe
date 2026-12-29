@@ -7,6 +7,7 @@ import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { compact, pct, signedCompact, STATUS, toneOf } from "./ips-format";
 import { Card, Empty, FileBlock, NotInFile, Toggle } from "./ips-parts";
+import { subTarget } from "./sub-target";
 
 /** Each asset class and sub-class against its band, as IPS Monitoring reads it: every figure and status is the server's. */
 export function AllocationCard({ data, chart }: { data: ClientIps; chart: CardChart }) {
@@ -43,7 +44,7 @@ export function AllocationCard({ data, chart }: { data: ClientIps; chart: CardCh
           onPick={(at) => {
             const row = rows[at];
             if (row?.key === "OWNED_OUTRIGHT") drill?.({ by: "figure", key: "OWNED_OUTRIGHT", name: row.name, figure: ownedFigure(data, total) });
-            else if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name });
+            else if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row));
           }} />
       ) : (
         <div className="-mx-5 overflow-x-auto">
@@ -63,7 +64,7 @@ export function AllocationCard({ data, chart }: { data: ClientIps; chart: CardCh
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((one) => <AllocationLine key={one.key} row={one} basis={basis} currency={data.currency} file={data.bankFile}
+              {rows.map((one, at) => <AllocationLine key={`${one.key}-${at}`} row={one} basis={basis} currency={data.currency} file={data.bankFile}
                 onOwned={drill ? () => drill({ by: "figure", key: "OWNED_OUTRIGHT", name: one.name, figure: ownedFigure(data, total) }) : undefined} />)}
               {basis === "total" && (data.ownedOutright ?? 0) > 0 && (
                 <tr className="bg-slate-50 font-semibold">
@@ -114,7 +115,7 @@ function fileRows(data: ClientIps, view: FileView): ShownRow[] {
     const unmapped = cls.key.startsWith("BANK/") ? cls.key.slice(5) : null;
     const belongs = (bankClass: string | null | undefined) => (unmapped ? (bankClass ?? "Class not in bank file") === unmapped : houseOf(bankClass) === cls.key);
     const line = (key: string, name: string, extra: Partial<ShownRow>): ShownRow => ({
-      key: `${cls.key}/${key}`, name, assetClass: false, parent: cls.key, min: null, target: null, max: null, actual: null,
+      key: `${cls.key}/${key}`, name, assetClass: false, parent: cls.key, under: null, min: null, target: null, max: null, actual: null,
       actualOfTotal: null, value: null, deviationPoints: null, deviationValue: null, status: "NOT_SET", ...extra,
     });
     if (view === "converted") {
@@ -170,7 +171,7 @@ function AllocationLine({ row, basis, currency, file, onOwned }: {
           <button type="button" className="text-left hover:text-primary-700 hover:underline" onClick={onOwned}>{row.name}</button>
         ) : row.key === "OWNED_OUTRIGHT" || (file && !row.assetClass) ? row.name : (
           <button type="button" className="text-left hover:text-primary-700 hover:underline"
-            onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name })}>
+            onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row))}>
             {row.name}
           </button>
         )}

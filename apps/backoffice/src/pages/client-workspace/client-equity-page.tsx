@@ -29,6 +29,7 @@ import { kpiFigures, seriesFigure, sharesFigure, singleFigure, type Figures } fr
 import { useDrill } from "./drill-panel";
 import type { FigureDetail } from "./figure-panel";
 import { SourceTag } from "./source-tags";
+import { subTarget } from "./sub-target";
 import { useCurrencyParam, useInShownCurrency } from "../../components/shown-currency";
 import { fullMoney, fullNumber } from "../../lib/money";
 import { useInReal } from "./real-space";
@@ -222,7 +223,7 @@ function Segments({ data, chart }: { data: ClientEquity; chart: CardChart }) {
               { name: "Actual", values: rows.map((one) => one.actual) },
               { name: "Target", values: rows.map((one) => one.target) },
             ] }}
-            onPick={(at) => { const row = rows[at]; if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name }); }} />
+            onPick={(at) => { const row = rows[at]; if (row) drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row)); }} />
         </div>
       ) : (
         <>
@@ -243,7 +244,7 @@ function Segments({ data, chart }: { data: ClientEquity; chart: CardChart }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((one) => <SegmentLine key={one.key} row={one} scale={scale} currency={data.currency} />)}
+                {rows.map((one, at) => <SegmentLine key={`${one.key}-${at}`} row={one} scale={scale} currency={data.currency} />)}
               </tbody>
             </table>
           </div>
@@ -274,7 +275,7 @@ function SegmentLine({ row, scale, currency }: { row: IpsAllocationRow; scale: n
     <tr className={cn(row.assetClass && "bg-slate-50 font-semibold")}>
       <th scope="row" className={cn("py-2 pr-3 text-left", row.assetClass ? "pl-5" : "pl-9 font-normal")}>
         <button type="button" className="text-left hover:text-primary-700 hover:underline"
-          onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : { by: "subClass", key: row.name, name: row.name })}>
+          onClick={() => drill?.(row.assetClass ? { by: "class", key: row.key, name: row.name } : subTarget(row))}>
           {row.name}
         </button>
       </th>
