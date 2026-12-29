@@ -1,16 +1,20 @@
 import type { ApiError } from "@atomprive/api-client";
 import {
+  getListClientBankAccountsQueryKey,
   getListClientBankCustomerNumbersQueryKey,
+  getListClientBankHoldingsQueryKey,
   useAddClientBankCustomerNumber,
   useChangeClientBankCustomerNumber,
   useListClientBankCustomerNumbers,
   useListSupportedBanks,
   type BankList,
   type CustomerNumberRow,
+  type CustomerNumberSaved,
 } from "@atomprive/api-client/backoffice";
 import { Alert, Button, Dialog, Field, SelectInput, TextInput } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { atomAccountKey } from "../prospects/atom-account";
 
 /**
  * The client's own numbers at their banks (EFG's CustId), each with its bank: what an uploaded file finds the client
@@ -72,6 +76,7 @@ export function CustomerNumberDialog({ clientId, held, onClose }: {
   const [number, setNumber] = useState(held?.customerNumber ?? "");
   // Set when Save is pressed with something it needs still empty; each such box stays red until filled.
   const [tried, setTried] = useState(false);
+  const [found, setFound] = useState<CustomerNumberSaved>();
 
   const saving = add.isPending || change.isPending;
   const failed = add.error ?? change.error;
@@ -83,9 +88,10 @@ export function CustomerNumberDialog({ clientId, held, onClose }: {
     change.reset();
   };
   const saved = {
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: getListClientBankCustomerNumbersQueryKey(clientId) });
-      onClose();
+    onSuccess: (brought: CustomerNumberSaved) => {
+      for (const queryKey of [getListClientBankCustomerNumbersQueryKey(clientId), getListClientBankAccountsQueryKey(clientId),
+        getListClientBankHoldingsQueryKey(clientId), atomAccountKey(clientId)]) void queryClient.invalidateQueries({ queryKey });
+      setFound(brought);
     },
   };
 
@@ -100,8 +106,20 @@ export function CustomerNumberDialog({ clientId, held, onClose }: {
     else add.mutate({ customerId: clientId, data }, saved);
   }
 
+  const title = held ? "Change the customer number" : "Add a customer number";
+  if (found) {
+    return (
+      <Dialog open title={title} onClose={onClose}>
+        <NumberFound found={found} />
+        <div className="mt-4 flex justify-end">
+          <Button type="button" onClick={onClose}>Done</Button>
+        </div>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open title={held ? "Change the customer number" : "Add a customer number"} onClose={onClose}>
+    <Dialog open title={title} onClose={onClose}>
       <form
         className="space-y-4"
         noValidate
@@ -146,5 +164,25 @@ export function CustomerNumberDialog({ clientId, held, onClose }: {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** What the bank's last file held under a number just saved. */
+export function NumberFound({ found }: { found: CustomerNumberSaved }) {
+  const figures = [["Customer number", found.customerNumber], ["Accounts linked", found.accountsLinked], ["Holdings", found.holdings]];
+  return (
+    <div className="space-y-3">
+      <Alert tone="success">Found in the bank&apos;s file</Alert>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl bg-canvas px-4 py-3">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-ink-muted">{label}</dt>
+            <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {found.notes.map((note) => <p key={note} className="text-xs text-amber-700">{note}</p>)}
+      {found.problem && <Alert tone="danger">{found.problem}</Alert>}
+    </div>
   );
 }

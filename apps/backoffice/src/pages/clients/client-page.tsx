@@ -32,10 +32,10 @@ import { EditClientDialog } from "./edit-client-dialog";
 import {
   ActivityPanel,
   FamilyPanel,
-  HoldingsPanel,
   ProposalsPanel,
   TransactionsPanel,
 } from "./client-file-panels";
+import { HoldingsPanel } from "./client-holdings-tab";
 import { assignmentNotice, clientKindLabels, clientsHref, managerAssignmentNotice } from "./client-labels";
 import { ClientDocumentsTab } from "./client-documents-tab";
 import { KycPapersPanel } from "./kyc-papers-panel";
@@ -347,7 +347,7 @@ export function ClientPage() {
         />
       )}
       {tab === "banks" && <BankAccountsPanel client={client} />}
-      {tab === "holdings" && <HoldingsPanel />}
+      {tab === "holdings" && <HoldingsPanel clientId={client.id} />}
       {tab === "transactions" && <TransactionsPanel />}
       {tab === "kyc" && <ClientDocumentsTab clientId={client.id} />}
       {tab === "documents" && <ClientFormsPanel client={client} />}

@@ -2,6 +2,7 @@ import { http, type ApiError } from "@atomprive/api-client";
 import {
   getListClientBankAccountsQueryKey,
   getListClientBankCustomerNumbersQueryKey,
+  getListClientBankHoldingsQueryKey,
   useListClientBankAccounts,
   useListCurrencies,
   useListSupportedBanks,
@@ -147,7 +148,7 @@ export function AddBankAccount({ customerId, subAccountId, onClose }: { customer
         body: JSON.stringify({ ...given, customerNumber: given.customerNumber.trim(), accountNumber: given.accountNumber.trim() }),
       });
       for (const queryKey of [getListClientBankAccountsQueryKey(customerId), getListClientBankCustomerNumbersQueryKey(customerId),
-        atomAccountKey(customerId)]) void queryClient.invalidateQueries({ queryKey });
+        getListClientBankHoldingsQueryKey(customerId), atomAccountKey(customerId)]) void queryClient.invalidateQueries({ queryKey });
       onClose();
     } catch (caught) {
       const said = toFormErrors(caught);
