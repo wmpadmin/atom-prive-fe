@@ -94,6 +94,8 @@ import { PortfolioReportsPage } from "./pages/portfolios/reports-page";
 import { PortfolioSettingsPage } from "./pages/portfolios/portfolio-settings-page";
 import { ModelPerformancePage } from "./pages/portfolios/model-performance-page";
 import { BulkRebalancingPage } from "./pages/portfolios/bulk-rebalancing-page";
+import { OwnCopyPage } from "./pages/portfolios/own-copy-page";
+import { PickCategoriesPage } from "./pages/portfolios/pick-categories-page";
 import { ClientDriftPage } from "./pages/portfolios/client-drift-page";
 import { DriftPage } from "./pages/portfolios/drift-page";
 import { ModelPortfoliosPage } from "./pages/portfolios/model-portfolios-page";
@@ -447,6 +449,8 @@ export const router = createBrowserRouter([
               { path: "drift/:customerId", element: <ClientDriftPage /> },
               // One route for the list and a client's own screen, so what is ticked and recommended is kept between them.
               { path: "bulk-rebalancing/:customerId?", element: <BulkRebalancingPage /> },
+              { path: "bulk-rebalancing/:customerId/own-copy", element: <OwnCopyPage /> },
+              { path: "bulk-rebalancing/:customerId/categories", element: <PickCategoriesPage /> },
               { path: "model-changes", element: <Navigate to="/approvals" replace /> },
               { path: "model-performance", element: <ModelPerformancePage /> },
               // The firm does not want a risk screen. Its figures are right now — a client joining the

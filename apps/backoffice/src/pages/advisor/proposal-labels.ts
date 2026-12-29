@@ -1,4 +1,4 @@
-import type { ProposalRowClientInstruction, ProposalRowStatus } from "@atomprive/api-client/backoffice";
+import type { ProposalRow, ProposalRowClientInstruction, ProposalRowStatus } from "@atomprive/api-client/backoffice";
 
 type ClientInstruction = NonNullable<ProposalRowClientInstruction>;
 import { formatDate } from "../../lib/labels";
@@ -32,6 +32,14 @@ export function proposalStanding(status: ProposalRowStatus, waitingOn: string | 
   return status === "PENDING" && waitingOn
     ? `Waiting on ${waitingOn}`
     : proposalStatusLabels[status];
+}
+
+/** Where a list of sells and buys stands: on whom it waits, or what stops it being approved. */
+export function tradesStanding(row: ProposalRow): { said: string; tone: "warning" | "danger" | "success" | "neutral" | "info" } {
+  if (row.status !== "PENDING") return { said: proposalStatusLabels[row.status], tone: proposalStatusTones[row.status] };
+  if (!row.trades!.cashCovers) return { said: "Not enough cash", tone: "danger" };
+  if (!row.trades!.covered) return { said: "Not enough units", tone: "danger" };
+  return { said: row.mayAnswer ? "Waiting on you" : proposalStanding(row.status, row.waitingOn), tone: "warning" };
 }
 
 export const proposalStatusTones: Record<ProposalRowStatus, "neutral" | "info" | "warning" | "success" | "danger"> = {

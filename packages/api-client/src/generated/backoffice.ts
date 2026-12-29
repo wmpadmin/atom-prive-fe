@@ -1341,6 +1341,65 @@ export interface ProposalRow {
   answeredByClient: boolean;
   /** @nullable */
   clientInstruction: ProposalRowClientInstruction;
+  trades: TradeSummary | null;
+}
+
+export interface TradeSummary {
+  sells: number;
+  buys: number;
+  sell: number;
+  buy: number;
+  currency: string;
+  covered: boolean;
+  cashCovers: boolean;
+}
+
+export type TradeLineSide = typeof TradeLineSide[keyof typeof TradeLineSide];
+
+
+export const TradeLineSide = {
+  SELL: 'SELL',
+  BUY: 'BUY',
+} as const;
+
+export interface TradeLine {
+  side: TradeLineSide;
+  assetClass: string;
+  /** @nullable */
+  subAsset: string | null;
+  name: string;
+  units: number;
+  unit: string;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  value: number | null;
+  /** @nullable */
+  unitsBefore: number | null;
+  /** @nullable */
+  unitsAfter: number | null;
+  /** @nullable */
+  shareBefore: number | null;
+  /** @nullable */
+  shareAfter: number | null;
+  /** @nullable */
+  model: number | null;
+  unitsCover: boolean;
+}
+
+export interface ProposalTrades {
+  currency: string;
+  netAum: number;
+  cash: number;
+  /** @nullable */
+  cashNeeded: number | null;
+  /** @nullable */
+  cashBefore: number | null;
+  /** @nullable */
+  cashAfter: number | null;
+  lines: TradeLine[];
 }
 
 export interface TrailEntry {
@@ -1364,6 +1423,7 @@ export interface ProposalDetail {
   /** @nullable */
   portfolioCurrency: string | null;
   trail: TrailEntry[];
+  trades: ProposalTrades | null;
 }
 
 export type SettingsRequestSellOrder = typeof SettingsRequestSellOrder[keyof typeof SettingsRequestSellOrder];
@@ -6805,6 +6865,97 @@ export interface ClientRebalance {
   lastRebalancedOn: string | null;
   requestStanding: ClientRebalanceRequestStanding;
   classes: ClassStanding[];
+  ownCopy: boolean;
+}
+
+export interface OwnModelLine {
+  name: string;
+  /** @nullable */
+  model: number | null;
+  /** @nullable */
+  share: number | null;
+  inPortfolio: number;
+}
+
+export interface OwnModelClass {
+  assetClass: string;
+  assetClassName: string;
+  /** @nullable */
+  model: number | null;
+  share: number;
+  inPortfolio: number;
+  lines: OwnModelLine[];
+}
+
+export interface NewCategory {
+  assetClass: string;
+  assetClassName: string;
+  name: string;
+  holdings: string[];
+  value: number;
+  inPortfolio: number;
+}
+
+export interface HoldingWithoutCategory {
+  id: string;
+  name: string;
+  assetClass: string;
+  assetClassName: string;
+  value: number;
+  categories: string[];
+}
+
+export interface OwnModelView {
+  customerId: string;
+  clientName: string;
+  clientCode: string;
+  /** @nullable */
+  clientPhoto: string | null;
+  modelName: string;
+  copyName: string;
+  ownCopy: boolean;
+  currency: string;
+  underManagement: number;
+  classes: OwnModelClass[];
+  newCategories: NewCategory[];
+  withoutCategory: HoldingWithoutCategory[];
+}
+
+export interface OwnLineShare {
+  /** @minLength 1 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  share: number;
+}
+
+export interface OwnClassShare {
+  /** @minLength 1 */
+  assetClass: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  share: number;
+  lines: OwnLineShare[];
+}
+
+export interface SaveOwnModel {
+  /** @minItems 1 */
+  classes: OwnClassShare[];
+}
+
+export interface PickedCategory {
+  id: string;
+  /** @minLength 1 */
+  category: string;
+}
+
+export interface PickCategories {
+  /** @minItems 1 */
+  picks: PickedCategory[];
 }
 
 export interface BulkRebalancing {
@@ -12852,8 +13003,61 @@ export interface RebalanceLines {
   customerId: string;
   name: string;
   currency: string;
+  netAum: number;
   cash: number;
   lines: RebalanceLine[];
+  waiting: SentList[];
+  managers: ManagerToEmail[];
+}
+
+export interface ManagerToEmail {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface SentLine {
+  side: string;
+  /** @nullable */
+  subAsset: string | null;
+  name: string;
+  units: number;
+  unit: string;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  value: number | null;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface SentList {
+  proposalId: string;
+  reference: string;
+  answeredBy: string[];
+  lines: SentLine[];
+}
+
+export interface LineToSend {
+  side: string;
+  /** @nullable */
+  isin: string | null;
+  name: string;
+  /** @nullable */
+  bank: string | null;
+  /** @nullable */
+  account: string | null;
+  units: number;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface SendList {
+  /**
+     * @minItems 1
+     * @maxItems 2147483647
+     */
+  lines: LineToSend[];
 }
 
 export interface ReviewSecurity {
@@ -23082,6 +23286,261 @@ export const getRenameAgreementTemplateUrl = (id: string,) => {
 
 
 
+export const getGetClientOwnModelUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/portfolios/clients/${customerId}/own-model`
+}
+
+export const getClientOwnModel = async (customerId: string, options?: Parameters<typeof http>[1]): Promise<OwnModelView> => {
+
+  return http<OwnModelView>(getGetClientOwnModelUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClientOwnModelQueryKey = (customerId: string,) => {
+    return [
+    `/api/backoffice/portfolios/clients/${customerId}/own-model`
+    ] as const;
+    }
+
+
+export const getGetClientOwnModelQueryOptions = <TData = Awaited<ReturnType<typeof getClientOwnModel>>, TError = unknown>(customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientOwnModelQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientOwnModel>>> = ({ signal }) => getClientOwnModel(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetClientOwnModelQueryResult = NonNullable<Awaited<ReturnType<typeof getClientOwnModel>>>
+export type GetClientOwnModelQueryError = unknown
+
+
+export function useGetClientOwnModel<TData = Awaited<ReturnType<typeof getClientOwnModel>>, TError = unknown>(
+ customerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientOwnModel>>,
+          TError,
+          Awaited<ReturnType<typeof getClientOwnModel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientOwnModel<TData = Awaited<ReturnType<typeof getClientOwnModel>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getClientOwnModel>>,
+          TError,
+          Awaited<ReturnType<typeof getClientOwnModel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetClientOwnModel<TData = Awaited<ReturnType<typeof getClientOwnModel>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetClientOwnModel<TData = Awaited<ReturnType<typeof getClientOwnModel>>, TError = unknown>(
+ customerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getClientOwnModel>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetClientOwnModelQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSaveClientOwnModelUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/portfolios/clients/${customerId}/own-model`
+}
+
+export const saveClientOwnModel = async (customerId: string,
+    saveOwnModel: SaveOwnModel, options?: Parameters<typeof http>[1]): Promise<OwnModelView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<OwnModelView>(getSaveClientOwnModelUrl(customerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveOwnModel)
+  }
+);}
+
+
+
+
+
+export const getSaveClientOwnModelMutationKey = () => ['saveClientOwnModel'] as const;
+
+export const getSaveClientOwnModelMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveClientOwnModel>>, TError,SaveClientOwnModelMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveClientOwnModel>>, TError,SaveClientOwnModelMutationVariables, TContext> => {
+
+const mutationKey = getSaveClientOwnModelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveClientOwnModel>>, SaveClientOwnModelMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  saveClientOwnModel(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveClientOwnModelMutationResult = NonNullable<Awaited<ReturnType<typeof saveClientOwnModel>>>
+    export type SaveClientOwnModelMutationBody = SaveOwnModel
+    export type SaveClientOwnModelMutationError = unknown
+    export type SaveClientOwnModelMutationVariables = {customerId: string;data: SaveOwnModel}
+
+    export const useSaveClientOwnModel = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveClientOwnModel>>, TError,SaveClientOwnModelMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveClientOwnModel>>,
+        TError,
+        SaveClientOwnModelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveClientOwnModelMutationOptions(options), queryClient);
+    }
+
+export const getPickHoldingCategoriesUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/portfolios/clients/${customerId}/categories`
+}
+
+export const pickHoldingCategories = async (customerId: string,
+    pickCategories: PickCategories, options?: Parameters<typeof http>[1]): Promise<OwnModelView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<OwnModelView>(getPickHoldingCategoriesUrl(customerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pickCategories)
+  }
+);}
+
+
+
+
+
+export const getPickHoldingCategoriesMutationKey = () => ['pickHoldingCategories'] as const;
+
+export const getPickHoldingCategoriesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pickHoldingCategories>>, TError,PickHoldingCategoriesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof pickHoldingCategories>>, TError,PickHoldingCategoriesMutationVariables, TContext> => {
+
+const mutationKey = getPickHoldingCategoriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pickHoldingCategories>>, PickHoldingCategoriesMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  pickHoldingCategories(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PickHoldingCategoriesMutationResult = NonNullable<Awaited<ReturnType<typeof pickHoldingCategories>>>
+    export type PickHoldingCategoriesMutationBody = PickCategories
+    export type PickHoldingCategoriesMutationError = unknown
+    export type PickHoldingCategoriesMutationVariables = {customerId: string;data: PickCategories}
+
+    export const usePickHoldingCategories = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pickHoldingCategories>>, TError,PickHoldingCategoriesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pickHoldingCategories>>,
+        TError,
+        PickHoldingCategoriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPickHoldingCategoriesMutationOptions(options), queryClient);
+    }
+
 export const getGetClientDriftUrl = (customerId: string,) => {
 
 
@@ -23348,6 +23807,89 @@ export function useGetClientRebalanceLines<TData = Awaited<ReturnType<typeof get
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getSendClientRebalanceLinesUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/backoffice/client-workspace/${customerId}/rebalance-lines/proposal`
+}
+
+export const sendClientRebalanceLines = async (customerId: string,
+    sendList: SendList, options?: Parameters<typeof http>[1]): Promise<RebalanceLines> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<RebalanceLines>(getSendClientRebalanceLinesUrl(customerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sendList)
+  }
+);}
+
+
+
+
+
+export const getSendClientRebalanceLinesMutationKey = () => ['sendClientRebalanceLines'] as const;
+
+export const getSendClientRebalanceLinesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendClientRebalanceLines>>, TError,SendClientRebalanceLinesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendClientRebalanceLines>>, TError,SendClientRebalanceLinesMutationVariables, TContext> => {
+
+const mutationKey = getSendClientRebalanceLinesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendClientRebalanceLines>>, SendClientRebalanceLinesMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  sendClientRebalanceLines(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendClientRebalanceLinesMutationResult = NonNullable<Awaited<ReturnType<typeof sendClientRebalanceLines>>>
+    export type SendClientRebalanceLinesMutationBody = SendList
+    export type SendClientRebalanceLinesMutationError = unknown
+    export type SendClientRebalanceLinesMutationVariables = {customerId: string;data: SendList}
+
+    export const useSendClientRebalanceLines = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendClientRebalanceLines>>, TError,SendClientRebalanceLinesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendClientRebalanceLines>>,
+        TError,
+        SendClientRebalanceLinesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendClientRebalanceLinesMutationOptions(options), queryClient);
+    }
 
 export const renameAgreementTemplate = async (id: string,
     agreementNameRequest: AgreementNameRequest, options?: Parameters<typeof http>[1]): Promise<AgreementTemplateDetail> => {

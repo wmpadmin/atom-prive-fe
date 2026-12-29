@@ -1,5 +1,5 @@
 import type { ApiError } from "@atomprive/api-client";
-import { checkClientReview, getCheckClientReviewUrl, type ModelRow, type RebalanceLine, type ReviewPlan, type ReviewTradeInput, type ReviewTradeLine } from "@atomprive/api-client/backoffice";
+import { checkClientReview, getCheckClientReviewUrl, type LineToSend, type ManagerToEmail, type ModelRow, type RebalanceLine, type ReviewPlan, type ReviewTradeInput, type ReviewTradeLine } from "@atomprive/api-client/backoffice";
 import { queryOptions } from "@tanstack/react-query";
 import { quantityText, tradeName, worstFirst } from "../client-workspace/client-review-lines";
 
@@ -24,6 +24,10 @@ export const emptyRecommendations = (client: string, manager: string): Recommend
   lines: [],
   email: { audience: "CLIENT", withoutAlerts: false, to: { CLIENT: "", INTERNAL: "" }, cc: { CLIENT: "", INTERNAL: "" }, greeting: { CLIENT: client, INTERNAL: manager } },
 });
+
+/** Whom an internal email goes to: whoever was picked, else whoever it greets, else the client's first. Nobody where none has an address. */
+export const managerFor = (email: RebalanceEmail, managers: ManagerToEmail[]) => managers.find((one) => one.email === email.to.INTERNAL)
+  ?? managers.find((one) => one.name === email.greeting.INTERNAL.trim()) ?? managers[0] ?? null;
 
 export type Range = { from: number; to: number };
 
@@ -105,7 +109,7 @@ export function modelNote(outside: Outside[], shares: Share[], own: { id: string
 }
 
 /** A line's own name, its sub-asset, and the security under it where that says anything more. */
-export function namesOf({ subAsset, security }: RebalanceLine): [name: string, under: string | null] {
+export function namesOf({ subAsset, security }: { subAsset: string | null; security: { name: string } }): [name: string, under: string | null] {
   return subAsset && subAsset !== security.name ? [subAsset, security.name] : [security.name, null];
 }
 
@@ -113,6 +117,11 @@ export function namesOf({ subAsset, security }: RebalanceLine): [name: string, u
 export const tradesOf = (lines: { line: RebalanceLine; units: number }[]): ReviewTradeInput[] => lines.map(({ line, units }) => ({
   side: line.side, structured: line.security.structured, isin: line.security.isin, name: line.security.name, bank: line.security.bank,
   account: line.security.account, quantity: units, amount: null, rationale: null,
+}));
+
+/** The list as it is sent to the client's relationship manager. */
+export const toSend = (lines: Recommended[]): LineToSend[] => lines.map(({ line, units, reason }) => ({
+  side: line.side, isin: line.security.isin, name: line.security.name, bank: line.security.bank, account: line.security.account, units, reason: reason || null,
 }));
 
 const ALERTS_ONLY = { alertsOnly: true };
