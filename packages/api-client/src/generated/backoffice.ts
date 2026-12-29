@@ -11565,6 +11565,8 @@ export interface BookOverviewClient {
   data: string | null;
   /** @nullable */
   delayedHours: number | null;
+  /** @nullable */
+  latestAt: string | null;
 }
 
 export interface BookRiskReturnPoint {

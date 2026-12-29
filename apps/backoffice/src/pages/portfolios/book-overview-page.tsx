@@ -29,6 +29,7 @@ import { useCardLabel } from "../layout/card-settings";
 import { cardChart, KindChart, type CardChart } from "../layout/chart-kinds";
 import { seriesFigure, sharesFigure, type Figures } from "../layout/own-cards";
 import { INK } from "./asset-classes";
+import { latestFirst } from "./client-book-order";
 import { fullMoney, fullNumber, tick } from "../../lib/money";
 
 echarts.use([ScatterChart]);
@@ -480,7 +481,7 @@ function ClientBookCard({ data }: { data: BookOverview }) {
   const [chip, setChip] = useState<Chip>("all");
   const [hidden, setHidden] = useState<Set<ColumnId>>(new Set());
   const navigate = useNavigate();
-  const rows = data.clients;
+  const rows = latestFirst(data.clients);
   const counts = {
     all: rows.length,
     deviations: rows.filter((one) => one.deviating).length,
@@ -495,7 +496,7 @@ function ClientBookCard({ data }: { data: BookOverview }) {
   const open = (row: BookOverviewClient) => navigate(`/client-workspace/${row.customerId}`);
 
   return (
-    <Card title="Client Book" lead={`Showing ${shown.length} of ${rows.length} client ${plural(rows.length, "family", "families")} · sorted by AUM`}
+    <Card title="Client Book" lead={`Showing ${shown.length} of ${rows.length} client ${plural(rows.length, "family", "families")} · latest first`}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Which clients are listed" className="flex rounded-lg border border-line p-0.5">
