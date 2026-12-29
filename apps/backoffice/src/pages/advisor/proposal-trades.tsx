@@ -36,12 +36,13 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
   const noCash = waits && !summary.trades!.cashCovers;
   return (
     <>
-      <header className="space-y-4 rounded-2xl border border-line bg-white p-6">
+      {/* Never a <header> with an <h1>: index.css takes that for the screen's own heading, greys it and holds it on scroll. */}
+      <section aria-labelledby="trades-title" className="space-y-4 rounded-2xl border border-line bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar name={summary.customerName} photo={summary.customerPhoto} />
             <div className="min-w-0">
-              <h1 className="text-[1.625rem] leading-tight font-bold">{summary.title}</h1>
+              <h2 id="trades-title" className="text-xl leading-tight font-bold">{summary.title}</h2>
               <p className="mt-0.5 text-sm text-ink-muted">{summary.customerName} · {summary.customerCode} · {summary.reference}</p>
             </div>
           </div>
@@ -54,7 +55,7 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
           <Fact label="Sent by">{summary.advisorName}</Fact>
           <Fact label="Sent">{sentLabel(summary.sentAt)}</Fact>
         </dl>
-      </header>
+      </section>
       {noCash && <Short title="Not enough cash">{money(currency, cashNeeded ?? 0)} needed, {money(currency, cashBefore ?? 0)} held</Short>}
       {waits && short.length > 0 && (
         <Short title="Not enough units">
@@ -65,7 +66,10 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
       )}
       <section aria-label="Sells and buys" className="overflow-hidden rounded-2xl border border-line bg-white text-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full">
+          <table className="w-full min-w-[60rem]">
+            <colgroup>
+              <col className="w-24" /><col /><col className="w-[10%]" /><col className="w-[13%]" /><col className="w-[20%]" /><col className="w-[17%]" /><col className="w-[9%]" />
+            </colgroup>
             <thead>
               <tr className={HEAD_ROW}>
                 <th scope="col"><span className="sr-only">Sell or buy</span></th>
@@ -74,7 +78,7 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
                 <Head right>Value</Head>
                 <Head right>Units {done ? "before → now" : "now → after"}</Head>
                 <Head right>Portfolio {done ? "before → now" : "now → after"}</Head>
-                <Head right>Model</Head>
+                <Head right className="pr-6">Model</Head>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -82,7 +86,7 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
                 const [name, under] = namesOf({ subAsset: one.subAsset, security: { name: one.name } });
                 return (
                   <tr key={at}>
-                    <td className="w-20 py-3 pl-4"><Badge tone={one.side === "BUY" ? "info" : "neutral"}>{one.side === "BUY" ? "Buy" : "Sell"}</Badge></td>
+                    <td className="py-3 pl-6"><Badge tone={one.side === "BUY" ? "info" : "neutral"}>{one.side === "BUY" ? "Buy" : "Sell"}</Badge></td>
                     <th scope="row" className="px-4 py-3 text-left font-semibold">
                       {name}
                       {under && <Under>{under}</Under>}
@@ -92,21 +96,21 @@ export function TradesProposal({ proposal, trades, deciding, onAnswer, children 
                     <td className={CELL}>{one.value == null ? "—" : money(currency, one.value)}</td>
                     <td className={CELL}><Shift from={one.unitsBefore} to={one.unitsAfter} text={(units) => count(units, one)} short={!one.unitsCover} /></td>
                     <td className={CELL}><Shift from={one.shareBefore} to={one.shareAfter} text={percentText} /></td>
-                    <td className={CELL}>{one.model == null ? "—" : percentText(one.model)}</td>
+                    <td className={cn(CELL, "pr-6")}>{one.model == null ? "—" : percentText(one.model)}</td>
                   </tr>
                 );
               })}
               <tr className="bg-canvas/60 font-bold">
                 <td />
-                <th scope="row" colSpan={4} className="px-4 py-3 text-left">Cash</th>
-                <td className={CELL}><Shift from={cashBefore} to={cashAfter} text={(amount) => money(currency, amount)} short={(cashAfter ?? 0) < 0} /></td>
+                <th scope="row" colSpan={3} className="px-4 py-3 text-left">Cash</th>
+                <td colSpan={2} className={CELL}><Shift from={cashBefore} to={cashAfter} text={(amount) => money(currency, amount)} short={(cashAfter ?? 0) < 0} /></td>
                 <td />
               </tr>
             </tbody>
           </table>
         </div>
         {(summary.mayAnswer || summary.decidedAt) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
             <p className="text-ink-muted">
               {summary.decidedAt && `${done ? "Approved" : "Rejected"} by ${summary.answeredByName ?? "their relationship manager"} · ${formatDate(summary.decidedAt)}`}
             </p>

@@ -348,13 +348,19 @@ export function ProposalPage() {
             }
           : { to: "/proposals", label: "Back to sent proposals" };
 
+  // A new proposal's card is the screen's own heading. One being read sits under the screen's name, so it is a plain card:
+  // index.css greys any <header> with an <h1> and holds it on scroll.
+  const Card = writing ? "header" : "section";
+  const CardTitle = writing ? "h1" : "h2";
+
   return (
     <div className="space-y-6">
-      {!writing && <h1 className="text-[1.625rem] font-bold">{within}</h1>}
-
       {/* The screen is the list; a proposal is read within it, so the way back is never off the page. */}
       {!writing && (
-        <ProposalsHeader onExport={(kind) => printThisOne(kind)} exporting={null} />
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[1.625rem] font-bold">{within}</h1>
+          <ProposalsHeader onExport={(kind) => printThisOne(kind)} exporting={null} />
+        </header>
       )}
 
       {/* Back a screen, not back to a place. Somebody who opened this from Trade logs, or from a search,
@@ -383,14 +389,14 @@ export function ProposalPage() {
         </TradesProposal>
       ) : (<>
       {/* Who it is for, where it stands, and what it was advised against: read together, so grouped together. */}
-      <header className="space-y-4 rounded-2xl border border-line bg-white p-6">
+      <Card className="space-y-4 rounded-2xl border border-line bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             {!writing && <Avatar name={proposal!.summary.customerName} photo={proposal!.summary.customerPhoto} />}
             <div className="min-w-0">
-              <h1 className="text-[1.625rem] leading-tight font-bold">
+              <CardTitle className={cn("leading-tight font-bold", writing ? "text-[1.625rem]" : "text-xl")}>
                 {writing ? "New proposal" : proposal!.summary.title}
-              </h1>
+              </CardTitle>
               {!writing && (
                 <p className="mt-0.5 text-sm text-ink-muted">
                   {proposal!.summary.summary && `${proposal!.summary.summary} · `}
@@ -455,7 +461,7 @@ export function ProposalPage() {
           <Fact label="Objective">{proposal!.objective ?? "Not set"}</Fact>
         </dl>
       )}
-      </header>
+      </Card>
 
       <form ref={form} onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-line bg-white p-6">
         {editable ? (
