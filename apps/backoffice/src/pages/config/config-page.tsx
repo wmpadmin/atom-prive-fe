@@ -15,6 +15,7 @@ import { ListReportButton } from "../layout/list-report";
 import { AssetClassesTab } from "./asset-classes-tab";
 import { BanksTab } from "./banks-tab";
 import { AgreementTemplatesTab } from "./agreement-templates-tab";
+import { DocumentRenewalTab } from "./document-renewal-tab";
 import { DownloadPasswordTab } from "./download-password-tab";
 import { EmailTemplatesTab } from "./email-templates-tab";
 import { FieldMappingTab } from "./field-mapping-tab";
@@ -31,6 +32,7 @@ const tabs = [
   { id: "agreements", title: "Agreement templates", subtitle: "Wording or file, versions" },
   // The firm password for downloads that belong to no single client (4 Dec 2026).
   { id: "download-password", title: "Download password", subtitle: "Firm-wide files" },
+  { id: "document-renewal", title: "Document renewal", subtitle: "How often, by model" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -147,6 +149,7 @@ export function ConfigPage() {
         )}
         {active === "agreements" && <AgreementTemplatesTab />}
         {active === "download-password" && <DownloadPasswordTab />}
+        {active === "document-renewal" && <DocumentRenewalTab />}
       </div>
     </div>
   );

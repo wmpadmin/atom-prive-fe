@@ -45,6 +45,7 @@ import {
   useDashboardCards,
   type CardMeta,
 } from "../dashboard/dashboard-kit";
+import { DocumentsDueAlert } from "../dashboard/documents-due-alert";
 import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { seriesFigure, sharesFigure, singleFigure } from "../layout/own-cards";
 import { KindChart, useCardChart } from "../layout/chart-kinds";
@@ -241,6 +242,8 @@ export function ComplianceDashboard() {
           </SelectInput>
         </div>
       </header>
+
+      <DocumentsDueAlert />
 
       {figures.isError && <Alert tone="danger">{figures.error.message}</Alert>}
 

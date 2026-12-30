@@ -40,6 +40,7 @@ import {
   useDashboardCards,
   type CardMeta,
 } from "./dashboard-kit";
+import { DocumentsDueAlert } from "./documents-due-alert";
 import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { sharesFigure, singleFigure } from "../layout/own-cards";
 import { KindChart, useCardChart } from "../layout/chart-kinds";
@@ -330,6 +331,8 @@ export function OperationsDashboard() {
           </SelectInput>
         </div>
       </header>
+
+      <DocumentsDueAlert />
 
       {figures.isError && <Alert tone="danger">{figures.error.message}</Alert>}
 
