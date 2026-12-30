@@ -20,6 +20,7 @@ import { hasAuthority } from "../../lib/permissions";
 import { useBookPanel } from "../../components/book-panel";
 import type { FigureDetail } from "../client-workspace/figure-panel";
 import { ModelDialog } from "./model-dialog";
+import { rowKeys, subAssetsOf } from "./model-rows";
 import { opens } from "./figure-opens";
 import { ModelClassMore } from "./portfolio-figures";
 import { barFor, useAssetClasses } from "./asset-classes";
@@ -75,6 +76,7 @@ export function ModelDetailPage() {
     return <p className="py-10 text-center text-sm text-ink-muted">Reading the plan…</p>;
   }
   const { summary, composition, revisions, assignedPortfolios, allocations } = detail.data;
+  const keys = rowKeys(allocations);
   /** Opens one line of the plan — a class, or a line inside one — with what it is made of. */
   const openLine = (row: AllocationRow) => panel?.({ name: row.label, figure: lineFigure(modelId, row, allocations) });
   /** A slice of the composition opens its class's line of the plan, the same figure the table opens. */
@@ -148,8 +150,8 @@ export function ModelDetailPage() {
                     </td>
                   </tr>
                 )}
-                {allocations.map((row) => (
-                  <Row key={`${row.assetClass}-${row.subClass ?? ""}`} row={row} onOpen={() => openLine(row)} />
+                {allocations.map((row, at) => (
+                  <Row key={keys[at]} row={row} onOpen={() => openLine(row)} />
                 ))}
               </tbody>
             </table>
@@ -255,9 +257,7 @@ export function ModelDetailPage() {
 function lineFigure(modelId: string, row: AllocationRow, allocations: AllocationRow[]): FigureDetail {
   const parent = allocations.find((one) => one.assetClass === row.assetClass && one.depth === 0);
   const className = parent?.label ?? row.label;
-  const parts = row.depth === 0
-    ? allocations.filter((one) => one.assetClass === row.assetClass && one.depth > 0 && one.target > 0)
-    : [];
+  const parts = row.depth === 0 ? subAssetsOf(row.assetClass, allocations) : [];
   const facts = [
     { label: "Target", value: percent(row.target) },
     { label: "Band", value: `±${percent(row.band.breachAt)}` },

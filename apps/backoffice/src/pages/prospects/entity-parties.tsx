@@ -1,4 +1,4 @@
-import { ApiError } from "@atomprive/api-client";
+import type { ApiError } from "@atomprive/api-client";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { isIndianNumber } from "../../lib/mobile-numbers";
 import { inCapitals } from "../../lib/capitals";
@@ -26,6 +26,7 @@ import { Building2, Landmark, Pencil, Plus, Trash2, User } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toFormErrors } from "../../lib/api-errors";
 import { AddPeopleDialog } from "./entity-add-people";
+import { checkStaged } from "./staged-shares";
 import { NOT_A_TRUSTS } from "./trust-roles";
 
 /**
@@ -331,10 +332,6 @@ function ofTheEntityOf(rows: PartyRow[]): PartyRow[] {
   });
 }
 
-function refused(fields: Record<string, string>): never {
-  throw new ApiError(400, { status: 400, detail: "Some fields need attention.", errors: fields });
-}
-
 function stagedRow(id: string, body: PartyRequest, settings: PartySettings): PartyRow {
   const person = body.kind === "PERSON";
   return {
@@ -347,33 +344,6 @@ function stagedRow(id: string, body: PartyRequest, settings: PartySettings): Par
     indian: isIndianNumber(body.phone),
     trustRoles: [], registrationNumber: null, directorOf: null, customerCode: null,
   };
-}
-
-function checkStaged(body: PartyRequest, id: string, rows: PartyRow[]) {
-  const wrong: Record<string, string> = {};
-  if (!body.fullName.trim()) wrong.fullName = "Enter their name.";
-  const person = body.kind === "PERSON";
-  if (person && !(body.email ?? "").trim()) wrong.email = "Enter their email.";
-  if (person && !(body.phone ?? "").trim()) wrong.phone = "Enter their phone number.";
-  if (person && !body.director && !body.owner && !body.ubo && !body.signatory) wrong.roles = "Choose at least one role.";
-  // Blank or 0% for anyone, a trust or company included (10 Dec 2026), as the server allows.
-  if (body.sharePercent != null && (body.sharePercent < 0 || body.sharePercent > 100)) wrong.sharePercent = "A share is from 0% to 100%.";
-  if (body.ownedThrough) {
-    let up: string | null = body.ownedThrough;
-    while (up) {
-      if (up === id) { wrong.ownedThrough = `That would have ${body.fullName.trim()} owning a share of itself.`; break; }
-      up = rows.find((one) => one.id === up)?.ownedThrough ?? null;
-    }
-  }
-  if (body.sharePercent != null && !wrong.sharePercent && !wrong.ownedThrough) {
-    const taken = rows.filter((one) => one.id !== id && (one.ownedThrough ?? null) === (body.ownedThrough ?? null))
-      .reduce((sum, one) => sum + (one.sharePercent ?? 0), 0);
-    if (taken + body.sharePercent > 100) {
-      const of = body.ownedThrough ? rows.find((one) => one.id === body.ownedThrough)?.fullName : "the entity";
-      wrong.sharePercent = `Only ${+(100 - taken).toFixed(2)}% of ${of} is left to own.`;
-    }
-  }
-  if (Object.keys(wrong).length) refused(wrong);
 }
 
 export function StagedParties({ value, onChange }: { value: StagedParty[]; onChange: (next: StagedParty[]) => void }) {

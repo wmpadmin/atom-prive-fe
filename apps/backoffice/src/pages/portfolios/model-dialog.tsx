@@ -15,7 +15,7 @@ import { Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { type FormErrors } from "../../lib/api-errors";
 import { useShowFirstError } from "../../lib/show-first-error";
-import { asFigure } from "../../lib/figures";
+import { addUp, asFigure } from "../../lib/figures";
 import { RISK_PROFILES } from "./portfolio-labels";
 import { barFor, useAssetClasses } from "./asset-classes";
 import {
@@ -194,7 +194,7 @@ const WRITE_ONE = "\u0000write";
 
 /** What the lines inside one class come to; letters count as nothing until they are numbers. */
 function addsInClass(inClass: TypedLine[]) {
-  return inClass.reduce((sum, line) => sum + (isNumber(line.shareOfClass) ? Number(line.shareOfClass) : 0), 0);
+  return addUp(inClass.map((line) => (isNumber(line.shareOfClass) ? Number(line.shareOfClass) : 0)));
 }
 
 /**
@@ -236,7 +236,7 @@ function allNamed(inClass: TypedLine[]): boolean {
 }
 
 function adds(targets: Targets) {
-  return Object.values(targets).reduce((total, typed) => total + (Number(typed) || 0), 0);
+  return addUp(Object.values(targets).map((typed) => Number(typed) || 0));
 }
 
 /** Whether what was typed is a number at all, so letters are not quietly counted as nothing. */
@@ -890,8 +890,8 @@ export function ModelDialog({
                 : addsUp
                   ? "Adds up."
                   : total < 100
-                    ? `${100 - total}% still to place.`
-                    : `${total - 100}% over.`}
+                    ? `${asPercent(100 - total)}% still to place.`
+                    : `${asPercent(total - 100)}% over.`}
             </span>
           </p>
 
@@ -901,7 +901,7 @@ export function ModelDialog({
           {!untouched && total > 100 && (
             <p className="mt-1.5 text-xs text-red-600">
               The split comes to {total}%, and a portfolio is only ever 100%. Take{" "}
-              {total - 100}% off before this can be saved.
+              {asPercent(total - 100)}% off before this can be saved.
             </p>
           )}
 
