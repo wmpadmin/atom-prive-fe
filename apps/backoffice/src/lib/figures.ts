@@ -13,3 +13,14 @@ export function asFigure(typed: string, was: string) {
   const cleaned = typed.replace(/[,\s]/g, "");
   return /^\d*\.?\d*$/.test(cleaned) ? cleaned : was;
 }
+
+/**
+ * What typed shares come to, as somebody adding them by hand would have it.
+ *
+ * <p>The browser keeps 47.73 and 36.66 as the nearest binary fractions, so a split that is exactly 100% can come to
+ * 99.99999999999999, and a check for 100 then refuses a plan that is right. Eight decimals is far finer than any share
+ * the firm types and far coarser than that error, so only a real shortfall is left.
+ */
+export function addUp(shares: number[]): number {
+  return Number(shares.reduce((sum, share) => sum + share, 0).toFixed(8));
+}
