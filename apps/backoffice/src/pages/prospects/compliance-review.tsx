@@ -22,6 +22,8 @@ import { toFormErrors } from "../../lib/api-errors";
 import { hasAuthority } from "../../lib/permissions";
 import { formatDateTime } from "../../lib/labels";
 import { lockedPaperName, saveLockedFile } from "../../lib/download";
+import { profileWord } from "./prospect-forms-api";
+import { RATINGS_KEY, approveNeeds, type ComplianceRating } from "./compliance-rating";
 import { historyLines, listedFromStart, sharedRemark, type PapersDecision } from "./papers-decisions";
 
 /**
@@ -78,6 +80,7 @@ export function useAfterCompliance(prospectId: string) {
       void queryClient.invalidateQueries({ queryKey: getGetProspectReviewHistoryQueryKey(prospectId) });
     }
     void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(prospectId) });
+    void queryClient.invalidateQueries({ queryKey: [RATINGS_KEY] });
     void queryClient.invalidateQueries({ queryKey: getListProspectsQueryKey().slice(0, 1) });
   };
 }
@@ -144,6 +147,8 @@ type DecisionDraft = {
   finalReason: string | null; reason: (ApprovalDecisionRequestReason & string) | null; comment: string | null;
   /** Approve chosen as the decision (8 Dec 2026); read as false from a server that doesn't say it yet. */
   approve?: boolean;
+  /** Their rating of the account, and why (30 Dec 2026). */
+  rating?: ComplianceRating | null; ratingReason?: string | null;
   savedAt: string | null; savedBy: string | null; files: DecisionFile[];
 };
 
@@ -190,12 +195,17 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
   const [reason, setReason] = useState<(ApprovalDecisionRequestReason & string) | "APPROVE" | "">("");
   const approving = reason === "APPROVE";
   const [comment, setComment] = useState("");
+  // Compliance's rating of the account, given with the approval (30 Dec 2026).
+  const [rating, setRating] = useState<ComplianceRating | "">("");
+  const [ratingReason, setRatingReason] = useState("");
   const [filledFor, setFilledFor] = useState<string | null>(null);
   if (draft.data && filledFor !== prospectId) {
     setFilledFor(prospectId);
     setFinalReason(draft.data.finalReason ?? "");
     setReason(draft.data.approve ? "APPROVE" : draft.data.reason ?? "");
     setComment(draft.data.comment ?? "");
+    setRating(draft.data.rating ?? "");
+    setRatingReason(draft.data.ratingReason ?? "");
   }
   const files = draft.data?.files ?? [];
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -243,7 +253,7 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
       queryClient.setQueryData(draftKey, await http<DecisionDraft>(`/api/backoffice/prospects/${prospectId}/compliance/draft`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ finalReason: finalReason.trim() || null, reason: approving ? null : reason || null,
-          approve: approving, comment: comment.trim() || null }),
+          approve: approving, comment: comment.trim() || null, rating: rating || null, ratingReason: ratingReason.trim() || null }),
       }));
     } catch (caught) {
       failed(caught);
@@ -256,9 +266,11 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
     setBusy(true);
     setErrors({});
     try {
-      const body: ApprovalDecisionRequest & { comment: string | null } = {
+      const body: ApprovalDecisionRequest & { comment: string | null; rating: ComplianceRating | null; ratingReason: string | null } = {
         outcome, reason: outcome === "APPROVE" || approving ? null : reason || null,
         note: finalReason.trim() || null, documents: null, comment: comment.trim() || null,
+        // Kept with an approval only.
+        rating: outcome === "APPROVE" ? rating || null : null, ratingReason: outcome === "APPROVE" ? ratingReason.trim() || null : null,
       };
       after(await decideProspectCompliance(prospectId, body));
       await queryClient.invalidateQueries({ queryKey: draftKey });
@@ -272,14 +284,15 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
 
   // Each button follows the decision chosen: Approve for Record decision, a reason for Reject.
   const mayReject = Boolean(reason) && !approving && Boolean(comment.trim() || finalReason.trim());
-  const readyToApprove = approving && mayApprove && Boolean(finalReason.trim());
+  const needs = approveNeeds({ finalReason, rating, ratingReason });
+  const readyToApprove = approving && mayApprove && !needs;
   // Save Draft only when there is something to keep and it differs from what is saved (8 Dec 2026, the user: "maine kuch
   // add hi nhi kya toh save kya kr raha hai?"); "Draft saved" only for a draft with something in it.
   const saved = draft.data;
-  const savedSomething = Boolean(saved?.savedAt && (saved.finalReason || saved.reason || saved.comment || files.length > 0));
-  const typedSomething = Boolean(finalReason.trim() || reason || comment.trim());
+  const savedSomething = Boolean(saved?.savedAt && (saved.finalReason || saved.reason || saved.comment || saved.rating || saved.ratingReason || files.length > 0));
+  const typedSomething = Boolean(finalReason.trim() || reason || comment.trim() || rating || ratingReason.trim());
   const unchanged = (saved?.finalReason ?? "") === finalReason.trim() && (saved?.approve ? "APPROVE" : saved?.reason ?? "") === reason
-    && (saved?.comment ?? "") === comment.trim();
+    && (saved?.comment ?? "") === comment.trim() && (saved?.rating ?? "") === rating && (saved?.ratingReason ?? "") === ratingReason.trim();
   const maySave = typedSomething && !(savedSomething && unchanged);
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-white" aria-labelledby="decision-title">
@@ -299,7 +312,8 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
         <TextArea id="decision-final" rows={3} maxLength={1000} placeholder="Enter final reason for this decision…"
           value={finalReason} onChange={(event) => setFinalReason(event.target.value)} aria-invalid={errors.note ? true : undefined} />
         {errors.note && <p className="mt-1 text-xs text-red-700">{errors.note}</p>}
-        <div className="mt-4 grid gap-4 sm:grid-cols-[18rem_1fr]">
+        {/* Four boxes of one size (30 Dec 2026, the user: "dono ka box same size ka rkho"). */}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field id="decision-reason" label="Decision" required error={errors.reason}>
             <SelectInput id="decision-reason" value={reason} onChange={(event) => setReason(event.target.value as typeof reason)}>
               <option value="">Select decision</option>
@@ -308,8 +322,18 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
             </SelectInput>
           </Field>
           <Field id="decision-comment" label="Comments" error={errors.comment}>
-            <TextArea id="decision-comment" rows={1} className="h-10 min-h-10 resize-y" maxLength={1000} placeholder="Add any additional comments…"
+            <TextArea id="decision-comment" rows={1} className="h-10 min-h-10 resize-y py-[0.45rem]" maxLength={1000} placeholder="Add any additional comments…"
               value={comment} onChange={(event) => setComment(event.target.value)} />
+          </Field>
+          <Field id="decision-rating" label="Rating" required error={errors.rating}>
+            <SelectInput id="decision-rating" value={rating} onChange={(event) => setRating(event.target.value as typeof rating)}>
+              <option value="">Select rating</option>
+              {Object.entries(profileWord).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </SelectInput>
+          </Field>
+          <Field id="decision-rating-reason" label="Rating reason" required error={errors.ratingReason}>
+            <TextArea id="decision-rating-reason" rows={1} className="h-10 min-h-10 resize-y py-[0.45rem]" maxLength={1000} placeholder="Why this rating…"
+              value={ratingReason} onChange={(event) => setRatingReason(event.target.value)} />
           </Field>
         </div>
         <p className="mt-4 text-xs font-semibold tracking-wider text-ink-muted uppercase">Documents to attach</p>
@@ -379,12 +403,12 @@ export function ComplianceDecision({ prospectId, documentsAt, onDecided }: {
               </span>
             )}
             {/* Why Approve is greyed out when the papers are all in (8 Dec 2026, the user: "why is it still not enabled?"). */}
-            {decides && approving && mayApprove && !finalReason.trim() && (
-              <span role="status" className="text-xs text-amber-800">Write the final reason at the top to approve.</span>
+            {decides && approving && mayApprove && needs && (
+              <span role="status" className="text-xs text-amber-800">{needs}</span>
             )}
           </span>
           <Button id="decision-approve" disabled={busy || !readyToApprove} aria-describedby={mayApprove ? undefined : "decision-approve-why"}
-            title={!approving ? "Choose Approve as the decision first" : mayApprove && !finalReason.trim() ? "Write the final reason first" : undefined}
+            title={!approving ? "Choose Approve as the decision first" : mayApprove && needs ? needs : undefined}
             onClick={() => void decide("APPROVE")}>
             {/* "Record decision", not "Approve and Attach" (13 Dec 2026, the user: "button ko rename krdo record deciosn"). */}
             <Check aria-hidden="true" />Record decision</Button>
