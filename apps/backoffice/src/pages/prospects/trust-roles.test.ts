@@ -1,6 +1,6 @@
 import type { DetailRow, PartyRow } from "@atomprive/api-client/backoffice";
 import { describe, expect, it } from "vitest";
-import { askedOf, blankDirector, blankPerson, checkPerson, FIRST_ROLES, kindOf, peopleOf, requestOf, roleName, roleOff, rolesIn, settled, stillNeeded, type TrustPerson } from "./trust-roles";
+import { askedOf, blankDirector, blankPerson, checkPerson, FIRST_ROLES, kindOf, peopleOf, personPicked, requestOf, roleName, roleOff, rolesIn, settled, stillNeeded, type TrustPerson } from "./trust-roles";
 
 const detail = (id: string, name: string, more: Partial<DetailRow> = {}) => ({
   id, name, retired: false, required: true, indiaOnly: false, forDirector: true, forOwner: true, forSignatory: false, forHolding: false, ...more,
@@ -92,5 +92,34 @@ describe("a trust's stakeholders", () => {
     ]);
     expect(company.customerCode).toBe("C1090");
     expect(company.directors[0].customerCode).toBe("C1091");
+  });
+
+  const choice = (more = {}) => ({ clientId: "a1", prospectId: null, fullName: "Meera Iyer", code: "C1014", company: false, directors: [], ...more });
+
+  it("asks only the roles of somebody picked, and sends whom they were picked as (30 Dec 2026)", () => {
+    const meera = personPicked(choice());
+    expect(checkPerson(meera, DETAILS)).toEqual({ trustRoles: "Choose at least one role." });
+    const picked = settled({ ...meera, roles: ["TRUSTEE", "BENEFICIARY"] });
+    expect(kindOf(picked)).toBe("PERSON");
+    expect(checkPerson(picked, DETAILS)).toEqual({});
+    expect(requestOf(picked)).toMatchObject({ kind: "PERSON", fullName: "Meera Iyer", trustRoles: ["TRUSTEE", "BENEFICIARY"], clientId: "a1", prospectId: null });
+    expect(requestOf(person())).toMatchObject({ clientId: null, prospectId: null });
+  });
+
+  it("takes a picked entity as trustee alone, with the directors on its own file", () => {
+    const entity = personPicked(choice({ clientId: null, prospectId: "p1", company: true, directors: ["Samir Walk", "Leena Rao"] }));
+    expect(roleOff("SIGNATORY", entity)).toBe(true);
+    expect(checkPerson({ ...entity, roles: ["SETTLOR"] }, DETAILS)).toEqual({ trustRoles: "Only a trustee can be a company." });
+    expect(checkPerson({ ...entity, roles: ["TRUSTEE"] }, DETAILS)).toEqual({});
+    expect(requestOf({ ...entity, roles: ["TRUSTEE"] }).directors).toMatchObject([{ fullName: "Samir Walk", signatory: false }, { fullName: "Leena Rao" }]);
+    const bare = personPicked(choice({ company: true }));
+    expect(checkPerson({ ...bare, roles: ["TRUSTEE"] }, DETAILS).trustRoles).toContain("No directors on its file.");
+  });
+
+  it("knows a picked entity again from the server's rows", () => {
+    const [one] = peopleOf([row({ id: "c", kind: "COMPANY", fullName: "XYZ", trustRoles: ["TRUSTEE"], clientId: null, prospectId: "p1", customerCode: "P-0051" }),
+      row({ id: "d", fullName: "Samir Walk", directorOf: "c" })]);
+    expect(one).toMatchObject({ prospectId: "p1", company: true, customerCode: "P-0051" });
+    expect(kindOf({ ...one, roles: [] })).toBe("COMPANY");
   });
 });

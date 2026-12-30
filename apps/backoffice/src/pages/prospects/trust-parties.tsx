@@ -1,5 +1,6 @@
 import type { ApiError } from "@atomprive/api-client";
 import {
+  addProspectParties,
   addProspectParty,
   getListProspectPartiesQueryKey,
   removeProspectParty,
@@ -14,16 +15,17 @@ import {
 import { Alert, Button, Dialog, Field, TextArea, TextInput, cn } from "@atomprive/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MobileNumberInput } from "../../components/mobile-number-input";
 import { toFormErrors } from "../../lib/api-errors";
 import { inCapitals } from "../../lib/capitals";
-import { placeBy, type Place } from "../clients/place-by";
+import { PickedDialog } from "./picked-stakeholders";
+import { RolePicker } from "./role-picker";
 import { emailOpen, StakeholderEmailDialog, type EmailOf } from "./stakeholder-email";
 import { trustPortalKey, useTrustPortal } from "./trust-portal";
 import {
-  askedOf, blankDirector, blankPerson, checkPerson, kindOf, mustGive, peopleOf, requestOf, ROLE_NOTE, roleName, roleOff,
-  rolesIn, settled, stillNeeded, type TrustDirector, type TrustPerson, type TrustRole,
+  askedOf, blankDirector, blankPerson, checkPerson, kindOf, mustGive, peopleOf, pickedAs, requestOf, roleName, rolesIn, settled,
+  stillNeeded, type TrustDirector, type TrustPerson,
 } from "./trust-roles";
 
 /** A trust's Stakeholders tab (28 Dec 2026), in place of an entity's directors, owners and UBOs. */
@@ -35,6 +37,7 @@ export function TrustParties({ prospectId, mayChange, emailsOf = null }: {
 }) {
   const parties = useListProspectParties<PartiesView, ApiError>(prospectId);
   const queryClient = useQueryClient();
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<TrustPerson | null>(null);
   const [removing, setRemoving] = useState<TrustPerson | null>(null);
   const logins = useTrustPortal(emailsOf);
@@ -72,7 +75,7 @@ export function TrustParties({ prospectId, mayChange, emailsOf = null }: {
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-2xs font-bold tracking-wider text-ink-muted uppercase">Stakeholders</h3>
-        {mayChange && <Button size="sm" onClick={() => setEditing(blankPerson(""))}><Plus aria-hidden="true" />Add stakeholder</Button>}
+        {mayChange && <Button size="sm" onClick={() => setAdding(true)}><Plus aria-hidden="true" />Add stakeholder</Button>}
       </div>
       <StillNeeded people={people} roles={roles} />
       <PeopleList people={people} details={details} roles={roles} onEdit={mayChange ? setEditing : undefined}
@@ -84,10 +87,14 @@ export function TrustParties({ prospectId, mayChange, emailsOf = null }: {
           void queryClient.invalidateQueries({ queryKey: trustPortalKey(emailsOf ?? "") });
         }} />
       )}
+      {adding && (
+        <AddStakeholders already={people} details={details} roles={roles} onClose={() => setAdding(false)}
+          onPicked={async (picks) => changed(await addProspectParties(prospectId, picks.map(requestOf)))}
+          onTyped={async (one) => changed(await addProspectParty(prospectId, requestOf(one)))} />
+      )}
       {editing && (
-        <StakeholderDialog editing={editing} details={details} roles={roles} onClose={() => setEditing(null)}
-          onSave={async (one) => changed(one.id ? await updateProspectParty(prospectId, one.id, requestOf(one))
-            : await addProspectParty(prospectId, requestOf(one)))} />
+        <EditStakeholder editing={editing} details={details} roles={roles} onClose={() => setEditing(null)}
+          onSave={async (one) => changed(await updateProspectParty(prospectId, one.id, requestOf(one)))} />
       )}
       {removing && (
         <Dialog open onClose={() => setRemoving(null)} title={`Remove ${removing.fullName}?`}
@@ -110,9 +117,11 @@ export function TrustPeopleBox({ value, onChange, error }: {
   error?: string;
 }) {
   const settings = useGetPartySettings<PartySettings, ApiError>();
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<TrustPerson | null>(null);
   const details = settings.data?.details;
   const roles = rolesIn(settings.data);
+  const stage = (added: TrustPerson[]) => onChange([...value, ...added.map((one) => ({ ...one, id: `staged-${crypto.randomUUID()}` }))]);
   return (
     <div className="space-y-1.5">
       <section aria-label="Stakeholders" className={cn("space-y-3 rounded-xl border p-4", error ? "border-red-300" : "border-line")}>
@@ -120,7 +129,7 @@ export function TrustPeopleBox({ value, onChange, error }: {
           <h3 className="text-2xs font-bold tracking-wider text-ink-muted uppercase">
             Stakeholders <span aria-hidden="true" className="text-red-600">*</span>
           </h3>
-          <Button size="sm" variant="secondary" disabled={!details} onClick={() => setEditing(blankPerson(""))}>
+          <Button size="sm" variant="secondary" disabled={!details} onClick={() => setAdding(true)}>
             <Plus aria-hidden="true" />Add stakeholder
           </Button>
         </div>
@@ -131,12 +140,17 @@ export function TrustPeopleBox({ value, onChange, error }: {
         )}
       </section>
       {error && <p className="text-xs text-red-600">{error}</p>}
-      {editing && details && (
+      {(adding || editing) && details && (
         // Inside the prospect's own form: Enter in one of these boxes must not add the prospect.
         <div onKeyDown={(event) => { if (event.key === "Enter" && (event.target as HTMLElement).tagName === "INPUT") event.preventDefault(); }}>
-          <StakeholderDialog editing={editing} details={details} roles={roles} onClose={() => setEditing(null)}
-            onSave={async (one) => onChange(one.id ? value.map((other) => (other.id === one.id ? one : other))
-              : [...value, { ...one, id: `staged-${crypto.randomUUID()}` }])} />
+          {adding && (
+            <AddStakeholders already={value} details={details} roles={roles} onClose={() => setAdding(false)}
+              onPicked={async (picks) => stage(picks)} onTyped={async (one) => stage([one])} />
+          )}
+          {editing && (
+            <EditStakeholder editing={editing} details={details} roles={roles} onClose={() => setEditing(null)}
+              onSave={async (one) => onChange(value.map((other) => (other.id === one.id ? one : other)))} />
+          )}
         </div>
       )}
     </div>
@@ -247,14 +261,58 @@ export function Chip({ blue, children }: { blue?: boolean; children: ReactNode }
   );
 }
 
-/** Their role in the trust first, then what that role asks: a person, a company with its directors, or a group. */
-function StakeholderDialog({ editing, details, roles, onSave, onClose }: {
+/** Add stakeholder (30 Dec 2026): several picked from the clients and prospective clients, or somebody new typed in. */
+function AddStakeholders({ already, details, roles, onPicked, onTyped, onClose }: {
+  already: TrustPerson[];
+  details: DetailRow[];
+  roles: Role[];
+  onPicked: (picks: TrustPerson[]) => Promise<void>;
+  onTyped: (one: TrustPerson) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [picks, setPicks] = useState<TrustPerson[]>([]);
+  const [typing, setTyping] = useState(false);
+  if (typing) {
+    const back = () => setTyping(false);
+    return (
+      <StakeholderDialog editing={blankPerson("")} details={details} roles={roles} onSave={onTyped} onClose={onClose} onBack={back}
+        // Whoever was picked before is still to be added.
+        onSaved={picks.length > 0 ? back : onClose} />
+    );
+  }
+  return (
+    <PickedDialog picks={picks} onPicks={setPicks} from={{ already, onNew: () => setTyping(true) }}
+      roles={roles.filter((role) => !role.retired)} onSave={() => onPicked(picks)} onClose={onClose} />
+  );
+}
+
+function EditStakeholder({ editing, details, roles, onSave, onClose }: {
+  editing: TrustPerson;
+  details: DetailRow[];
+  roles: Role[];
+  onSave: (one: TrustPerson) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [picks, setPicks] = useState([editing]);
+  if (!pickedAs(editing)) return <StakeholderDialog editing={editing} details={details} roles={roles} onSave={onSave} onClose={onClose} />;
+  return (
+    <PickedDialog picks={picks} onPicks={setPicks} roles={roles.filter((role) => !role.retired || editing.roles.includes(role.code))}
+      onSave={() => onSave(picks[0]!)} onClose={onClose} />
+  );
+}
+
+/** Somebody typed in: their role in the trust first, then what that role asks: a person, a company with its directors, or a group. */
+function StakeholderDialog({ editing, details, roles, onSave, onClose, onSaved = onClose, onBack }: {
   /** Whom it starts from; no id is somebody new. */
   editing: TrustPerson;
   details: DetailRow[];
   roles: Role[];
   onSave: (one: TrustPerson) => Promise<void>;
   onClose: () => void;
+  /** Where it goes once saved, when that is not shut. */
+  onSaved?: () => void;
+  /** Back to the list of clients and prospective clients, for somebody new. */
+  onBack?: () => void;
 }) {
   const [one, setOne] = useState(editing);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -281,7 +339,7 @@ function StakeholderDialog({ editing, details, roles, onSave, onClose }: {
     setSaving(true);
     try {
       await onSave(one);
-      onClose();
+      onSaved();
     } catch (caught) {
       const read = toFormErrors(caught);
       setErrors(read.fields);
@@ -292,7 +350,7 @@ function StakeholderDialog({ editing, details, roles, onSave, onClose }: {
   }
 
   return (
-    <Dialog open size="lg" onClose={onClose} title={editing.id ? "Edit stakeholder" : "Add stakeholder"}>
+    <Dialog open size="lg" onClose={onClose} title={editing.id ? "Edit stakeholder" : "Add a new person"}>
       <div className="min-h-72 space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
         <Field id="trust-roles" label="Role in trust" required error={errors.trustRoles}>
@@ -351,7 +409,8 @@ function StakeholderDialog({ editing, details, roles, onSave, onClose }: {
           </>
         )}
       </div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-5 flex items-center justify-end gap-2">
+        {onBack && <button type="button" onClick={onBack} className="mr-auto text-sm font-semibold text-primary-700 hover:underline">Back to the list</button>}
         <Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
         <Button onClick={() => void save()} disabled={saving}>
           {editing.id && <Pencil aria-hidden="true" />}{saving ? "Saving…" : editing.id ? "Save changes" : "Add stakeholder"}
@@ -436,74 +495,5 @@ function Choice<T extends string>({ label, value, options, error, onChange }: {
         ))}
       </div>
     </Field>
-  );
-}
-
-/** The Role in trust dropdown: a box that opens to tick one or more, as the relationship managers' does. */
-function RolePicker({ id, one, roles, invalid, onChange }: {
-  id: string;
-  one: TrustPerson;
-  /** Those to choose from: a retired one only for somebody who already has it. */
-  roles: Role[];
-  invalid: boolean;
-  onChange: (roles: TrustRole[]) => void;
-}) {
-  const [place, setPlace] = useState<Place | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const open = place !== null;
-  useEffect(() => {
-    if (!open) return;
-    const follow = () => { if (button.current) setPlace(placeBy(button.current)); };
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        // Escape shuts the list only: the box it sits in stays open.
-        event.preventDefault();
-        setPlace(null);
-      } else if (!box.current?.contains(event.target as Node)) setPlace(null);
-    };
-    window.addEventListener("scroll", follow, true);
-    window.addEventListener("resize", follow);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("scroll", follow, true);
-      window.removeEventListener("resize", follow);
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-  return (
-    <div ref={box} className="relative">
-      <button ref={button} type="button" id={id} aria-haspopup="listbox" aria-expanded={open}
-        onClick={(event) => setPlace(open ? null : placeBy(event.currentTarget))}
-        className={cn("select-control flex h-10 w-full items-center rounded-lg border bg-white px-3 pr-9 text-left text-sm text-ink",
-          "focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15 focus:outline-none", invalid ? "border-red-500" : "border-line")}>
-        <span className={cn("min-w-0 flex-1 truncate", one.roles.length === 0 && "text-slate-400")}>
-          {one.roles.map((code) => roleName(code, roles)).join(", ") || "Choose one or more"}
-        </span>
-      </button>
-      {place && (
-        <ul role="listbox" aria-multiselectable="true" aria-label="Role in trust" style={place}
-          className="fixed z-50 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg">
-          {roles.map((role) => {
-            const on = one.roles.includes(role.code);
-            const off = roleOff(role.code, one);
-            return (
-              <li key={role.code} role="option" aria-selected={on}>
-                <label className={cn("flex items-center gap-2.5 px-3 py-2 text-sm font-medium",
-                  off ? "cursor-not-allowed text-ink-muted opacity-60" : "cursor-pointer hover:bg-slate-50", on && "bg-primary-50/60")}>
-                  <input type="checkbox" checked={on} disabled={off} className="size-4 rounded border-line text-primary-600"
-                    onChange={() => onChange(roles.map((other) => other.code).filter((code) => (code === role.code ? !on : one.roles.includes(code))))} />
-                  {role.name}
-                  {ROLE_NOTE[role.code] && <span className="text-xs font-normal text-ink-muted">{ROLE_NOTE[role.code]}</span>}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
   );
 }
