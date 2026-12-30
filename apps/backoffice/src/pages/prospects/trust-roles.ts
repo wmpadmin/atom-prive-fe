@@ -1,4 +1,4 @@
-import type { DetailRow, PartyRequest, PartyRow, Role } from "@atomprive/api-client/backoffice";
+import type { DetailRow, PartyRequest, PartyRow, Role, StakeholderChoice } from "@atomprive/api-client/backoffice";
 import { isIndianNumber } from "../../lib/mobile-numbers";
 
 /**
@@ -16,7 +16,7 @@ export const rolesIn = (settings: { trustRoles?: Role[] } | undefined): Role[] =
 export const ROLE_NOTE: Record<TrustRole, string | undefined> = { ENFORCER: "purpose trusts only" };
 
 /** What an entity's stakeholder leaves blank: only a trust's have these. */
-export const NOT_A_TRUSTS = { trustRoles: null, registrationNumber: null, directors: null };
+export const NOT_A_TRUSTS = { trustRoles: null, registrationNumber: null, directors: null, clientId: null, prospectId: null };
 
 export const roleName = (code: TrustRole, roles: Role[]) => roles.find((one) => one.code === code)?.name ?? code;
 
@@ -49,7 +49,15 @@ export type TrustPerson = {
   /** The roles of somebody added before a trust had its own, read until one is chosen. */
   before: string[];
   customerCode?: string | null;
+  /** The client or prospective client they were picked as (30 Dec 2026); neither for somebody typed in. */
+  clientId?: string | null;
+  prospectId?: string | null;
+  /** Somebody picked who is a company, whatever role they hold. */
+  company?: boolean;
 };
+
+/** Whom somebody was picked as; null for somebody typed in. */
+export const pickedAs = (one: { clientId?: string | null; prospectId?: string | null }) => one.clientId ?? one.prospectId ?? null;
 
 let made = 0;
 export const blankDirector = (): TrustDirector =>
@@ -59,7 +67,15 @@ export const blankPerson = (id: string): TrustPerson => ({
   directors: [blankDirector()], before: [],
 });
 
-export function kindOf(one: Pick<TrustPerson, "roles" | "trusteeIs" | "beneficiaryIs">): "PERSON" | "COMPANY" | "GROUP" {
+/** Somebody picked from the list: only their roles, and which of a company's directors sign, are asked here. */
+export const personPicked = (choice: StakeholderChoice): TrustPerson => ({
+  ...blankPerson(""), fullName: choice.fullName, customerCode: choice.code, clientId: choice.clientId, prospectId: choice.prospectId,
+  company: choice.company, trusteeIs: choice.company ? "COMPANY" : "PERSON", beneficiaryIs: "PERSON",
+  directors: choice.directors.map((fullName) => ({ ...blankDirector(), fullName })),
+});
+
+export function kindOf(one: Pick<TrustPerson, "roles" | "trusteeIs" | "beneficiaryIs" | "company">): "PERSON" | "COMPANY" | "GROUP" {
+  if (one.company) return "COMPANY";
   if (one.roles.includes("TRUSTEE") && one.trusteeIs === "COMPANY") return "COMPANY";
   return one.roles.includes("BENEFICIARY") && one.beneficiaryIs === "GROUP" ? "GROUP" : "PERSON";
 }
@@ -110,6 +126,11 @@ export function checkPerson(one: TrustPerson, all: DetailRow[]): Record<string, 
   const kind = kindOf(one);
   const wrong: Record<string, string> = {};
   if (one.roles.length === 0) return { trustRoles: "Choose at least one role." };
+  if (pickedAs(one)) {
+    if (kind !== "COMPANY") return {};
+    if (!one.roles.includes("TRUSTEE")) return { trustRoles: "Only a trustee can be a company." };
+    return one.directors.length > 0 ? {} : { trustRoles: "No directors on its file. Add them there first, or add it as somebody new." };
+  }
   if (one.roles.includes("TRUSTEE") && !one.trusteeIs) wrong.trusteeIs = "Choose Individual or Company.";
   if (one.roles.includes("BENEFICIARY") && kind !== "COMPANY" && !one.beneficiaryIs) wrong.beneficiaryIs = "Choose Named person or Group.";
   if (!one.fullName.trim()) {
@@ -142,6 +163,7 @@ export function requestOf(one: TrustPerson): PartyRequest {
       id: director.id, fullName: director.fullName.trim(), email: director.email.trim(), phone: director.phone.trim(),
       details: given(director.details), signatory: director.signatory,
     })),
+    clientId: one.clientId ?? null, prospectId: one.prospectId ?? null,
   };
 }
 
@@ -159,7 +181,8 @@ export function peopleOf(rows: PartyRow[]): TrustPerson[] {
       beneficiaryIs: row.kind === "GROUP" ? "GROUP" : roles.includes("BENEFICIARY") ? "PERSON" : null,
       fullName: row.fullName, email: row.email ?? "", phone: row.phone ?? "", details: { ...row.details },
       registrationNumber: row.registrationNumber ?? "", directors: directors.length ? directors : [blankDirector()],
-      customerCode: row.customerCode,
+      customerCode: row.customerCode, clientId: row.clientId, prospectId: row.prospectId,
+      company: row.kind === "COMPANY" && pickedAs(row) !== null,
       before: roles.length ? [] : [
         row.kind === "TRUST" ? "Trust" : row.kind === "COMPANY" ? "Company" : "",
         row.ubo ? "UBO" : row.owner && row.kind === "PERSON" ? "Owner" : "", row.director ? "Director" : "",

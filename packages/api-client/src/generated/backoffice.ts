@@ -715,6 +715,10 @@ export interface PartyRequest {
   registrationNumber: string | null;
   /** @nullable */
   directors: DirectorRequest[] | null;
+  /** @nullable */
+  clientId: string | null;
+  /** @nullable */
+  prospectId: string | null;
 }
 
 export interface DetailRow {
@@ -778,6 +782,10 @@ export interface PartyRow {
   directorOf: string | null;
   /** @nullable */
   customerCode: string | null;
+  /** @nullable */
+  clientId: string | null;
+  /** @nullable */
+  prospectId: string | null;
 }
 
 export interface Role {
@@ -9499,6 +9507,17 @@ export interface DuplicateCheck {
   emailUsedBy: string | null;
   /** @nullable */
   personUsedBy: string | null;
+}
+
+export interface StakeholderChoice {
+  /** @nullable */
+  clientId: string | null;
+  /** @nullable */
+  prospectId: string | null;
+  fullName: string;
+  code: string;
+  company: boolean;
+  directors: string[];
 }
 
 export interface AssigneeChoice {
@@ -27862,6 +27881,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAddProspectPartyMutationOptions(options), queryClient);
+    }
+
+export const getAddProspectPartiesUrl = (id: string,) => {
+
+
+
+
+  return `/api/backoffice/prospects/${id}/parties/several`
+}
+
+export const addProspectParties = async (id: string,
+    partyRequest: PartyRequest[], options?: Parameters<typeof http>[1]): Promise<PartiesView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<PartiesView>(getAddProspectPartiesUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(partyRequest)
+  }
+);}
+
+
+
+
+
+export const getAddProspectPartiesMutationKey = () => ['addProspectParties'] as const;
+
+export const getAddProspectPartiesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addProspectParties>>, TError,AddProspectPartiesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof addProspectParties>>, TError,AddProspectPartiesMutationVariables, TContext> => {
+
+const mutationKey = getAddProspectPartiesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addProspectParties>>, AddProspectPartiesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addProspectParties(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddProspectPartiesMutationResult = NonNullable<Awaited<ReturnType<typeof addProspectParties>>>
+    export type AddProspectPartiesMutationBody = PartyRequest[]
+    export type AddProspectPartiesMutationError = unknown
+    export type AddProspectPartiesMutationVariables = {id: string;data: PartyRequest[]}
+
+    export const useAddProspectParties = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addProspectParties>>, TError,AddProspectPartiesMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addProspectParties>>,
+        TError,
+        AddProspectPartiesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddProspectPartiesMutationOptions(options), queryClient);
     }
 
 export const getMarkProspectMetUrl = (id: string,) => {
@@ -50085,6 +50187,97 @@ export function useListProspectAssignees<TData = Awaited<ReturnType<typeof listP
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectAssigneesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+export const getListStakeholderChoicesUrl = () => {
+
+
+
+
+  return `/api/backoffice/prospects/stakeholder-choices`
+}
+
+export const listStakeholderChoices = async ( options?: Parameters<typeof http>[1]): Promise<StakeholderChoice[]> => {
+
+  return http<StakeholderChoice[]>(getListStakeholderChoicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStakeholderChoicesQueryKey = () => {
+    return [
+    `/api/backoffice/prospects/stakeholder-choices`
+    ] as const;
+    }
+
+
+export const getListStakeholderChoicesQueryOptions = <TData = Awaited<ReturnType<typeof listStakeholderChoices>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStakeholderChoicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStakeholderChoices>>> = ({ signal }) => listStakeholderChoices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStakeholderChoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listStakeholderChoices>>>
+export type ListStakeholderChoicesQueryError = unknown
+
+
+export function useListStakeholderChoices<TData = Awaited<ReturnType<typeof listStakeholderChoices>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStakeholderChoices>>,
+          TError,
+          Awaited<ReturnType<typeof listStakeholderChoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStakeholderChoices<TData = Awaited<ReturnType<typeof listStakeholderChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStakeholderChoices>>,
+          TError,
+          Awaited<ReturnType<typeof listStakeholderChoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStakeholderChoices<TData = Awaited<ReturnType<typeof listStakeholderChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListStakeholderChoices<TData = Awaited<ReturnType<typeof listStakeholderChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStakeholderChoices>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStakeholderChoicesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

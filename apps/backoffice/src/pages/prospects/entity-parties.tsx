@@ -342,7 +342,7 @@ function stagedRow(id: string, body: PartyRequest, settings: PartySettings): Par
     contactMethod: settings.contactMethods.find((one) => one.id === body.contactMethodId)?.name ?? null,
     details: body.details ?? {},
     indian: isIndianNumber(body.phone),
-    trustRoles: [], registrationNumber: null, directorOf: null, customerCode: null,
+    trustRoles: [], registrationNumber: null, directorOf: null, customerCode: null, clientId: null, prospectId: null,
   };
 }
 
