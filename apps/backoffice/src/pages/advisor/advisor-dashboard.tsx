@@ -46,6 +46,7 @@ import {
   useDashboardCards,
   type CardMeta,
 } from "../dashboard/dashboard-kit";
+import { DocumentsDueAlert } from "../dashboard/documents-due-alert";
 import { CustomizeButton, LayoutGrid } from "../layout/custom-view";
 import { sharesFigure, singleFigure } from "../layout/own-cards";
 import { DriftClients } from "../portfolios/book-panel-lists";
@@ -325,6 +326,8 @@ export function AdvisorDashboard() {
           </SelectInput>
         </div>
       </header>
+
+      <DocumentsDueAlert />
 
       {figures.isError && <Alert tone="danger">{figures.error.message}</Alert>}
 

@@ -29,6 +29,7 @@ import { standingLabels, standings } from "./kyc-labels-review";
 import { reviewStateLabels, reviewStateTones } from "./kyc-labels";
 import { ProspectsReviewTab } from "./prospects-review-tab";
 import { DueAgainTab } from "./due-again-tab";
+import { useClientsDueAgain } from "./document-renewals";
 import { useDueAgain } from "./fresh-copies";
 import { useKycNews } from "./kyc-news";
 import { DecisionsPending, NewOnTab, NewTag } from "./kyc-news-marks";
@@ -213,6 +214,9 @@ export function KycReviewQueuePage() {
   const deciding = useDecisionsPending(true);
   // Papers due again within 30 days or overdue (26 Nov 2026), counted on the tab.
   const dueAgain = useDueAgain();
+  // And the clients whose documents are all due again by the model they are on (30 Dec 2026).
+  const renewals = useClientsDueAgain();
+  const due = (dueAgain.data?.length ?? 0) + (renewals.data?.length ?? 0);
   // Clients who were approved and whose paper has since run out. Not pending, so not in the queue below, and
   // no longer settled either: without this box they were on no list anywhere.
   const expired = useListExpiredClients<ExpiredClient[], ApiError>();
@@ -245,7 +249,7 @@ export function KycReviewQueuePage() {
           ...(atCompliance ? [["WC", `World-Check${worldCheckToDo ? ` (${worldCheckToDo})` : ""}`, news.data?.worldCheck?.length ?? 0] as const] : []),
           ["PC", `Prospective clients${waitingProspects ? ` (${waitingProspects})` : ""}`, news.data?.prospects.length ?? 0],
           ["CLIENTS", `All clients${queue.data?.waiting ? ` (${queue.data.waiting})` : ""}`, freshClients.size],
-          ["DUE", `Due again${dueAgain.data?.length ? ` (${dueAgain.data.length})` : ""}`, 0],
+          ["DUE", `Due again${due ? ` (${due})` : ""}`, 0],
         ] as const).map(([id, label, fresh]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={cn("inline-flex items-center gap-2 rounded-md px-4 py-1.5",
@@ -259,7 +263,7 @@ export function KycReviewQueuePage() {
       {tab === "WC" ? (
         <WorldCheckTab rows={worldCheck.data} failed={worldCheck.isError ? worldCheck.error.message : undefined} />
       ) : tab === "DUE" ? (
-        <DueAgainTab lines={dueAgain.data} failed={dueAgain.isError ? dueAgain.error.message : undefined} />
+        <DueAgainTab papers={dueAgain.data} clients={renewals.data} failed={(dueAgain.error ?? renewals.error)?.message} />
       ) : tab === "PC" ? (
         <ProspectsReviewTab data={prospects.data} failed={prospects.isError ? prospects.error.message : undefined} />
       ) : (

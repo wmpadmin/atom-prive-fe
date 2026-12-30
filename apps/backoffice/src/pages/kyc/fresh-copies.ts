@@ -23,6 +23,8 @@ export type FreshCopy = {
   dueOn: string | null;
   due: Due;
   rms: string[];
+  /** Who in Operations looks after the client (30 Dec 2026); an older server leaves it out. */
+  operations?: string[];
   reminded: string[];
 };
 

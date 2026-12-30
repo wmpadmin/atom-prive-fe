@@ -66,6 +66,7 @@ const CAME_FROM: Record<string, { to: string; label: string }> = {
   queue: { to: "/kyc", label: "KYC review queue" },
   review: { to: "/kyc-documents", label: "KYC document review" },
   documents: { to: "/client-documents", label: "Client documents" },
+  dashboard: { to: "/dashboard", label: "Dashboard" },
 };
 
 /** The longest a reason can be, as the API allows. */
