@@ -173,11 +173,12 @@ export function StaffWithName({ people, desk, empty, byDefault = false }: {
   );
 }
 
-/** Beside the Heads of Operations who look after a prospect or client by default (11 Dec 2026). */
+/**
+ * Beside the Heads of Operations who look after a prospect or client by default (11 Dec 2026). Plain text like the
+ * names, no colour (30 Dec 2026, the user: "normal rakho yr no color", mockup approved).
+ */
 export function ByDefaultTag() {
   return (
-    <span className="rounded-md bg-violet-100 px-1.5 py-px text-2xs font-bold whitespace-nowrap text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-      Head of Ops · default
-    </span>
+    <span className="whitespace-nowrap">Head of Ops · default</span>
   );
 }
