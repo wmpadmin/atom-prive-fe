@@ -3,7 +3,7 @@ import { useGetProspect, useGetProspectAgreement, type ProspectDetail } from "@a
 import { Button, cn } from "@atomprive/ui";
 import {
   ArrowLeft, ArrowRight, Banknote, Bookmark, CalendarDays, ClipboardList, FileCheck, FileText, Info, KeyRound, NotebookPen, Pencil,
-  FolderOpen, Landmark, ShieldCheck, Signature, Tag, Users, UsersRound, type LucideIcon,
+  FolderOpen, Landmark, ShieldCheck, Signature, Star, Tag, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -25,6 +25,7 @@ import { OPERATIONS_KEY, useOperationsAssigned } from "../clients/operations-ass
 import { ByDefaultTag } from "../clients/staff-stack";
 import { useQueryClient } from "@tanstack/react-query";
 import { CallNotes } from "./call-notes";
+import { ComplianceRatings } from "./compliance-ratings";
 import { EntityParties } from "./entity-parties";
 import { TrustAccounts } from "./trust-accounts";
 import { TrustPortalAccess } from "./trust-portal-access";
@@ -46,7 +47,7 @@ import { LOST_REASONS, OPEN_STATUSES, shownStatus } from "./prospect-labels";
 import { LostDialog, Muted, Reopen } from "./prospect-panel";
 import { rmNames, rmsOf } from "./relationship-managers";
 
-type Tab = "details" | "world-check" | "holders" | "people" | "documents" | "wealth" | "pricing" | "onboard-details" | "agreement" | "accounts" | "portal-access" | "forms" | "call-notes";
+type Tab = "details" | "world-check" | "holders" | "people" | "documents" | "wealth" | "pricing" | "onboard-details" | "agreement" | "rating" | "accounts" | "portal-access" | "forms" | "call-notes";
 
 /**
  * One prospect on a page of its own (22 Nov 2026): the firm found the side panel too tight, the ownership graph above
@@ -180,6 +181,8 @@ export function ProspectPage() {
     ...(!draft ? [{ id: "forms" as const, label: "Forms", icon: FileCheck }] : []),
     // Named Agreement alone on the tab (12 Dec 2026, the user: "rename keep agrremetnname only").
     { id: "agreement" as const, label: "Agreement", icon: Signature },
+    // Compliance's rating with their final approval (30 Dec 2026), read only; not a step, like World-Check.
+    ...(!draft ? [{ id: "rating" as const, label: "Rating", icon: Star }] : []),
     // A trust's three IDs and its bank accounts, and who around it signs in for it, once its agreement is signed (29 Dec
     // 2026, the firm's brief).
     ...(isTrust(row) ? [
@@ -340,7 +343,9 @@ export function ProspectPage() {
           onSentAgain={() => void navigate(back, { state: { notice: withCompliance(row.fullName) } })} />
       )}
 
-      {current !== "details" && current !== "holders" && current !== "world-check" && (
+      {current === "rating" && <ComplianceRatings prospectId={row.id} />}
+
+      {!["details", "holders", "world-check", "rating"].includes(current) && (
       <section className="rounded-2xl border border-line bg-white px-6 py-5">
         {current === "people" && (isTrust(row)
           ? <TrustParties prospectId={row.id} mayChange={detail.mayChange && (open || draft)}

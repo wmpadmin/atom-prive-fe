@@ -45,13 +45,14 @@ import { SecurityTab } from "./security-tab";
 import { trustFileOf } from "./trust-people";
 import { TrustStakeholders } from "./trust-stakeholders";
 import { CallNotes } from "../prospects/call-notes";
+import { ComplianceRatings } from "../prospects/compliance-ratings";
 import { ClientOverviewTab, GenerateReport } from "./client-overview";
 import { Popover } from "../book/overview-dialogs";
 
 const STATUS_LABELS: Record<CustomerDetail["client"]["status"], string> = { ACTIVE: "Active", DEACTIVATED: "Deactivated", ARCHIVED: "Archived", ONBOARDING: "Being onboarded" };
 const STATUS_TONES: Record<CustomerDetail["client"]["status"], "success" | "warning" | "neutral"> = { ACTIVE: "success", DEACTIVATED: "warning", ARCHIVED: "neutral", ONBOARDING: "warning" };
 
-type Tab = "overview" | "family" | "advisors" | "portfolioManagers" | "banks" | "holdings" | "transactions" | "kyc" | "documents" | "callNotes" | "security" | "activity" | "deactivation";
+type Tab = "overview" | "family" | "advisors" | "portfolioManagers" | "banks" | "holdings" | "transactions" | "kyc" | "documents" | "rating" | "callNotes" | "security" | "activity" | "deactivation";
 
 /** @param needs what the reader has to hold for this tab to be theirs; left out, the tab is everyone's */
 const TABS: { id: Tab; label: string; needs?: Authority[] }[] = [
@@ -70,6 +71,8 @@ const TABS: { id: Tab; label: string; needs?: Authority[] }[] = [
   // The Forms tab (the client's form pack) is hidden at the user's word (11 Dec 2026, "hide forms here"); its panel
   // stays below, so putting back { id: "documents", label: "Forms" } here shows it again. Links back from a form that
   // ask for it open the Overview meanwhile.
+  // Compliance's rating from when they approved the account (30 Dec 2026), as on the prospect and for the same desks.
+  { id: "rating", label: "Rating", needs: ["PROSPECTIVE_CLIENTS:VIEW", "PROSPECTIVE_CLIENTS:OWN_CLIENTS"] },
   // Each contact the RM has with the client, vetted by Operations and signed by the RM (22 Nov 2026): the desks
   // that follow prospects follow the clients they become.
   { id: "callNotes", label: "Call notes", needs: ["PROSPECTIVE_CLIENTS:VIEW", "PROSPECTIVE_CLIENTS:OWN_CLIENTS"] },
@@ -299,6 +302,7 @@ export function ClientPage() {
         />
       )}
 
+      {tab === "rating" && <ComplianceRatings customerId={client.id} />}
       {tab === "callNotes" && (
         <section className="rounded-2xl border border-line bg-white px-6 py-5">
           <h2 className="mb-3 text-base font-bold">Call notes</h2>

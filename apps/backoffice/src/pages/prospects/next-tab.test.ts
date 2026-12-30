@@ -22,6 +22,13 @@ describe("nextStepTab", () => {
     expect(nextStepTab(desk, "agreement")).toBeUndefined();
   });
 
+  it("passes the Rating after the agreement, back and forward", () => {
+    const rated = [...desk, tab("rating")];
+    expect(nextStepTab(rated, "agreement")).toBeUndefined();
+    expect(previousStepTab(rated, "rating")?.id).toBe("agreement");
+    expect(nextStepTab([...rated, tab("accounts")], "agreement")?.id).toBe("accounts");
+  });
+
   it("ends a trust's on Accounts and Portal access, after its agreement", () => {
     const trust = [...desk, tab("accounts"), tab("portal-access")];
     expect(nextStepTab(trust, "agreement")?.id).toBe("accounts");
