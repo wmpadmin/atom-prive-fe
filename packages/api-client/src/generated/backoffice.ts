@@ -8476,6 +8476,16 @@ export type StaffProfileSpace = typeof StaffProfileSpace[keyof typeof StaffProfi
 export const StaffProfileSpace = {
   DEMO: 'DEMO',
   REAL: 'REAL',
+  PM: 'PM',
+} as const;
+
+export type StaffProfileSpacesItem = typeof StaffProfileSpacesItem[keyof typeof StaffProfileSpacesItem];
+
+
+export const StaffProfileSpacesItem = {
+  DEMO: 'DEMO',
+  REAL: 'REAL',
+  PM: 'PM',
 } as const;
 
 export type StaffProfileScreens = {[key: string]: 'FULL' | 'VIEW_ONLY' | 'OWN_CLIENTS' | 'ASSIGNED' | 'NONE'};
@@ -8495,8 +8505,26 @@ export interface StaffProfile {
   photo: string | null;
   space: StaffProfileSpace;
   canSwitchSpace: boolean;
+  spaces: StaffProfileSpacesItem[];
   screens: StaffProfileScreens;
   headOfOperations: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type SwitchSpaceRequestTo = typeof SwitchSpaceRequestTo[keyof typeof SwitchSpaceRequestTo] | null;
+
+
+export const SwitchSpaceRequestTo = {
+  DEMO: 'DEMO',
+  REAL: 'REAL',
+  PM: 'PM',
+} as const;
+
+export interface SwitchSpaceRequest {
+  /** @nullable */
+  to: SwitchSpaceRequestTo;
 }
 
 export interface SignInResponse {
@@ -40656,14 +40684,28 @@ export const getSwitchSpaceUrl = () => {
   return `/api/backoffice/auth/space`
 }
 
-export const switchSpace = async ( options?: Parameters<typeof http>[1]): Promise<SignInResponse> => {
+export const switchSpace = async (switchSpaceRequest?: SwitchSpaceRequest, options?: Parameters<typeof http>[1]): Promise<SignInResponse> => {
 
-  return http<SignInResponse>(getSwitchSpaceUrl(),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<SignInResponse>(getSwitchSpaceUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(switchSpaceRequest)
   }
 );}
 
@@ -40674,8 +40716,8 @@ export const switchSpace = async ( options?: Parameters<typeof http>[1]): Promis
 export const getSwitchSpaceMutationKey = () => ['switchSpace'] as const;
 
 export const getSwitchSpaceMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,void, TContext>, request?: SecondParameter<typeof http>}
-): UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,SwitchSpaceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,SwitchSpaceMutationVariables, TContext> => {
 
 const mutationKey = getSwitchSpaceMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -40687,10 +40729,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchSpace>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchSpace>>, SwitchSpaceMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  switchSpace(requestOptions)
+          return  switchSpace(data,requestOptions)
         }
 
 
@@ -40701,16 +40743,16 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SwitchSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof switchSpace>>>
-
+    export type SwitchSpaceMutationBody = SwitchSpaceRequest | undefined
     export type SwitchSpaceMutationError = unknown
-
+    export type SwitchSpaceMutationVariables = {data?: SwitchSpaceRequest}
 
     export const useSwitchSpace = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,void, TContext>, request?: SecondParameter<typeof http>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchSpace>>, TError,SwitchSpaceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof switchSpace>>,
         TError,
-        void,
+        SwitchSpaceMutationVariables,
         TContext
       > => {
       return useMutation(getSwitchSpaceMutationOptions(options), queryClient);
